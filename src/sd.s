@@ -42,7 +42,7 @@ p_rlen  = V+142         ; 4   : hossz (loadreu / savereu)
 w_idle: lda #0
         sta tmo
         sta tmo+1
-        lda #$30
+        lda #$C0                ; idotullepes ~4x hosszabb (az FTP-re iras bezarasa lassu lehet)
         sta tmo+2
 @l:     lda STAT
         and #$31
@@ -62,7 +62,7 @@ w_nbusy:
         lda #0
         sta tmo
         sta tmo+1
-        lda #$30
+        lda #$C0                ; idotullepes ~4x hosszabb (az FTP-re iras bezarasa lassu lehet)
         sta tmo+2
 @l:     lda STAT
         and #$30
