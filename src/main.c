@@ -619,15 +619,14 @@ static unsigned char line_al(unsigned i)
     return 0;
 }
 /* A sor eltolasa (ln_off) es a sorkizaras szokozonkenti toldasa (ln_ex, az elso ln_rem szokoz +1) : a sor szelessege a vegi szokozok nelkul */
-static void line_geom(unsigned i)
+static void geom(unsigned p, unsigned end, unsigned char st, unsigned W)    /* ln_al mar be van allitva ; nyomtataskor is (W = PRINT_W) */
 {
-    unsigned p, end = lstart[i + 1], x = 0, tw = 0, extra;
-    unsigned char st = lstyle[i], c, sp = 0, nsp = 0, last = 0;
+    unsigned x = 0, tw = 0, extra;
+    unsigned char c, sp = 0, nsp = 0, last = 0;
     ln_off = ln_ex = ln_rem = ln_done = ln_sp = 0;
-    ln_al = line_al(i);
     if (!ln_al) return;
     gp_reset();
-    for (p = lstart[i]; p < end; ++p) {
+    for (; p < end; ++p) {
         c = text[p];
         if (IS_MARK(c)) { st = STATE(c); continue; }
         if (c == CR) { last = 1; break; }
@@ -635,11 +634,16 @@ static void line_geom(unsigned i)
         if (c == ' ') ++sp; else if (c > ' ') { tw = x; nsp = sp; }
     }
     if (end >= doclen) last = 1;
-    if (tw >= TEXT_W) return;
-    extra = TEXT_W - tw;
+    if (tw >= W) return;
+    extra = W - tw;
     if (ln_al == 1) ln_off = extra >> 1;
     else if (ln_al == 2) ln_off = extra;
     else if (!last && nsp) { ln_sp = nsp; ln_ex = (unsigned char)(extra / nsp); ln_rem = (unsigned char)(extra % nsp); }
+}
+static void line_geom(unsigned i)
+{
+    ln_al = line_al(i);
+    geom(lstart[i], lstart[i + 1], lstyle[i], TEXT_W);
 }
 /* A szokoz utani toldas (sorkizaras) */
 static unsigned char ln_add(void)
@@ -726,6 +730,7 @@ static void draw_line(unsigned i)
             unsigned char *cc = COLORS + row * 40, k = (unsigned char)(gx >> 3), e = (unsigned char)((x - 1) >> 3), ink = (st & 0x40) ? inkc[theme_no][(st >> 3) & 7] : (unsigned char)(COL_PAGE >> 4), pap = (unsigned char)(COL_PAGE & 15), v, weak = (unsigned char)(c != ' ' && strchr(".,;:!?'\")-", c) != 0);
             v = (st & 0x80) ? (unsigned char)((pap << 4) | ink) : (unsigned char)((ink << 4) | pap);
             if (weak && !pweak && pcell != 0xFF) { if (!psp) v = pv; else if (k == pcell) ++k; }     /* a szo utani irasjel a szo szinet kapja */
+            if (e > 38) e = 38;                 /* a 39. oszlop az ascenseme (jobbra igazitott sor szine ne csorduljon bele) */
             for (; k <= e; ++k) {               /* a cellat a tobb pontot lefedo betu szinezi (azonos : a kesobbi) */
                 unsigned a = (unsigned)k << 3, b = a + 8, ov;
                 if (gx > a) a = gx;
@@ -890,6 +895,52 @@ void cursor_sample(void)
    quand elle change. Barre du bas : ligne et place libre. */
 static unsigned char shown_dirty = 255, shown_style = 255;
 
+#ifdef REU
+/* A cimsor : a nev (a '*' jellel), majd 7 gomb 18 pontonkent : balra, kozepre, jobbra, sorkizart, B, I, U (a STYLE_X = AL_X + 4 * 18) ; az overlay 15-ben */
+#define AL_X 190
+static unsigned char shown_al = 255;
+static void set_align_(unsigned char al);
+extern unsigned char ovl_cur;
+#pragma code-name (push, "OVERLAY15")
+#pragma rodata-name (push, "OVERLAY15")
+static void draw_title_(void)
+{
+    static char letter[2];
+    char *buf = statusbuf;
+    unsigned x, a, b;
+    unsigned char k, j;
+    shown_dirty = dirty;
+    shown_style = style;
+    shown_al = nlines ? line_al(line_of(cursor)) : 0;
+    clear_cells(1, 0, 320);
+    if (sd_on && filename[0]) strcpy(buf, sd_title);
+    else petscii_to_text(buf, filename);
+    if (!filename[0]) strcpy(buf, S_UNTITLED);
+    k = (unsigned char)strlen(buf);
+    while (k && text_width(buf, BOLD) > AL_X - 20) buf[--k] = 0;      /* a nev nem log bele a gombokba */
+    x = put_text(6, 1, buf, BOLD);
+    if (dirty) put_text(x + 2, 1, "*", BOLD);
+    for (k = 0; k < 7; ++k) {
+        x = AL_X + k * 18;
+        if (k < 4) {
+            for (j = 0; j < 4; ++j) {                       /* 4 vonal : hosszu, rovid, hosszu, rovid */
+                a = x + 2; b = x + 14;
+                if (j & 1) { if (k == 1) { a = x + 4; b = x + 12; } else if (k == 2) a = x + 6; else if (k == 0) b = x + 10; }
+                for (; a < b; ++a) bm_or(ROWBASE(1) + (a & 0xFFF8u) + 1 + 2 * j, (unsigned char)(0x80 >> (a & 7)));
+            }
+        } else {
+            letter[0] = S_STYLEKEYS[k - 4];
+            put_text(x + 4, 1, letter, (unsigned char)(1 << (k - 4)));
+        }
+        xor_span(1, x, x + 1);
+        xor_span(1, x + 15, x + 16);
+        if (k < 4 ? shown_al == k : (style & (1 << (k - 4)))) xor_span(1, x + 1, x + 15);
+    }
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+static void draw_title(void) { unsigned char o = ovl_cur; ovl_load(15); draw_title_(); if (o) ovl_load(o); }
+#else
 static void draw_title(void)
 {
     static char letter[2];
@@ -916,6 +967,8 @@ static void draw_title(void)
         if (style & (1 << k)) xor_span(1, x + 1, x + 15);
     }
 }
+
+#endif
 
 #ifdef REU
 /* Ascenseur dans la colonne de cartes 39 (x 312..319), rangees de texte : un
@@ -981,7 +1034,11 @@ static void sbar_update(void)
 static void draw_status(void)
 {
     char *buf = statusbuf, *b;
+#ifdef REU
+    if (dirty != shown_dirty || style != shown_style || (nlines && line_al(line_of(cursor)) != shown_al)) draw_title();
+#else
     if (dirty != shown_dirty || style != shown_style) draw_title();
+#endif
 #ifdef REU
     draw_off = LINEBUF;
     bm_fill(LINEBUF, 320, 0);
@@ -3509,6 +3566,7 @@ static unsigned char rows[14][PRINT_CARDS];
 /* Mode texte de l'imprimante : lettre de base des codes 128 a 180 (oe -> O ; guillemets, degre, euro -> espace). */
 static const char accent_base[] = "aaaceeeeiioouuuAACEEEEIIOUUU      aoaAOAaAiIoOuUoOuUO";
 #ifdef REU
+#ifdef REU
 #pragma code-name (push, "OVERLAY2")           /* toute l'impression est dans l'overlay 2 */
 #pragma rodata-name (push, "OVERLAY2")
 #endif
@@ -3604,20 +3662,39 @@ static void print_end(void)
 }
 #endif
 
+#ifdef REU
+/* Bekezdes-igazitas nyomtataskor : a sor eltolasa (ln_off) es a sorkizaras toldasa (ln_sp/ln_ex/ln_rem) ; nincs uj valtozo (a rezidens memoria tele) :
+   a ln_al 7. bitje "uj bekezdes kezdodik" ; Q ciklusvaltozo, X szelesseg, S stilus, L utolso-sor jelzo, C bajt (a hivo szabad valtozoi) */
+#define PA_LINE(Q, X, S, J, C) { if (ln_al & 0x80) ln_al = (p < doclen && IS_AL(text[p])) ? AL_OF(text[p]) : 0; geom(p, n, st, PRINT_W); }
+#define PA_END() { if (n && text[n - 1] == CR) ln_al = 0x80; }
+#define PA_INIT() { ln_al = 0x80; }
+#define PA_OFF ln_off
+#define PA_ADD() { if (c == ' ') x += ln_add(); }
+#define PA_ADD0()
+#else
+#define PA_LINE(Q, X, S, L, C)
+#define PA_END()
+#define PA_INIT()
+#define PA_OFF 0
+#define PA_ADD()
+#define PA_ADD0()
+#endif
 static void print_graphics(void)
 {
     unsigned p = 0, n, q, x;
     unsigned char r, card, st = 0, c;
     pending = 0;
     wrap_width = PRINT_W;
+    PA_INIT();
     while (print_ok && !stop_pressed()) {
         n = next_line(p, st);
 #ifdef REU
         pg_add(PGB(n - p));
 #endif
+        PA_LINE(q, x, r, 1, c);
         memset(strip, 0, PRINT_CARDS * 8);      /* nem sizeof : REU-ban az outbuf mutato */
         gbase = (unsigned)strip;
-        x = PRINT_LEFT;
+        x = PRINT_LEFT + PA_OFF;
         for (q = p; q < n; ++q) {
             c = text[q];
             if (IS_MARK(c)) { st = STATE(c); continue; }
@@ -3627,7 +3704,9 @@ static void print_graphics(void)
             gx = x;
             draw_glyph();
             x += CW(c, st);
+            PA_ADD();
         }
+        PA_END();
         st = next_style;
         for (r = 0; r < 8; ++r) {
             for (card = 0; card < PRINT_CARDS; ++card) rows[pending + r][card] = strip[card * 8 + r];
@@ -3820,13 +3899,15 @@ static void c_graphics(void)
     c_send(init, 5);
     c_ink(0);
     wrap_width = PRINT_W;
+    PA_INIT();
     while (print_ok && !(PEEK(0x91) == 0x7F)) {
         n = next_line(p, st);
         pg_add(PGB(n - p));
+        PA_LINE(q, e, m, 1, c);
         memset(strip, 0, PRINT_CARDS * 8);
         memset(cc, 0xFE, PRINT_CARDS * 8);
         gbase = (unsigned)strip;
-        x = PRINT_LEFT;
+        x = PRINT_LEFT + PA_OFF;
         for (q = p; q < n; ++q) {
             c = text[q];
             if (IS_MARK(c)) { st = STATE(c); continue; }
@@ -3849,7 +3930,9 @@ static void c_graphics(void)
                 }
             }
             x = e;
+            PA_ADD();
         }
+        PA_END();
         st = next_style;
         for (k = 0, c = 0; k < PRINT_CARDS * 8; ++k) {            /* ures oszlop : az elozo tinta */
             if (cc[k] == 0xFE) cc[k] = c; else c = cc[k];
@@ -7211,9 +7294,15 @@ static void handle_click(void)
         return;
     }
     if (row == 1) {
+#ifdef REU
+        for (k = 0; k < 7; ++k) {
+            if (mouse_x >= AL_X + k * 18 && mouse_x < AL_X + k * 18 + 16) { if (k < 4) set_align(k); else apply_style((unsigned char)(1 << (k - 4))); }
+        }
+#else
         for (k = 0; k < 3; ++k) {
             if (mouse_x >= STYLE_X + k * 18 && mouse_x < STYLE_X + k * 18 + 16) apply_style((unsigned char)(1 << k));
         }
+#endif
         return;
     }
 #ifdef REU

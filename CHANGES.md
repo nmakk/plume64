@@ -11,7 +11,8 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - **Display**: centre / right shift the line, justify spreads the leftover pixels over the spaces of the line (the last line of a paragraph stays left). The cursor, mouse clicks, selection and printing follow the same geometry (`gp_adv`). Blank space at the end of a line is ignored. Colour changes between words can leave up to 7 pixels of raggedness on a justified line.
 - **RTF**: `\ql \qc \qr \qj` are read and written (`\pard` after an aligned paragraph); plain text ignores alignment.
 - **Large selections** are processed paragraph by paragraph from the end, moving the window as needed, with a progress bar in the footer. For a selection over about 4 KB nothing is journaled (much faster) and the undo history is cleared at the end. A paragraph longer than 64 KB is not aligned and a message says so.
-- Print: the alignment byte is never sent to the printer (the print layout itself is not aligned yet).
+- **Print**: graphics printing (black and white and colour) follows the alignment: centre, right and justify (the last line of a paragraph stays left); text-mode printing is not aligned.
+- **Title bar**: four alignment icons (left, centre, right, justify) in front of B I U; they show the alignment of the cursor's paragraph and a click sets it. A long file name is cut so it never runs into the icons. The colour of a right-aligned line no longer spills into the scroll bar column.
 
 ### Fixed width, menus, cursor
 - ***Style → Fixed width***: every letter is as wide as a *W* and glyphs are centred in the cell (display only; the text is unchanged).
