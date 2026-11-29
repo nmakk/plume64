@@ -6,19 +6,76 @@
 
 ![PlumE REU](docs/images/plumereu-hero.png)
 
+**FOR THE DETAILED USER GUIDE, PLEASE FOLLOW THIS LINK: [docs/USER-GUIDE.md](docs/USER-GUIDE.md)**
+
 ## Features
 
-- **Big documents**: the whole document lives in the REU (up to ~15 MB); a sliding window in RAM follows the cursor. Exact line numbers, a scrollbar and search over the whole document.
-- **Three file formats, recognised by content**: `.plm` (the native format), `.rtf` (Word, LibreOffice: bold, italic, underline, colours, alignment, accents) and `.txt` (UTF-8). *Save as* has *PLM / RTF / TXT* buttons and a name field.
-- **C64 Ultimate file system**: SD card, USB, Flash and mounted FTP servers through the command interface; accented (UTF-8) file names; the last five files in the *File* menu.
-- **Text formatting**: bold, italic, underline, eight text colours and reverse video, paragraph alignment (left, centre, right, justify), fixed width, a small proportional font and the normal font, four colour themes.
-- **Find and replace** (`CTRL`+`F`) with a real line editor; *Replace all* with a progress bar.
-- **Undo / Redo** back to the start of the session, and a **quick save** (`F1`) that writes only the changes to a `.bck` file next to the document.
-- **Works without the mouse**: menu keys, quick keys (`CTRL`+`N` `O` `S` `F` `A` `P` `C` `X` `V`), joystick pointer.
-- **Printing** on an MPS-803 / MPS-801: graphics, text and wide text; colour on an Ultimate's virtual printer.
-- **Four editions**: French, English, Danish and Hungarian keyboards and letters.
+Items marked **(Plume)** exist in the original Plume 2.2; the rest was added in PlumE.
 
-The long story is in [docs/DETAILS.md](docs/DETAILS.md) (keyboards, colours, quick save, good to know) and the history in [CHANGES.md](CHANGES.md).
+### Editing
+- Graphical screen with a proportional font; text appears as it prints **(Plume)**
+- Bold, italic, underline **(Plume)**; eight text colours; reverse video (RVS)
+  - Styles and colours need a selection that fits the RAM window (~2500 chars)
+  - Inside RVS only bold is kept
+- Paragraph alignment: left, centre, right, justify (*Align* menu, title-bar icons, `C=`+`F1/F3/F5/F7`)
+- Small and normal proportional fonts; fixed-width display mode
+- Four colour themes (`CTRL`+`←`)
+- Mouse selection; double click selects a word, triple click a sentence
+- Cut, copy, paste, select all **(Plume)**; `CTRL`+`X` / `C` / `V` also work
+- Selection with `C=` + cursor keys
+- Undo / redo back to the start of the session (`CTRL`+`Z` / `Y`, `RESTORE` / `Shift`+`RESTORE`)
+- Find / replace window: find next, replace + next, replace all (`CTRL`+`F`); plain find and find next **(Plume)**
+- `HOME` goes to the line start, then the line end; delete forward; Tab (4 spaces, `CTRL`+`I`)
+- Typographic punctuation `„ ” “ ‘ ’ – — •`
+- Overwrite mode (Hungarian edition only)
+
+### Documents and files
+- Documents up to ~15 MB with a 16 MB REU (original: 20,000 characters)
+  - The whole document lives in the REU; a sliding window in RAM follows the cursor
+  - Scrollbar and search cover the whole document
+  - Exact line numbers from a background index (`~` marks an estimate)
+- Formats `.plm`, `.rtf` (text, styles, colours, alignment) and `.txt` (UTF-8), detected from the content
+  - Save keeps the document's format and place; saving as text warns that formatting is lost
+- Save as: name field, PLM / RTF / TXT buttons that override the extension, overwrite question
+- Open / Save as: folders, double click, keyboard control, mouse wheel, sizes
+  - Files that do not fit in the REU are greyed out (Ultimate file system)
+  - A `*` marks files with a quick save
+- Disk (IEC drive 8-11) and C64 Ultimate file systems (SD, USB, Flash, FTP)
+  - Disk: capacity check before saving; delete a file or swap the disk when full
+  - UTF-8 file names shown and saved; names up to 63 characters, paths up to 255
+  - Recent files in the *File* menu (`/Flash/config/plume.cfg`)
+- Quick save (`F1`) writes only the changes to a `.bck` file
+  - Restored automatically on open; a full save deletes it
+  - *Reload file* and *Restore from .bck* are in the *File* menu only
+  - New / Open warn when changes live only in the `.bck`
+- Binary files open unnamed so the original is never overwritten
+- Progress bar for load, save and print
+
+### Printing
+- Graphics, text and wide text on MPS-803 / MPS-801 **(Plume)**
+  - A4 margins and paper tear-off **(Plume)**
+  - Large documents are printed in chunks
+  - Graphics printing follows paragraph alignment (the text modes do not)
+- Colour printing on the Ultimate's virtual printer (PNG COLOR); a real printer gets no colour codes
+
+### Input
+- 1351 mouse (USB mouse on the Ultimate) or joystick **(Plume)**; mouse wheel
+- Pull-down menus **(Plume)** with key caps; fully usable from the keyboard (`RUN/STOP` opens the menu bar)
+- Quick keys `CTRL`+`N` `O` `S` `F` `A` `P` `C` `X` `V`
+- Key click (menu option)
+- French, English, Danish and Hungarian editions **(Plume)**; Hungarian: HUN keyboard layout, `C=`+`Space` switches to the C64 layout
+
+### C64 Ultimate extras
+- Keyboard and LED strip follow the colour theme; the keyboard LED lights while there are unsaved changes
+- FTP: the Ultimate's cached copy is deleted before opening, so the current file is read
+- *FILE ERROR n* shows the Ultimate's error code
+- Screen palette files (`.vpl`) in `docs/palettes/`
+
+### Under the hood
+- Magic Desk cartridge; code in overlays kept in cartridge banks
+- REU DMA moves for scrolling and edits
+
+The user guide is [docs/USER-GUIDE.md](docs/USER-GUIDE.md); the long story is in [docs/DETAILS.md](docs/DETAILS.md) (keyboards, colours, quick save, good to know) and the history in [CHANGES.md](CHANGES.md).
 
 ## Screenshots
 
