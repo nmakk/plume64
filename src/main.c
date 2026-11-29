@@ -7380,6 +7380,10 @@ static void sprites_init_(void)
     *(unsigned char *)0xCFF9 = 1;
     *(unsigned char *)0xCFFA = 47;              /* $CBC0, libre apres lstyle */
     VIC.spr_ena = 0x01;
+    /* A cc65 egerdriver a pointer 232. pixele alatt "and #$00"-val torli a $D010 osszes bitjet (a text-kurzor sprite-jainak 8. bitjet is) : #$FE-re javitom */
+    for (spr = (unsigned char *)0x0800; spr[0] != 0x8A || spr[1] != 0x69 || spr[2] || spr[3] != 0xD0 || spr[5] != 0xAD || spr[8] != 0x29; ++spr)
+        if (spr >= (unsigned char *)0xBF00) return;
+    spr[9] = 0xFE;
 }
 #ifdef REU
 #pragma rodata-name (pop)
