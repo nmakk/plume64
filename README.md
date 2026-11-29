@@ -42,8 +42,9 @@ Items marked **(Plume)** exist in the original Plume 2.2; the rest was added in 
   - A `*` marks files with a quick save
 - Disk (IEC drive 8-11) and C64 Ultimate file systems (SD, USB, Flash, FTP)
   - Disk: capacity check before saving; delete a file or swap the disk when full
-  - UTF-8 file names shown and saved; names up to 63 characters, paths up to 255
-  - Recent files in the *File* menu (`/Flash/config/plume.cfg`)
+  - UTF-8 file names shown and saved (also accents a Mac stores decomposed); names up to 126 bytes, paths up to 255
+  - The file list always uses the small font: 6 entries, names up to 40 characters
+  - Recent files in the *File* menu (`/Flash/config/plume.cfg`), names up to 25 characters
 - Quick save (`F1`) writes only the changes to a `.bck` file
   - Restored automatically on open; a full save deletes it
   - *Reload file* and *Restore from .bck* are in the *File* menu only
@@ -66,6 +67,7 @@ Items marked **(Plume)** exist in the original Plume 2.2; the rest was added in 
 - French, English, Danish and Hungarian editions **(Plume)**; Hungarian: HUN keyboard layout, `C=`+`Space` switches to the C64 layout
 
 ### C64 Ultimate extras
+- Clock (HH:MM) in the menu bar before the PlumE label, from the Ultimate's real-time clock
 - Keyboard and LED strip follow the colour theme; the keyboard LED lights while there are unsaved changes
 - FTP: the Ultimate's cached copy is deleted before opening, so the current file is read
 - *FILE ERROR n* shows the Ultimate's error code

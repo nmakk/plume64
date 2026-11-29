@@ -42,7 +42,7 @@ Without a REU the program starts, but you cannot type. On anything other than a 
 
 From top to bottom:
 
-- **Menu bar**: *File, Edit, Style, Color, Align, Print, ?* and the **PlumE** label.
+- **Menu bar**: *File, Edit, Style, Color, Align, Print, ?* and the **PlumE** label. On a C64 Ultimate the **time** (HH:MM, 24 hours) is shown just before the label; it comes from the Ultimate's real-time clock, is refreshed about every 5 seconds, and is not shown on a plain C64.
 - **Title bar**: the file name, a `*` when the document has unsaved changes, then seven small buttons: four alignment icons (left, centre, right, justify) and **B I U**. The buttons show the style and alignment at the cursor; click one to change it.
 - **Text area**: your text. The blinking block is the cursor.
 - **Scroll bar** at the right edge; it covers the whole document.
@@ -136,8 +136,10 @@ Accented letters are typed with `C=` + a letter (see [section 11](#11-the-hungar
 
 - **Select** a row with a click or the cursor keys. **Open** with a double-click, the *Open* button, `Space` or `Return`. Double-click a folder (or `..` for the parent) to enter it.
 - The buttons at the top choose the place: **Disk** (press again to cycle drives 8 to 11) or **C64U** (SD card, USB, Flash, FTP).
+- The list always uses the small font, whatever font the document uses (the buttons keep the document's font). It shows 6 entries and names up to 40 characters; longer names are shortened in the middle with a `~`, so the extension stays visible. Accents that a Mac stores decomposed (a letter plus a combining mark) are shown as the right accented letter.
 - On the C64U, files that would not fit in the REU are greyed out. A `*` at the left of a name means the file has a quick save.
-- Under *File → Open* the five most recent files of the C64U are listed; choose one to open it. (Nothing is listed on a plain C64.)
+- **File name length**: up to 126 bytes (an accented letter is 2 bytes). The Ultimate cuts longer names in its directory listing, so PlumE cannot read their full name: such a file is shown grey, and clicking it says *File name too long. Over 126 bytes: rename it.* Rename it on the computer.
+- Under *File → Open* the five most recent files of the C64U are listed (names up to 25 characters); choose one to open it. (Nothing is listed on a plain C64.)
 - If the document has unsaved changes, PlumE asks before it opens another file.
 
 ![Open with accented names](images/plumereu-open-accents.png)
@@ -154,7 +156,7 @@ In **Save as**:
 
 ![Save as](images/plumereu-saveas.png)
 
-- The name field sits next to the title; it is a small line editor with a cursor. Accents can be typed with `C=` and are stored as UTF-8 on the SD card and FTP.
+- The name field sits next to the title; it is a small line editor with a cursor. It starts with the full name of the document (up to 122 characters can be typed). Accents can be typed with `C=` and are stored as UTF-8 on the SD card and FTP. A name that does not fit in 126 bytes is refused (*File name too long.*), never cut silently.
 - **Save** saves into the folder you are in. To save somewhere else, double-click a folder first (`Tab` enters the highlighted folder from the keyboard).
 - The **PLM / RTF / TXT** buttons win over the extension: `abc.txt` with RTF pressed becomes `abc.rtf`. Typing `.rtf`, `.txt` or `.plm` in the name presses the matching button. Other extensions are kept as typed.
 - If a file of that name exists, PlumE asks before replacing it.

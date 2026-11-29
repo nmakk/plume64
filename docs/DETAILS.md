@@ -51,6 +51,7 @@ A close-up of the rules (the space before *Thank you,* grew to the next cell edg
 - **Disk access**: Plume hides the sprites during IEC disk access, otherwise JiffyDOS falls back to slow serial transfer. Do not read the C64 Ultimate's memory over the REST API during disk access.
 - **RTF code pages**: `\ansicpg1250` (Hungarian ő ű as `\'f5` `\'fb`) and the usual cp1252 escapes are read correctly. Not handled: other code pages and RTF text colours. Loading a very large file over IEC is very slow; use the C64U buttons.
 - **Styling a selection**: *Bold* / *Italic* / *Underline* / *Plain* work on a selection that fits into the editing window in RAM (about 2500 characters); for a larger one Plume says so and the style can be applied in parts. Copy, cut, paste, delete and find work on any size. Long runs of one style are no problem for editing or saving.
+- **File names**: PlumE handles names up to 126 bytes. The Ultimate's directory listing (UCI and FTP) cuts names at 127 bytes, so a file with a longer name cannot be opened from PlumE (it is shown grey with an explanation); rename it on the computer. The editing window holds at most 370 lines; a document with many very short lines simply uses more windows.
 - **Original Plume files**: PLM1 and PLM2 documents of the original Plume open directly; PLM3 (over 64 KB) cannot be read by the original.
 - From a Mac, [`tools/c64u/Loadfromc64u.sh`](../tools/c64u/Loadfromc64u.sh) and [`Savetoc64u.sh`](../tools/c64u/Savetoc64u.sh) fetch and store files in a disk image on a C64 Ultimate (FTP + `c1541`).
 
