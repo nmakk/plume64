@@ -269,7 +269,7 @@ static unsigned char rc(unsigned char op);
    petit module de src/sd.s, copie en $CC00 au demarrage. sd_on : le document est sur la SD. */
 unsigned char __fastcall__ sd_open(unsigned char mode);
 unsigned char sd_probe(void), sd_close(void), sd_read(void), sd_write(void), sd_dirbeg(void), sd_dirnext(void);
-unsigned char sd_delete(void), sd_size(void), sd_loadreu(void), sd_savereu(void), sd_getpath(void), sd_abort(void), sd_chdir(void);
+unsigned char sd_time(void), sd_delete(void), sd_size(void), sd_loadreu(void), sd_savereu(void), sd_getpath(void), sd_abort(void), sd_chdir(void);
 #define SD_PATH ((char *)0xCB00)                /* repertoire (absolu) */
 #define SD_NAME ((char *)0xC680)                /* nom du fichier, octets bruts : 128 octets (126 au plus, l'Ultimate coupe les noms de la liste a 127), voir sd.cfg */
 #define SD_PTR  (*(unsigned *)0xCB80)
@@ -907,6 +907,10 @@ static unsigned char shown_dirty = 255, shown_style = 255;
 #define AL_X 190
 static unsigned char shown_al = 255;
 static void set_align_(unsigned char al);
+static unsigned char clk_t;                     /* az ora utolso lekerdezese (jiffy) */
+static char clk_hh[3], clk_mm[3];               /* a kirajzolt ido (a menusor ujrarajzolasa torli : clk_hh[0] = 0) */
+static void clock_draw(void);
+static void menu_font(unsigned char on);
 extern unsigned char ovl_cur;
 #pragma code-name (push, "OVERLAY15")
 #pragma rodata-name (push, "OVERLAY15")
@@ -947,6 +951,8 @@ static void draw_title_(void)
 #pragma rodata-name (pop)
 #pragma code-name (pop)
 static void draw_title(void) { unsigned char o = ovl_cur; ovl_load(15); draw_title_(); if (o) ovl_load(o); }
+static void clock_draw_(void);
+static void clock_draw(void) { unsigned char o = ovl_cur; ovl_load(17); clock_draw_(); if (o) ovl_load(o); }
 #else
 static void draw_title(void)
 {
@@ -1317,6 +1323,10 @@ static void draw_menubar(void)
     menu_font(1);
 #endif
     clear_cells(0, 0, 320);
+#ifdef REU
+    clk_hh[0] = 0;                              /* az ora is torlodott : a kovetkezo lekerdezes ujrarajzolja */
+    clk_t = (unsigned char)(PEEK(0xA2) + 6);
+#endif
     for (m = 0; m < NMENUS; ++m) {
         menu_x[m] = x;
         put_text(x + 4, 0, menu_title[m], 0);
@@ -6344,6 +6354,24 @@ static unsigned char lp_op_(unsigned char op)
 #define RC_TMP2  (outbuf + 256)                  /* 128 : a regi rekord ; elotte a nev atalakitasanak puffere */
 #define RC_H     (outbuf + 384)
 static const char rc_dir[] = "/Flash/config", rc_nm[] = "plume.cfg";
+/* Ora a menusorban a PlumE felirat elott : az Ultimate valos ideje (UCI GET_TIME, "YYYY/MM/DD HH:MM:SS" az SD_ENT-ben) ; kb. 5 mp-enkent kerdezzuk, es csak a perc valtozasakor rajzolunk ujra */
+static void clock_draw_(void)
+{
+    unsigned x;
+    clk_t = PEEK(0xA2);
+    if (sd_time()) return;
+    if (clk_hh[0] == (char)SD_ENT[11] && clk_hh[1] == (char)SD_ENT[12] && clk_mm[0] == (char)SD_ENT[14] && clk_mm[1] == (char)SD_ENT[15]) return;
+    clk_hh[0] = (char)SD_ENT[11]; clk_hh[1] = (char)SD_ENT[12];
+    clk_mm[0] = (char)SD_ENT[14]; clk_mm[1] = (char)SD_ENT[15];
+    menu_font(1);
+    clear_cells(0, 232, 40);
+    put_text(236, 0, clk_hh, 0);
+    x = 236 + text_width("00", 0) + 1;              /* a ':' ket pontja kezzel : a szamjegyek (1..6. sor) kozepere */
+    bm_or(ROWBASE(0) + (x & 0xFFF8u) + 2, (unsigned char)(0x80 >> (x & 7)));
+    bm_or(ROWBASE(0) + (x & 0xFFF8u) + 5, (unsigned char)(0x80 >> (x & 7)));
+    put_text(236 + text_width("00", 0) + 6, 0, clk_mm, 0);
+    menu_font(0);
+}
 static void rc_enter(void)
 {
     memcpy(RC_BAK, SD_PATH, 64);
@@ -7516,6 +7544,9 @@ void main(void)
     /* repere pour les outils de test : adresses du texte et de sa longueur */
     *(unsigned *)0x02AB = (unsigned)text;
     *(unsigned *)0x02AD = (unsigned)&doclen;
+#ifdef REU
+    clk_t = (unsigned char)(PEEK(0xA2) + 6);       /* az elso lekerdezes azonnal (250 jiffy telt el) */
+#endif
     for (;;) {
         poll_mouse();
 #ifdef REU
@@ -7555,6 +7586,7 @@ void main(void)
 #endif
 #ifdef REU
         if (ix_go && kb_idle < 85) ix_tick();   /* szunetben: hatter-indexeles */
+        if (sd_ok && (unsigned char)(PEEK(0xA2) - clk_t) >= 250) clock_draw();      /* ora a menusorban (csak Ultimate-en), kb. 5 mp-enkent (250 jiffy) */
 #endif
         blink_cursor();
 #ifdef REU

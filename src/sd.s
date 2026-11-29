@@ -28,7 +28,7 @@ p_rlen  = V+142         ; 4   : hossz (loadreu / savereu)
         jmp do_write            ; +12  p_ptr, p_len
         jmp do_dirbeg           ; +15
         jmp do_dirnext          ; +18  A = 0: bejegyzes az ent-ben (ent+0 attr, ent+1 nev), 1: vege
-        jmp do_probe            ; +21  (fenntartva)
+        jmp do_time             ; +21  GET_TIME (az Ultimate valos ideje) -> ent: "YYYY/MM/DD HH:MM:SS"
         jmp do_delete           ; +24  p_name
         jmp do_chdir            ; +27  p_path
         jmp do_getpath          ; +30  -> p_path
@@ -260,6 +260,9 @@ do_open:
         jsr fin
         jmp ret
 
+do_time:
+        lda #$26                ; GET_TIME (a do_close elso utasitasat a BIT atugorja)
+        .byte $2C
 do_close:
         lda #3
         jsr cmd2
