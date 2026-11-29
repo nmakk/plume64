@@ -104,7 +104,7 @@ static unsigned rowbase(unsigned char r) { return SCREEN + (unsigned)r * 320u; }
 #define MAXDOC    20000u
 #endif
 #ifdef REU
-#define MAXLINES  520                   /* $C69E-tol az SD-modul puffere, $C700-tol a kodja (src/sd.s), $CBC0-nal a 2. sprite */
+#define MAXLINES  370                   /* a tabla utan a Save as nevmezo ($C4F0) es az sd_tmp ($C571), $C5F1-tol az SD-modul puffere, $C700-tol a kodja (src/sd.s), $CBC0-nal a 2. sprite */
 #else
 #define MAXLINES  950
 #endif
@@ -122,12 +122,19 @@ static unsigned rowbase(unsigned char r) { return SCREEN + (unsigned)r * 320u; }
 #define CLIP      ((unsigned char *)(0xD000 + 3 * (MAXLINES + 2)))
 #define CLIPMAX   760
 #ifdef REU
-typedef char sd_area_check[1 - 2 * (0xC080 + 3 * (MAXLINES + 2) > 0xC69E)];
+typedef char sd_area_check[1 - 2 * (0xC080 + 3 * (MAXLINES + 2) > 0xC4F0)];
 #endif   /* a sorok tablazata nem erhet az SD-modulig */
 typedef unsigned long dpos;             /* position dans le document (24 bits utiles) */
 /* Noms de la boite Ouvrir : sous les E/S, apres le presse-papiers. */
-#define names     ((char (*)[28])(0xD000 + 3 * (MAXLINES + 2) + CLIPMAX))
-#define rawn      ((char (*)[64])((char *)names + 13 * 28))   /* az SD-bejegyzesek nyers neve (a meretlekerdezeshez) */
+#ifdef REU
+#define NAMEW     44                    /* a lista megjelenitett neve : legfeljebb 40 jel */
+#define NAMEBYTES (6 * NAMEW)
+#else
+#define NAMEW     28
+#define NAMEBYTES (13 * 28)
+#endif
+#define names     ((char (*)[NAMEW])(0xD000 + 3 * (MAXLINES + 2) + CLIPMAX))
+#define rawn      ((char (*)[128])((char *)names + NAMEBYTES))   /* az SD-bejegyzesek nyers neve (a meretlekerdezeshez), 127 bajtig */
 /* $0334-$03FB, tampon cassette inutilise : petites chaines. */
 #define diskmsg   ((char *)0x0334)              /* 41 octets */
 #define cmdname   ((char *)0x035D)              /* 24 */
@@ -186,10 +193,10 @@ static unsigned char outbuf[PRINT_CARDS_ * 8 + 3];
 unsigned doclen;
 #ifdef REU
 #define RCN        (outbuf[339])                /* legutobbi fajlok : darabszam (0..5) ; a nevek 16 baj. helyen outbuf+340-tol */
-#define RCNAME(k)  ((char *)outbuf + 340 + (k) * 16)
-#define RC_ITEMS   (outbuf + 420)               /* a File menu sorai (13 mutato) es billentyui : az OVL17 epiti (rc_op_(0)) */
-#define RC_KEYS    (outbuf + 446)
-#define RC_MAP     (outbuf + 472)               /* a File menu sorai : a kanonikus pont (a legutobbiak 100 + sorszam) */
+#define RCNAME(k)  ((char *)outbuf + 340 + (k) * 28)     /* 28 bajt : 2 szokoz + legfeljebb 25 jel + 0 ; outbuf+340..479 */
+#define RC_ITEMS   ((unsigned char *)0xCB40)    /* a File menu sorai (13 mutato) es billentyui : az OVL17 epiti (rc_op_(0)) ; az SD-modul V+64.. szabad helyen ($CB40-$CB7F) */
+#define RC_KEYS    ((unsigned char *)0xCB5A)
+#define RC_MAP     ((unsigned char *)0xCB74)    /* a File menu sorai : a kanonikus pont (a legutobbiak 100 + sorszam) */
 #endif
 static unsigned nlines;
 static unsigned relayout_last;
@@ -264,18 +271,18 @@ unsigned char __fastcall__ sd_open(unsigned char mode);
 unsigned char sd_probe(void), sd_close(void), sd_read(void), sd_write(void), sd_dirbeg(void), sd_dirnext(void);
 unsigned char sd_delete(void), sd_size(void), sd_loadreu(void), sd_savereu(void), sd_getpath(void), sd_abort(void), sd_chdir(void);
 #define SD_PATH ((char *)0xCB00)                /* repertoire (absolu) */
-#define SD_NAME ((char *)0xCB40)                /* nom du fichier, octets bruts */
+#define SD_NAME ((char *)0xC680)                /* nom du fichier, octets bruts : 128 octets (126 au plus, l'Ultimate coupe les noms de la liste a 127), voir sd.cfg */
 #define SD_PTR  (*(unsigned *)0xCB80)
 #define SD_LEN  (*(unsigned *)0xCB82)
 #define SD_SIZE (*(unsigned long *)0xCB84)
 #define SD_ATT  (*(unsigned char *)0xCB88)
 #define SD_REU  (*(unsigned long *)0xCB8A)
 #define SD_RLEN (*(unsigned long *)0xCB8E)
-#define SD_ENT  ((unsigned char *)0xC6AC)       /* entree de repertoire : attribut, nom */
+#define SD_ENT  ((unsigned char *)0xC5FF)       /* entree de repertoire : attribut, nom (257 octets) */
 #define SD_SV   ((char *)0xCB92)                /* extension sauvee pendant que le nom est celui du .bck */
 #define SD_PE   (*(unsigned char *)0xCB9A)
 static char sd_title[28];                       /* az SD-n levo dokumentum neve a cimsorhoz (megjelenitesre kesz) */
-#define sd_cand ((char *)outbuf + 128)         /* a valasztoban kijelolt SD-nev, 64 bajt (a dokumentum neve csak jovahagyas utan valtozik) */
+#define sd_cand ((char *)outbuf + 192)         /* a valasztoban kijelolt SD-nev, 128 bajt (a dokumentum neve csak jovahagyas utan valtozik) */
 static char dlabel[4] = "D 8";
 static unsigned char sd_on, sd_ok, sd_bad, sd_pk, sd_ca, at12, pk_first;
 static void sd_conv(char *d, const unsigned char *s, unsigned char n);       /* sd_ca : a kivalasztott bejegyzes attributuma */
@@ -1552,7 +1559,7 @@ static unsigned char read_key(void)
 /* Boites de dialogue                                                  */
 
 #ifdef REU
-#define MAXFILES 5                       /* a valasztoban 5 bejegyzes fer egy oldalra (fejlec-sor + 5) */
+#define MAXFILES 6                       /* a valasztoban 6 bejegyzes fer egy oldalra (fejlec-sor + 6) */
 #else
 #define MAXFILES 13
 #endif
@@ -2263,7 +2270,8 @@ static void ix_tick_(void)
 #endif
 static unsigned char sd_scan_(unsigned char cap);
 static void pk_defname_(void);
-#define PKNAME ((char *)0x02D0)         /* a Save as nev : 26 bajt, $02D0-$02E9 (a Find szoveg a $0200-ban van) */
+#define PKNAME ((char *)0xC4F0)         /* a Save as nev : 129 bajt a sorok tablazata utan (SD-nev 127 bajtig) */
+#define PKMAX  122                       /* SD-n a nev legfeljebb ennyi jegy (a file_commit_ 60 bajtig alakitja az SD-nevet) */
 static unsigned char fgrey(unsigned char i);
 static void lp_tail(char *d);
 static unsigned char lp_isroot(void);
@@ -2315,7 +2323,7 @@ static unsigned char pk_key(unsigned char k)
     unsigned char ch = 0;
     if (sd_pk && (ch = translate(k)) >= 128 && ch < 181) ;                        /* ekezetes betu (C= + betu) : az SD-n UTF-8 nevkent mentodik */
     else if (ch = 0, ((k >= 0x20 && k <= 0x5A) || (k >= 0xC1 && k <= 0xDA)) && !strchr(",:*?\"=", k) && (sd_pk || strlen(PKNAME) < 12 || k == '.' || strchr(PKNAME, '.'))) ch = k;
-    if (!pk_edit(PKNAME, sd_pk ? 24 : 16, k, ch)) return 0;
+    if (!pk_edit(PKNAME, sd_pk ? PKMAX : 16, k, ch)) return 0;
     pk_ext();
     pk_name();
     return 1;
@@ -2368,7 +2376,10 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
             if (*(unsigned char *)0x02EC) { *(unsigned char *)0x02EC = 0; pk_sync(); }      /* a formatum-gombot most nyomtak meg */
             pk_name();
         }
-        outline_box(10, 8, 24, 272);            /* a lista: fejlec-sor (utvonal / szabad blokk) + a bejegyzesek */
+        outline_box(10, 9, 24, 272);            /* a lista: fejlec-sor (utvonal / szabad blokk) + a bejegyzesek */
+#ifdef REU
+        menu_font(1);                           /* a lista (nevek, meretek, nevmezo) mindig a kis betuvel ; a gombok a beallitott betuvel maradnak */
+#endif
         if (!sd_pk) {                           /* az SD utvonalat (lp_tail) a pick_run keszitette elo az outbuf-ba */
             if (blk_free == 0xFFFF) { strcpy(b, S_NODISK); utoa_simple(b + sizeof(S_NODISK) - 1, dev); }
             else strcpy(utoa_simple(b, blk_free), S_BLKFREE);
@@ -2385,7 +2396,7 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
             star_col(i, 0);
         }
         if (fpage) arrow_draw(12, 1);
-        if (fmore) arrow_draw(16, 0);
+        if (fmore) arrow_draw((unsigned char)(11 + MAXFILES), 0);
         if (nfiles && !fgrey(0)) fhl(0, 1);
         while (sel == 255) {
             poll_mouse();
@@ -2396,11 +2407,11 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
             if (key == 0x11 || key == 0x91) {                   /* nyilak : a kijeloles lep (a lista vegen lapoz) */
                 i = key == 0x11 ? cur + 1 : cur - 1;
                 if (i < nfiles) {
-                    if (!fgrey(i)) { fhl(cur, 0); cur = i; fhl(i, 1); if (newbtn) pk_pick(i); }
+                    if (!fgrey(i) || fsize[i] == 0xFFFD) { fhl(cur, 0); cur = i; fhl(i, 1); if (newbtn) pk_pick(i); }
                     key = 0;
                 }
             }
-            if (!newbtn && (key == ' ' || key == CR || on_button(RQ_X + 24, 20)) && nfiles && !fgrey(cur)) sel = cur;
+            if (!newbtn && (key == ' ' || key == CR || on_button(RQ_X + 24, 20)) && nfiles && (!fgrey(cur) || fsize[cur] == 0xFFFD)) sel = cur;
             if (newbtn) {                                       /* mentes : a Save mindig a nevmezo szerint, az aktualis mappaba ment */
                 if ((key == CR || on_button(RQ_X + 24, 20)) && PKNAME[0]) sel = 254;
                 else if (key == 9 && nfiles && fsize[cur] == 0xFFFF) sel = cur;         /* Tab : a kijelolt mappaba (a .. a szulomappaba) */
@@ -2416,11 +2427,11 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
                     pk_name();
                 }
             }
-            if (clicked && mouse_y / 8 >= 12 && mouse_y / 8 <= 16) {
+            if (clicked && mouse_y / 8 >= 12 && mouse_y / 8 < 12 + MAXFILES) {
                 i = (unsigned char)(mouse_y / 8 - 12);
                 if (mouse_x >= RQ_X + RQ_W - 32 && (i == 0 || i == MAXFILES - 1) && (fpage || fmore)) {
                     key = i ? 0x11 : 0x91;      /* fleche cliquee : page suivante / precedente */
-                } else if (i < nfiles && !fgrey(i)) {      /* egy kattintas kijelol (szurke hatter), a kijelolt sor ujra kattintva, vagy az Open gomb megnyitja */
+                } else if (i < nfiles && (!fgrey(i) || fsize[i] == 0xFFFD)) {      /* egy kattintas kijelol (szurke hatter), a kijelolt sor ujra kattintva, vagy az Open gomb megnyitja */
                     if (i == cur && i == *(unsigned char *)0x02F7 && (unsigned char)(PEEK(0xA2) - *(unsigned char *)0x02F6) < 40)     /* dupla kattintas (kb. 0,6 s-on belul ugyanarra a sorra) : megnyitas / mentes / belepes */
                         sel = newbtn && fsize[i] != 0xFFFF ? 254 : i;                  /* mentesnel: a fajl neve a nevmezoben, a mappa megnyilik */
                     else if (i != cur) { fhl(cur, 0); cur = i; fhl(i, 1); if (newbtn) pk_pick(i); }
@@ -2440,6 +2451,9 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
         }
         if (sel < nfiles) { fhl(cur, 0); fhl(sel, 1); }     /* a valasztott sor kiemelve marad, amig betolt */
         if (sel == 253) fpage = key == 0x11 ? fpage + MAXFILES : (fpage > MAXFILES ? fpage - MAXFILES : 0);
+#ifdef REU
+        menu_font(0);
+#endif
         return sel;                             /* 252 / 253 : a hivo ujraolvassa a listat */
     }
 }
@@ -2456,8 +2470,7 @@ static void pk_defname_(void)
     if (filename[0]) {
         if (!sd_on) strcpy(PKNAME, filename);
         else {
-            sd_conv(PKNAME, (unsigned char *)SD_NAME, 24);
-            if (strchr(PKNAME, '~')) strcpy(PKNAME, filename);
+            sd_conv(PKNAME, (unsigned char *)SD_NAME, 127);      /* a teljes nev (127 bajtig) ; egy 127 bajtos nev PETSCII-ben legfeljebb 127 jegy */
         }
     }
     *(unsigned char *)0x02EA = (unsigned char)strlen(PKNAME);    /* a kurzor a nev vegere */
@@ -2465,7 +2478,7 @@ static void pk_defname_(void)
 
 /* ---- Fajlvalaszto a SD-kartyan (UCI) ---- */
 /* SD-nev (ASCII / UTF-8) -> PETSCII megjelenitesre, legfeljebb n jel (d: n+1 bajt) ; ha hosszabb, kozepen "~"-vel rovidul (a kiterjesztes lathato marad). */
-#define sd_tmp ((char *)outbuf + 192)           /* atmeneti nev, 64 bajt */
+#define sd_tmp ((char *)0xC571)                 /* atmeneti nev, 128 bajt (a PKNAME utan, az SD-modul elott) */
 /* Ketbajtos UTF-8 jel (vezeto a, folytato b) belso betukodja ; ? ha a betutipusban nincs. Latin-1 kiegeszites (U+00C0..FF), ő ű Ő Ű, « » ° */
 static const unsigned char lat1[64] = {
     143, 169, 144, 63, 63, 167, 165, 145, 147, 146, 148, 149, 63, 171, 150, 151, 63, 63, 63, 173, 152, 63, 180, 63,
@@ -2479,25 +2492,61 @@ static unsigned char u2c(unsigned char a, unsigned char b)
     if (a == 0xC2) return b == 0xAB ? 158 : b == 0xBB ? 159 : b == 0xB0 ? 160 : '?';
     return '?';
 }
-static void sd_conv(char *d, const unsigned char *s, unsigned char n)
+/* Szetbontott (NFD) ekezet : alapbetu + kombinalo jel (U+0300..) -> a belso betukod (0 : nincs ilyen) ; a Mac igy tarolja az ekezetes fajlneveket */
+static unsigned char nfd_c(unsigned char b, unsigned char m)
 {
-    unsigned char c, i = 0, h, t;
-    while ((c = *s++) != 0 && i < 63) {
+    unsigned char l = b | 0x20, k, cp;
+    if (m == 0x8B) { if (l == 'o') return (b & 0x20) ? 176 : 177; if (l == 'u') return (b & 0x20) ? 178 : 179; return 0; }      /* ő ű */
+    k = m == 0xA7 ? 6 : (m >= 0x80 && m <= 0x83) ? m - 0x80 : m == 0x88 ? 4 : m == 0x8A ? 5 : 9;      /* grave, acute, circumflex, tilde, diaeresis, ring, cedilla */
+    if (k == 9) return 0;
+    if (l == 'a') { if (k > 5) return 0; cp = 0xE0 + k; }
+    else if (l == 'c') { if (k != 6) return 0; cp = 0xE7; }
+    else if (l == 'e' || l == 'i') { if (k == 3 || k > 4) return 0; cp = (l == 'e' ? 0xE8 : 0xEC) + (k == 4 ? 3 : k); }
+    else if (l == 'n') { if (k != 3) return 0; cp = 0xF1; }
+    else if (l == 'o') { if (k > 4) return 0; cp = 0xF2 + k; }
+    else if (l == 'u') { if (k == 3 || k > 4) return 0; cp = 0xF9 + (k == 4 ? 3 : k); }
+    else if (l == 'y') { if (k == 1) cp = 0xFD; else if (k == 4 && (b & 0x20)) cp = 0xFF; else return 0; }
+    else return 0;
+    if (!(b & 0x20) && l != 'y') cp -= 0x20;
+    return lat1[cp & 0x3F];
+}
+static unsigned char cv_c(const unsigned char **pp)     /* a kovetkezo jel belso betukodja (0 : vege) ; az UTF-8 folytatobajtok kimaradnak */
+{
+    const unsigned char *s = *pp;
+    unsigned char c;
+    for (;;) {
+        c = *s++;
+        if (!c) { *pp = s - 1; return 0; }
+        if ((c == 0xCC || c == 0xCD) && (*s & 0xC0) == 0x80) { ++s; continue; }      /* kombinalo jel (az alapbetuvel mar osszevontuk, vagy nincs ilyen betu) */
         if (c >= 0xC2 && c < 0xE0 && (*s & 0xC0) == 0x80) c = u2c(c, *s++);      /* ketbajtos UTF-8 : belso betukod */
         else if (c >= 0x80 && c < 0xC0) continue;            /* UTF-8 folytatobajt */
+        else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'z' && *s == 0xCC && nfd_c(c, s[1])) { c = nfd_c(c, s[1]); s += 2; }      /* alapbetu + kombinalo jel */
         else if (c >= 'a' && c <= 'z') c -= 0x20;
         else if (c >= 'A' && c <= 'Z') c += 0x80;
         else if (c >= 0xC0) c = '?';
-        sd_tmp[i] = (char)c;                            /* (nem sd_tmp[i++] : a cc65 az allando cimu tombnel a novelest az indexeles elott vegzi) */
-        ++i;
+        *pp = s;
+        return c;
     }
-    sd_tmp[i] = 0;
-    if (i <= n) { strcpy(d, sd_tmp); return; }
+}
+/* d : n+1 bajt ; atmeneti puffer nelkul (ketszer olvassa a nevet : eloszor a hosszat) */
+static void sd_conv(char *d, const unsigned char *s, unsigned char n)
+{
+    const unsigned char *p = s;
+    unsigned char len = 0, i, h, t;
+    while (cv_c(&p) && len < 254) ++len;
+    p = s;
+    if (len <= n) {
+        for (i = 0; i < len; ++i) d[i] = (char)cv_c(&p);
+        d[len] = 0;
+        return;
+    }
     h = (unsigned char)((n - 1) / 2);
     t = (unsigned char)(n - 1 - h);
-    memcpy(d, sd_tmp, h);
+    for (i = 0; i < h; ++i) d[i] = (char)cv_c(&p);
     d[h] = '~';
-    strcpy(d + h + 1, sd_tmp + i - t);
+    for (i = (unsigned char)(len - t - h); i; --i) cv_c(&p);
+    for (i = 0; i < t; ++i) d[h + 1 + i] = (char)cv_c(&p);
+    d[h + 1 + t] = 0;
 }
 
 /* A fpage. oldal: names[] / fsize[] (0xFFFF: konyvtar). cap: ennek az indexnek a nyers neve SD_NAME-be, attributuma SD_ATT-be.
@@ -2505,7 +2554,7 @@ static void sd_conv(char *d, const unsigned char *s, unsigned char n)
 static unsigned char sd_scan_(unsigned char cap)
 {
     unsigned tot = 0, skip = fpage;
-    unsigned char r, hf = 0, ab = 0, root;
+    unsigned char r, c, hf = 0, ab = 0, root;
     nfiles = 0;
     bhn = bhi = 0;
     fmore = 0;
@@ -2528,13 +2577,13 @@ static unsigned char sd_scan_(unsigned char cap)
         if (is_bck((char *)SD_ENT + 1)) { bck_note((char *)SD_ENT + 1, 0); continue; }
         if (tot >= skip && nfiles < MAXFILES) {
             io_hide();
-            sd_conv(names[nfiles], SD_ENT + 1, 24);
-            strncpy(rawn[nfiles], (char *)SD_ENT + 1, 63);
-            rawn[nfiles][63] = 0;
+            sd_conv(names[nfiles], SD_ENT + 1, 40);
+            c = (unsigned char)strlen((char *)SD_ENT + 1);
+            strcpy(rawn[nfiles], (char *)SD_ENT + 1);
             io_show();
             fsize[nfiles] = (SD_ENT[0] & 0x10) ? 0xFFFF : 0;
-            if (strlen((char *)SD_ENT + 1) > 63) fsize[nfiles] = 0xFFFD;      /* tul hosszu nev : nem nyithato meg (szurke) */
-            if (nfiles == cap) { strncpy(sd_cand, (char *)SD_ENT + 1, 63); sd_cand[63] = 0; sd_ca = SD_ENT[0]; }
+            if (c > 126) fsize[nfiles] = 0xFFFD;      /* az Ultimate a listaban 127 bajtnal levagja a neveket : a teljes nev nem ismert, a fajl nem nyithato meg (szurke, kattintasra uzenet) */
+            if (nfiles == cap) { strncpy(sd_cand, (char *)SD_ENT + 1, 127); sd_cand[127] = 0; sd_ca = SD_ENT[0]; }
             ++nfiles;
         }
         ++tot;
@@ -2635,6 +2684,7 @@ static unsigned char rq_sel_(unsigned char sel)
     char *buf = (char *)outbuf + 64;
     if (sd_pk) {
         sd_scan_(sel);
+        if (fsize[sel] == 0xFFFD) return 3;         /* 126 bajtnal hosszabb nev (az Ultimate levagta) : nem nyithato meg */
         if (sd_ca & 0x10) { sd_enter(); fpage = 0; return 2; }
         sd_conv(buf, (unsigned char *)sd_cand, 16);
     } else {
@@ -2651,6 +2701,15 @@ static void rq_title_(void)
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
+/* Az OVL17-bol (legutobbi fajlok) hivhato nev-atalakito : betolti az OVL7-et, majd visszatolti a hivot ; a kimenet kepernyo-szoveg (mint a listaban) */
+static void conv_text(char *d, const char *s, unsigned char n)
+{
+    unsigned char o = ovl_cur;
+    ovl_load(7);
+    sd_conv(d, (const unsigned char *)s, n);
+    if (o) ovl_load(o);
+    petscii_to_text(d, d);
+}
 static void rq_sizes_(void);
 static void rq_bck_(void);
 static unsigned char file_commit_(const char *title, unsigned char save, unsigned char newname);
@@ -2747,7 +2806,7 @@ static unsigned char choose(const char *title, unsigned char save)
             ovl_load(7);
             r = rq_sel_(r);
             if (r == 2) { pk_first = 0; continue; }                            /* mappa : belepes (csak a lista rajzolodik ujra) */
-            if (r == 3) { message(title, S_SDLONG, 0, 0); continue; }
+            if (r == 3) { message(title, S_SDLONG, S_SDLONG2, 0); continue; }
         }
         ovl_load(9);
         if (!file_commit_(title, save, nw)) continue;
@@ -4793,20 +4852,21 @@ static const char tr1[] = S_TRUNC, tr2[] = S_TRUNC2;      /* az overlay rodata-j
 #pragma code-name (push, "OVERLAY14")
 static void ftp_uncache_(void)
 {
-    char *k = (char *)outbuf + 200, *p = SD_PATH, *o = k;
+    char *k = (char *)outbuf, *p = SD_PATH, *o = k, *nm;
     if (strncmp(p, "/ftp/", 5)) return;
     p = strchr(p + 5, '/');                     /* a szerver neve utan : a mappa */
     if (p) for (; *p; ++p) *o++ = *p == '/' ? '_' : *p;
     *o++ = '_';
+    nm = o;
+    if ((unsigned)(o - k) + strlen(SD_NAME) > 127) return;      /* a cache-bejegyzes neve nem fer az SD_NAME-be */
     strcpy(o, SD_NAME);
-    memcpy(outbuf + 320, SD_PATH, 64);
-    memcpy(outbuf + 384, SD_NAME, 64);
+    memcpy(sd_tmp, SD_PATH, 64);
     strcpy(SD_PATH, "/Temp/cache/ftp");
     sd_chdir();
     strcpy(SD_NAME, k);
     sd_delete();
-    memcpy(SD_PATH, outbuf + 320, 64);
-    memcpy(SD_NAME, outbuf + 384, 64);
+    memcpy(SD_PATH, sd_tmp, 64);
+    strcpy(SD_NAME, nm);                        /* az eredeti nev a kulcs vege */
     sd_bad = 0;
     disk_busy(1);
     for (o = (char *)0; (unsigned)o < 20; o = (char *)((unsigned)o + 1)) {      /* az elso megnyitas tolti le a fajlt az FTP-rol : amig az tart, hibat ad ; legfeljebb kb. 20 s-ig varunk (masodpercenkent probalunk) */
@@ -5656,14 +5716,15 @@ static void rq_bck_(void)                      /* melyik listabeli fajlnak van .
     memset(fbck, 0, MAXFILES);
     if (!pk_btn) return;
     ftp = sd_pk && lp_ftp();
-    if (sd_pk) POKE(0xCB00, 0);                   /* a konyvtar mar be van allitva : nincs ujabb chdir */
+    if (sd_pk) strcpy(sd_tmp, SD_NAME);           /* a dokumentum neve: a vegen visszaall (FTP-nel az rq_sizes_ nem mentette el, a regi sd_tmp tartalom - a nev-atalakito puffer - irta felul az SD_NAME-et, es a Save azt a fajlt irta) */
+    if (sd_pk) POKE(0xCB00, 0);                 /* a konyvtar mar be van allitva : nincs ujabb chdir */
     for (i = 0; i < nfiles; ++i) {
         if (sd_pk && fsize[i] >= 0xFFFD) continue;
         nm = sd_pk ? SD_NAME : cmdname;
         io_hide();
         strcpy(nm, sd_pk ? rawn[i] : names[i]);
         io_show();
-        if (strlen(nm) > 58) continue;
+        if (strlen(nm) > 122) continue;
         h = bck_hash(nm, !sd_pk);
         for (j = 0; j < bhn; ++j) if (bckh[j] == h) { fbck[i] = 1; break; }
         if (fbck[i] || !sd_pk || ftp) continue;
@@ -5707,10 +5768,11 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
         for (i = 0; i < 3; ++i) if (!stricmp(e + 1, fext[i])) { strcpy(e + 1, fext[pk_fm]); newname = 1; break; }
     if (newname) {
         e = strrchr(buf, '.');                  /* mindig van kiterjesztes : ha nincs, a formatumae */
+        if ((!e || !e[1]) && strlen(buf) > 122) { message(title, S_SDLONG, 0, 0); return 0; }      /* a kiterjesztes mar nem fer a 127 bajtos nevbe */
         if (!e) { strcat(buf, "."); strcat(buf, fext[pk_fm]); }
         else if (!e[1]) strcat(buf, fext[pk_fm]);
         if (sd_pk) {
-            for (i = 0, ex = 0; (c = (unsigned char)buf[i]) != 0 && ex < 60; ++i) {                /* az ex itt az irasi index (a hely a BSS-ben fogyott el) */
+            for (i = 0, ex = 0; (c = (unsigned char)buf[i]) != 0 && ex < 125; ++i) {                /* az ex itt az irasi index (a hely a BSS-ben fogyott el) */
                 if (c >= 0xC1 && c <= 0xDA) c -= 0x80;
                 else if (c >= 0x41 && c <= 0x5A) c += 0x20;
                 else if (c >= 0x80) {                                                 /* ekezetes betu : UTF-8 (ketbajtos) ; ha nincs ilyen, _ */
@@ -5721,6 +5783,7 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
                 ++ex;
             }
             sd_cand[ex] = 0;
+            if (buf[i]) { message(title, S_SDLONG, 0, 0); return 0; }       /* nem fer a 126 bajtos SD-nevbe (az ekezetes betu 2 bajt) : nem vagjuk le csendben */
             ex = sd_exists();
         } else {
             scan_dir(buf);
@@ -6276,27 +6339,22 @@ static unsigned char lp_op_(unsigned char op)
 #define RC_REC   128
 #define RC_SZ    (2 + 5 * RC_REC)
 #define RC_NEW   (suf_end + 0x400UL)
-#define RC_BAK   outbuf                          /* 128 : az SD_PATH / SD_NAME mentese */
+#define RC_BAK   outbuf                          /* 64 : az SD_PATH mentese (az SD_NAME-e az sd_tmp-ben) */
 #define RC_TMP   (outbuf + 128)                  /* 128 : az uj / a kivalasztott rekord */
 #define RC_TMP2  (outbuf + 256)                  /* 128 : a regi rekord ; elotte a nev atalakitasanak puffere */
 #define RC_H     (outbuf + 384)
 static const char rc_dir[] = "/Flash/config", rc_nm[] = "plume.cfg";
-static const unsigned char rc_lat1[64] = {
-    143, 169, 144, 63, 63, 167, 165, 145, 147, 146, 148, 149, 63, 171, 150, 151, 63, 63, 63, 173, 152, 63, 180, 63,
-    166, 153, 175, 154, 155, 63, 63, 63, 128, 168, 129, 63, 130, 164, 162, 131, 133, 132, 134, 135, 63, 170, 136, 137,
-    63, 63, 63, 172, 138, 63, 139, 63, 163, 140, 174, 141, 142, 63, 63, 63
-};
 static void rc_enter(void)
 {
     memcpy(RC_BAK, SD_PATH, 64);
-    memcpy(RC_BAK + 64, SD_NAME, 64);
+    memcpy(sd_tmp, SD_NAME, 128);
     strcpy(SD_PATH, rc_dir);
     strcpy(SD_NAME, rc_nm);
 }
 static void rc_leave(void)
 {
     memcpy(SD_PATH, RC_BAK, 64);
-    memcpy(SD_NAME, RC_BAK + 64, 64);
+    memcpy(SD_NAME, sd_tmp, 128);
 }
 /* A fajl beolvasasa a REU-ba ; 1, ha ervenyes (RCN : darabszam) */
 static unsigned char rc_read(void)
@@ -6320,26 +6378,6 @@ static unsigned char rc_read(void)
     return 1;
 }
 /* Az utvonal / nev megjelenitese : UTF-8 -> belso betukod, legfeljebb n jel (hosszabbnal az eleje ~ a vege) ; d >= n + 1 bajt */
-static void rc_text(char *d, const char *s, unsigned char n)
-{
-    unsigned char c, i = 0, h, t;
-    char *w = (char *)RC_TMP2;
-    while ((c = (unsigned char)*s++) != 0 && i < 100) {
-        if (c >= 0xC2 && c < 0xE0 && ((unsigned char)*s & 0xC0) == 0x80) {
-            if (c == 0xC3) c = rc_lat1[(unsigned char)*s & 0x3F];
-            else c = '?';
-            ++s;
-        } else if (c >= 0x80) continue;
-        w[i++] = (char)c;
-    }
-    w[i] = 0;
-    if (i <= n) { strcpy(d, w); return; }
-    h = (unsigned char)((n - 1) / 2);
-    t = (unsigned char)(n - 1 - h);
-    memcpy(d, w, h);
-    d[h] = '~';
-    strcpy(d + h + 1, w + i - t);
-}
 /* A legutobbi fajl hozzaadasa a lista elejere (az aktualis dokumentum : LPATH + SD_NAME) */
 static void rc_add_(void)
 {
@@ -6355,7 +6393,7 @@ static void rc_add_(void)
     if (n >= 100 || n + strlen(SD_NAME) + 2 > RC_REC - 16) return;
     if (n > 1) strcat(p, "/");
     strcat(p, SD_NAME);
-    rc_text((char *)RC_TMP, SD_NAME, 13);
+    conv_text((char *)RC_TMP, SD_NAME, 13);
     rc_read();
     n0 = RCN;
     if (n0) {
@@ -6406,7 +6444,9 @@ static unsigned char rc_op_(unsigned char op)
         RCN = 0;
         if (c && rc_read())
             for (i = 0; i < RCN; ++i) {
-                reu_move(1, RCNAME(i) + 2, suf_end + 2 + (dpos)RC_REC * i, 14);
+                reu_move(1, RC_TMP, suf_end + 2 + (dpos)RC_REC * i, RC_REC);       /* a megjeleno nev az utvonal vege (a rekord elso 16 bajtja a regi, 13 jegyu nev) */
+                e = strrchr((char *)RC_TMP + 16, '/');
+                conv_text(RCNAME(i) + 2, e ? e + 1 : (char *)RC_TMP + 16, 25);
                 RCNAME(i)[0] = RCNAME(i)[1] = ' ';
             }
         rc_rows();
@@ -6423,7 +6463,8 @@ static unsigned char rc_op_(unsigned char op)
     else { memcpy(LPATH_SV, p, (unsigned)(e - p)); LPATH_SV[e - p] = 0; }
     io_show();
     strcpy(SD_NAME, e + 1);
-    strcpy(sd_cand, e + 1);
+    e = SD_NAME - 1;                                     /* innen a nevet az SD_NAME-bol olvassuk : az sd_cand (outbuf+192) az RC_TMP-vel atfed, ket atfedo strcpy vegtelen ciklus */
+    strcpy(sd_cand, SD_NAME);
     for (i = 0; i < 16 && e[1 + i]; ++i) {               /* a megjeleno nev (PETSCII, 16 jegy) */
         c = (unsigned char)e[1 + i];
         if (c >= 'a' && c <= 'z') c -= 0x20;

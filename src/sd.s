@@ -11,7 +11,7 @@ STATD = $DF1F
 
 V       = $CB00
 p_path  = V             ; 64  : a konyvtar utvonala (nullaval zarva, legfeljebb 63 karakter)
-p_name  = V+64          ; 64  : fajlnev (nyers bajtok, UTF-8, legfeljebb 63 karakter)
+; p_name : 128 bajt, a BSSB teruleten (lent) : fajlnev (nyers bajtok, UTF-8, legfeljebb 126 bajt) ; V+64..V+127 szabad
 p_ptr   = V+128         ; 2   : adatcim (olvasas / iras)
 p_len   = V+130         ; 2   : hossz / tenylegesen atvitt bajtok
 p_size  = V+132         ; 4   : fajlmeret (info / size)
@@ -178,12 +178,12 @@ send:   lda #0
         sta CTRL
         jmp recv
 
-; fogadas az ent pufferbe (legfeljebb 46 bajt)
+; fogadas az ent pufferbe (legfeljebb 128 bajt : attributum + 127 bajtos nev ; az Ultimate a listaban 127 bajtnal levagja a neveket)
 rx_ent: lda #<ent
         sta rxs
         lda #>ent
         sta rxs+1
-        lda #80
+        lda #128
         sta rxm
         lda #0
         sta rxm+1
@@ -214,7 +214,7 @@ app_name:
         sta cmdbuf,x
         inx
         iny
-        cpy #64
+        cpy #127
         bne @l
 @d:     rts
 
@@ -401,10 +401,12 @@ do_dirnext:
         sta dst
         lda dn
         beq @none
+        lda dn+1
+        bne @big
         ldx dn
-        cpx #81                 ; a hosszabb nevet levagjuk (a hivo strlen >= 64 alapjan felismeri)
+        cpx #129                ; a hosszabb nevet levagjuk (a hivo strlen >= 127 alapjan felismeri)
         bcc @cl
-        ldx #80
+@big:   ldx #128
 @cl:    lda #0
         sta ent,x
         lda ent
@@ -505,5 +507,7 @@ dst:    .res 1
         .segment "BSSB"
 sbuf:   .res 14
         .export ent
-ent:    .res 84
+ent:    .res 129
+        .export p_name
+p_name: .res 128
 cmdbuf = ent            ; a parancs elkuldese utan a puffer a valasz fogadasara szolgal
