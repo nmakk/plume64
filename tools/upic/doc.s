@@ -69,7 +69,7 @@ bpl_est: .res 2
 dc_t:   .res 2
 dc_l:   .res 1
 dc_n:   .res 2
-        .segment "CODE"
+        .segment "OV_DOC"
 
 ; ---------------- REU size and the reserved areas (26d reu_probe_size_, with REU_RB) : at start, IRQ off ----------------
         .segment "OV_DOC"

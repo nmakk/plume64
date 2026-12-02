@@ -718,18 +718,29 @@ line_geom:
         sta ln_rem
         sta ln_sp
         sta ln_done
-        lda LSL,x                       ; paragraph start : back to the byte after a CR
+@bk:    lda LSL,x                       ; paragraph start : the line table, back to a line after a CR
         sta r0
         lda LSH,x
         sta r0+1
-@bk:    lda r0
-        ora r0+1
+        ora r0
         beq @ps
-        decw r0
-        jsr tget
+        txa
+        beq @ps                         ; (window line 0 inside a paragraph : win_align, later)
+        lda r0
+        sec
+        sbc #1
+        sta p0
+        lda r0+1
+        sbc #0
+        clc
+        adc #>TEXT
+        sta p0+1
+        ldy #0
+        lda (p0),y
         cmp #13
-        bne @bk
-        incw r0
+        beq @ps
+        dex
+        jmp @bk
 @ps:    lda r0                          ; alignment code at the paragraph start ?
         cmp doclen
         lda r0+1

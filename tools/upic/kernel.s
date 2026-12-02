@@ -231,12 +231,12 @@ input:  jsr mouse_read
         cmp k_held
         beq @rep
         sta k_held
-        lda #16                         ; first repeat after 16 frames
+        lda #12                         ; first repeat after 12 frames
         sta k_rpt
         bne @enq
 @rep:   dec k_rpt
         bne @x
-        lda #3                          ; then every 3 frames
+        lda #2                          ; then every 2 frames
         sta k_rpt
 @enq:   ldx kq_t
         lda k_held

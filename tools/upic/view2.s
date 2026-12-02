@@ -211,45 +211,73 @@ draw_line:
         sta g_rb
         lda #FIXC
         sta g_clip
-        lda paper                       ; the paper and the left border
+        lda paper                       ; the left border (all rows) ; the paper : rows 0 and 9 now, the rest as the text goes
         asl
         asl
         asl
         asl
         ora paper
         sta dl_pb
-        ldx #0
-@pc:    lda COLHI,x
+        lda COLHI
         sta g_p+1
         lda #0
         sta g_p
-        lda dl_pb
-        cpx #2
-        bcs @pv
         lda #BORD0
-        cpx #0
-        beq @pv
+        jsr @col
+        lda COLHI+1
+        sta g_p+1
         lda #BORD1
-@pv:    ldy dl_y0
-@pr:    sta (g_p),y
+        jsr @col
+        lda dl_ra                       ; row 0 in range ?
+        bne @r9
+        ldy g_b
+        jsr @row
+@r9:    lda dl_rb
+        cmp #LH
+        bne @rd
+        lda g_b
+        clc
+        adc #LH-1
+        tay
+        jsr @row
+@rd:    lda #<PX0
+        sta dl_fx
+        lda #>PX0
+        sta dl_fx+1
+        jmp @go
+@col:   ldy dl_y0
+@c1:    sta (g_p),y
         iny
         cpy dl_y1
-        bne @pr
+        bne @c1
+        rts
+@row:   ldx #2                          ; one row, columns 2 .. FIXC-1
+@rw:    lda COLHI,x
+        sta g_p+1
+        lda dl_pb
+        sta (g_p),y
         inx
         cpx #FIXC
-        bne @pc
+        bne @rw
+        rts
+@go:
         lda dl_L
         cmp nlines
         bcc @txt
-        rts
+        jmp dl_fillend
 @txt:   jsr use_dfont
         ldx dl_L
         jsr line_geom
         ldx dl_L
         lda LSL,x
         sta dl_p
+        clc
+        adc #<TEXT
+        sta dl_tp
         lda LSH,x
         sta dl_p+1
+        adc #>TEXT
+        sta dl_tp+1
         lda LSL+1,x
         sta dl_e
         lda LSH+1,x
@@ -265,38 +293,56 @@ draw_line:
         sta dl_x+1
         lda #$FF
         sta dl_rx+1
+        sta dl_cst                      ; colour state not set yet
         jsr sel_range                   ; dl_lo .. dl_hi (empty : lo = hi)
+        lda #0
+        sta dl_hsel
+        lda dl_lo
+        cmp dl_hi
+        bne @hs
+        lda dl_lo+1
+        cmp dl_hi+1
+        beq @hs0
+@hs:    inc dl_hsel                     ; 1 : a selection exists
+@hs0:
 @loop:  lda dl_p
         cmp dl_e
         lda dl_p+1
         sbc dl_e+1
         bcc @more
-        rts
-@more:  lda dl_p
-        sta r0
-        lda dl_p+1
-        sta r0+1
-        jsr tget
+        jmp dl_fillend
+@more:  ldy #0
+        lda (dl_tp),y
         sta g_ch
-        jsr mk_dec
-        bcc @nm
+        cmp #$20                        ; quick marker test : $20..$BF are characters
+        bcc @lo
+        cmp #$C0
+        bcc @ch
+@mk:    jsr mk_dec
         sta dl_st
         jmp @next
-@nm:    lda g_ch
+@lo:    jsr mk_dec
+        bcs @mk2
+        lda g_ch
         cmp #13
-        bne @ch
+        beq *+5                       ; alignment code : nothing
+        jmp @next
         jsr in_sel                      ; selected CR : 4 pixels
         bcc @cr
         lda #4
         sta dl_w
         lda selc
         jsr dl_bgfill
-@cr:    rts
-@ch:    cmp #32
-        bcs *+5                       ; alignment code : nothing
+@cr:    jmp dl_fillend
+@mk2:   sta dl_st
         jmp @next
-        ldx dl_st
-        jsr cwidth
+@ch:    sec                             ; width (+1 bold)
+        sbc #32
+        tay
+        lda dl_st
+        and #1
+        clc
+        adc FWID,y
         sta dl_w
         lda #0
         sta dl_xe
@@ -308,22 +354,29 @@ draw_line:
 @nsp:   lda dl_st
         and #7
         sta g_st
+        lda #$FF                        ; background : none / selection / RVS
+        sta dl_bgc
+        lda #0
+        sta dl_isel
+        lda dl_hsel
+        beq @ns
         jsr in_sel
         bcc @ns
         lda dl_w                        ; selected : selection background, normal ink
         clc
         adc dl_xe
         sta dl_w
-        lda selc
-        jsr dl_bgfill
         lda #$FF
         sta dl_rx+1
+        lda selc
+        sta dl_bgc
+        inc dl_isel
         lda dl_st
         jsr st_ink
         jmp @gl
 @ns:    lda dl_st
         bpl @nr
-        and #1                          ; RVS : only bold
+        and #1                          ; RVS : only bold ; ink background, paper letters
         sta g_st
         lda g_ch
         cmp #' '
@@ -337,25 +390,23 @@ draw_line:
         lda dl_x+1
         sta dl_rx+1
         jmp @adv
-@rv:    lda dl_rx+1                     ; RVS letter : the pending spaces and itself
+@rv:    lda dl_rx+1                     ; the pending spaces
         cmp #$FF
         beq @rv1
         lda dl_x
         pha
         lda dl_x+1
         pha
+        lda dl_w
+        pha
         lda dl_x
         sec
         sbc dl_rx
-        sta dl_w2
+        sta dl_w
         lda dl_rx
         sta dl_x
         lda dl_rx+1
         sta dl_x+1
-        lda dl_w
-        pha
-        lda dl_w2
-        sta dl_w
         lda dl_st
         jsr st_ink
         jsr dl_bgfill
@@ -369,22 +420,49 @@ draw_line:
         sta dl_rx+1
 @rv1:   lda dl_st
         jsr st_ink
-        jsr dl_bgfill
+        sta dl_bgc
         lda paper
         jmp @gl
 @nr:    lda #$FF                        ; plain : the pending RVS spaces are dropped
         sta dl_rx+1
         lda dl_st
         jsr st_ink
-@gl:    jsr pen
+@gl:    sta dl_fg
         lda g_ch
         cmp #' '
-        beq @adv
-        lda dl_x
+        bne @g1
+        lda dl_bgc                      ; a space with a background (selection) : the fill
+        bmi @g1
+        jsr dl_bgfill
+        jmp @adv
+@g1:    lda dl_x
         sta g_x
         lda dl_x+1
         sta g_x+1
+        jsr dl_fillto                   ; paper up to here
+        lda g_st                        ; plain letters : the fast path (full bytes, fg on bg)
+        bne @slow
+        ldx dl_bgc
+        bpl @fb
+        ldx paper
+@fb:    lda dl_fg
+        jsr pen2
+        jsr glyph_fast
+        jmp @fx
+@slow:  lda dl_bgc                      ; styled : background (paper or its own), then the glyph OR-drawn
+        bpl @s0
+        lda paper
+@s0:    jsr dl_bgfill
+        lda dl_fg
+        jsr pen
         jsr glyph
+@fx:    lda dl_x                        ; filled up to the end of the letter
+        clc
+        adc dl_w
+        sta dl_fx
+        lda dl_x+1
+        adc #0
+        sta dl_fx+1
 @adv:   lda dl_x
         clc
         adc dl_w
@@ -394,20 +472,71 @@ draw_line:
 @a1:    lda g_ch                        ; justification extra after a space (when not added to dl_w)
         cmp #' '
         bne @next
-        jsr in_sel
-        bcs @next
+        lda dl_isel
+        bne @next
         lda dl_x
         clc
         adc dl_xe
         sta dl_x
         bcc @next
         inc dl_x+1
-@next:  incw dl_p
-        jmp @loop
+@next:  inc dl_p
+        bne @n1
+        inc dl_p+1
+@n1:    inc dl_tp
+        bne @n2
+        inc dl_tp+1
+@n2:    jmp @loop
+; paper from dl_fx up to dl_x (the gaps : spaces, justification), rows dl_y0..dl_y1
+dl_fillto:
+        lda dl_fx
+        cmp dl_x
+        lda dl_fx+1
+        sbc dl_x+1
+        bcs @x
+        lda dl_fx
+        sta g_x0
+        lda dl_fx+1
+        sta g_x0+1
+        lda dl_x
+        sta g_x1
+        lda dl_x+1
+        sta g_x1+1
+        lda dl_y0
+        sta g_y0
+        lda dl_y1
+        sta g_y1
+        lda paper
+        jsr fillb
+        lda dl_x
+        sta dl_fx
+        lda dl_x+1
+        sta dl_fx+1
+@x:     rts
+; paper to the end of the text area
+dl_fillend:
+        lda #<PX1
+        sta dl_x
+        lda #>PX1
+        sta dl_x+1
+        jmp dl_fillto
+dl_fx:  .word 0
+dl_hsel: .byte 0
+dl_isel: .byte 0
+dl_bgc: .byte 0
+dl_cst: .byte 0
 
 ; background [dl_x, dl_x + dl_w) of the current rows, colour A (buffer rows dl_y0..dl_y1)
 dl_bgfill:
         sta dl_bc
+        jsr dl_fillto
+        lda dl_x
+        clc
+        adc dl_w
+        sta dl_fx
+        lda dl_x+1
+        adc #0
+        sta dl_fx+1
         lda dl_x
         sta g_x0
         clc
@@ -639,19 +768,16 @@ scroll_step:
 @jmp:   mvw vp, vt
         jsr set_r0
         jmp draw_view
-@step:  ldx #1                          ; step grows with the distance (multiples avoid strobing)
-        cmp #11
+@step:  ldx #1                          ; step grows with the distance : a line in two frames
+        cmp #3
         bcc @s
         ldx #2
-        cmp #31
+        cmp #6
         bcc @s
         ldx #5
-        cmp #61
+        cmp #41
         bcc @s
         ldx #10
-        cmp #121
-        bcc @s
-        ldx #20
 @s:     stx v_u
         lda ss_dn
         beq @up
@@ -848,6 +974,7 @@ cur_xor:
 @x:     rts
 cur_cl: .byte 0
 
+        .segment "CODEL"
 ; XOR rectangle, buffer rows : g_x0, g_x1, g_y0..g_y1-1, A = nibble value
 xorb:   and #15
         sta g_t
@@ -918,6 +1045,7 @@ xorb:   and #15
         bne @col
 @x:     rts
 
+        .segment "CODEB"
 cur_hide:
         lda cur_on
         beq @x

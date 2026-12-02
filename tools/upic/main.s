@@ -60,8 +60,8 @@ loop:   jsr wait_frame
 @nt:    inc idle
         lda ui_dirty
         beq @nu
-        lda idle                        ; 6 quiet frames
-        cmp #6
+        lda idle                        ; 25 quiet frames (half a second)
+        cmp #25
         bcc @nu
         jsr u_refresh
 @nu:    jsr cur_blink
@@ -112,9 +112,6 @@ do_keys:
         txa
         and #15
         sta kq_h
-        jsr decode
-        sta key
-        beq do_keys
         jsr e_handle_key
         jsr cur_wake
         jsr need_slide
@@ -161,29 +158,14 @@ need_slide:
 ns_t:   .byte 0
         .segment "CODE"
 
-; matrix index key_i + modifiers key_m -> PETSCII (KERNAL tables) in A
-decode: ldx key_i
-        lda key_m
-        and #4
-        beq @nc
-        lda kt_ctrl,x
-        rts
-@nc:    lda key_m
-        and #2
-        beq @ns
-        lda kt_cbm,x
-        rts
-@ns:    lda key_m
-        and #1
-        beq @n
-        lda kt_shift,x
-        rts
-@n:     lda kt_norm,x
-        rts
-
         .segment "OV_ED"
-; the 26d handle_key (the part that exists so far)
+; the 26d handle_key (the part that exists so far) : key_i / key_m -> PETSCII first
 handle_key:
+        jsr decode
+        sta key
+        bne @dk
+        rts
+@dk:
         lda key_m                       ; C= + cursor : selection
         and #2
         beq @nsel
@@ -237,8 +219,54 @@ handle_key:
         jsr home_end
         jmp cursor_moved
 @k8:    cmp #$06                        ; CTRL + <- : next theme
-        bne @k9
+        bne @kf
         jmp cycle_theme
+@kf:    ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
+@kf1:   cmp fkeys,x
+        beq @fk
+        dex
+        bpl @kf1
+        lda key_i                       ; C= + F1 F3 F5 F7 (matrix 4 5 6 3)
+        ldx #3
+@ka:    cmp fmat,x
+        beq @al
+        dex
+        bpl @ka
+        lda key
+        ldx #7                          ; CTRL + 1..8 : colours
+@kc:    cmp col_keys,x
+        beq @col
+        dex
+        bpl @kc
+        cmp #$12                        ; CTRL + 9 / 0 : RVS on / off
+        bne @k92
+        lda #$80
+        bne @sty
+@k92:   cmp #$92
+        bne @k9
+        lda #$20
+        bne @sty
+@fk:    lda key_m
+        and #2
+        bne @fa
+        lda fbits,x
+@sty:   sta ks_t
+        lda ks_t
+        ocall OV_STY, apply_style_a
+        rts
+@fa:    txa                             ; (C= + F3 F5 F7 decode as F-keys too)
+        clc
+        adc #1
+        jmp @al2
+@al:    lda key_m
+        and #2
+        beq @k9
+        txa
+@al2:   ocall OV_STY, set_align_a
+        rts
+@col:   txa
+        ora #$40
+        bne @sty
 @k9:    jsr translate
         beq @x
         jmp insert_char
@@ -300,6 +328,11 @@ translate:
 @acc:   lda cbm_accent,x
         rts
 ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
+fkeys:  .byte $86, $87, $88
+fbits:  .byte 1, 2, 4
+fmat:   .byte 4, 5, 6, 3
+col_keys: .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
+ks_t:   .byte 0
 cbm_keys:   .byte $B1, $B2, $A3, $B0, $AB, $BC, $B8, $B7, $B9, $A2, $A1, $B6, $AF
 cbm_accent: .byte 132, 133, 134, 128, 129, 131, 140, 141, 138, 136, 137, 135, 156
 
@@ -925,8 +958,28 @@ sl_a:   .byte 0
 sl_b:   .byte 0
 
         .segment "OV_ED"
+; matrix index key_i + modifiers key_m -> PETSCII (KERNAL tables) in A
+decode: ldx key_i
+        lda key_m
+        and #4
+        beq @nc
+        lda kt_ctrl,x
+        rts
+@nc:    lda key_m
+        and #2
+        beq @ns
+        lda kt_cbm,x
+        rts
+@ns:    lda key_m
+        and #1
+        beq @n
+        lda kt_shift,x
+        rts
+@n:     lda kt_norm,x
+        rts
+
+        .segment "OV_ED"
 ; ---------------- KERNAL keyboard tables (matrix index -> PETSCII) ----------------
-        .segment "FRAG1"
 kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
           .byte $35,$52,$44,$36,$43,$46,$54,$58, $37,$59,$47,$38,$42,$48,$55,$56
           .byte $39,$49,$4A,$30,$4D,$4B,$4F,$4E, $2B,$50,$4C,$2D,$2E,$3A,$40,$2C
@@ -945,7 +998,6 @@ kt_ctrl:  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF, $1C,$17,$01,$9F,$1A,$13,$05,$FF
           .byte $1C,$FF,$1D,$FF,$FF,$1F,$1E,$FF, $90,$06,$FF,$05,$FF,$FF,$11,$FF
 
         .segment "OV_UI"
-        .segment "CODE"
 ; ---------------- strings ----------------
 s_m1:   .byte "File", 0
 s_m2:   .byte "Edit", 0

@@ -323,6 +323,210 @@ bv_lo:  beq @b
         rts
 
         .segment "CODE"
+; ---------------- fast glyph : plain letters, full bytes (fg on bg), five column pointers (ucore glyph_blk) ----------------
+        .segment "FRAG1"
+FA      = PENA+128              ; fg/bg colour bytes for a nibble (pixels 0,1)
+FB      = PENA+144              ; (pixels 2,3)
+        .segment "CODE"
+; A = fg, X = bg : the tables (only when they change)
+pen2:   cmp f2_fg
+        bne @b
+        cpx f2_bg
+        bne @b
+        rts
+@b:     sta f2_fg
+        stx f2_bg
+        ldy #15
+@l:     tya                             ; pixel 0 : bit 3, pixel 1 : bit 2 (FA) ; 2 : bit 1, 3 : bit 0 (FB)
+        lsr
+        lsr
+        jsr @pair
+        sta FA,y
+        tya
+        jsr @pair
+        sta FB,y
+        dey
+        bpl @l
+        rts
+@pair:  ldx f2_bg                        ; A bit 1 = left pixel, bit 0 = right -> byte (left = low nibble)
+        lsr
+        bcc @a
+        ldx f2_fg
+@a:     stx f2_t
+        ldx f2_bg
+        lsr
+        bcc @c
+        ldx f2_fg
+@c:     lda f2_t
+        asl
+        asl
+        asl
+        asl
+        stx f2_t
+        ora f2_t
+        rts
+f2_fg:  .byte $FF
+f2_bg:  .byte $FF
+f2_t:   .byte 0
+        .segment "FRAG1"
+; g_ch, g_x, g_b, rows g_ra..g_rb (glyph rows only : 1..8), document font ; g_x += width
+glyph_fast:
+        lda g_ch
+        sec
+        sbc #32
+        tay
+        lda FWID,y
+        sta g_w
+        lda #0                          ; q = FBITS + idx*8
+        sta g_q+1
+        tya
+        asl
+        rol g_q+1
+        asl
+        rol g_q+1
+        asl
+        rol g_q+1
+        adc #<FBITS
+        sta g_q
+        lda g_q+1
+        adc #>FBITS
+        sta g_q+1
+        lda g_ra                        ; rows : max(ra, 1) .. min(rb, 9)
+        bne @r0
+        lda #1
+@r0:    sta g_y0b
+        lda g_rb
+        cmp #9
+        bcc @r1
+        lda #9
+@r1:    cmp g_y0b
+        bne *+5
+        jmp @adv
+        bcs *+5
+        jmp @adv
+        clc
+        adc g_b
+        sta g_y1b
+        lda g_y0b
+        clc
+        adc g_b
+        sta g_y0b
+        lda g_b                         ; q -= g_b + 1 : (q),y with y = buffer row = g_b + r gives glyph row r - 1
+        sec
+        adc #0
+        sta f2_t
+        lda g_q
+        sec
+        sbc f2_t
+        sta g_q
+        bcs @q3
+        dec g_q+1
+@q3:    lda g_x+1                       ; the five column pointers (past the text : a scratch page)
+        lsr
+        lda g_x
+        ror
+        tax
+        cmp #FIXC-4
+        bcs @slw
+        lda COLHI,x
+        sta gf0+1
+        lda COLHI+1,x
+        sta gf1+1
+        lda COLHI+2,x
+        sta gf2+1
+        lda COLHI+3,x
+        sta gf3+1
+        lda COLHI+4,x
+        sta gf4+1
+        jmp @pz
+@slw:   ldy #0
+@cp:    lda #>PSAVE
+        cpx #FIXC
+        bcs @cs
+        lda COLHI,x
+@cs:    sta gf0+1,y
+        inx
+        iny
+        iny
+        cpy #10
+        bne @cp
+@pz:    lda #0
+        sta gf0
+        sta gf1
+        sta gf2
+        sta gf3
+        sta gf4
+        ldy g_y0b
+        lda g_x
+        and #1
+        bne @odd
+@ev:    lda (g_q),y
+        sta g_hi
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda FA,x
+        sta (gf0),y
+        lda FB,x
+        sta (gf1),y
+        lda g_hi
+        and #15
+        tax
+        lda FA,x
+        sta (gf2),y
+        lda FB,x
+        sta (gf3),y
+        iny
+        cpy g_y1b
+        bne @ev
+        beq @adv
+@odd:   lda (g_q),y                     ; odd x : one pixel right ; the first byte keeps its left pixel
+        sta g_hi
+        lda (gf0),y
+        and #$0F
+        sta g_lo
+        lda f2_bg
+        ldx g_hi
+        bpl @o0
+        lda f2_fg
+@o0:    asl
+        asl
+        asl
+        asl
+        ora g_lo
+        sta (gf0),y
+        lda g_hi
+        asl
+        sta g_lo
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda FA,x
+        sta (gf1),y
+        lda FB,x
+        sta (gf2),y
+        lda g_lo
+        and #15
+        tax
+        lda FA,x
+        sta (gf3),y
+        lda FB,x
+        sta (gf4),y
+        iny
+        cpy g_y1b
+        bne @odd
+@adv:   lda g_x
+        clc
+        adc g_w
+        sta g_x
+        bcc @x
+        inc g_x+1
+@x:     rts
+        .segment "CODE"
 ; ---------------- glyphs ----------------
 ; g_ch = code (32..189), g_x (16) = x, g_st = style (1 bold, 2 italic, 4 underline), g_b = buffer row of line row 0,
 ; rows g_ra .. g_rb-1 (line rows : 0 blank, 1..8 glyph, 9 underline), g_fw / g_fb = font widths / bits,

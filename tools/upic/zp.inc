@@ -68,7 +68,13 @@ gm_x:    .res 2
 gm_tw:   .res 2
 lo_lo:   .res 1
 lo_hi:   .res 1
-        .segment "ZP2"
+dl_tp:   .res 2
+gf0:     .res 2
+gf1:     .res 2
+gf2:     .res 2
+gf3:     .res 2
+gf4:     .res 2
+        .segment "ZP2": zeropage
 kq_h:    .res 1
 kq_t:    .res 1
 m_x:     .res 2
@@ -85,6 +91,9 @@ cur_cw:  .res 1
 cur_vis: .res 1
 cur_bl:  .res 1
 a24:     .res 3
+as_rd:   .res 2
+as_q:    .res 2
+as_end:  .res 2
         .segment "V24"
 V24:                                    ; base of the 24-bit variables (lib24)
         .segment "CODE"

@@ -51,17 +51,18 @@ ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40
 ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__
 ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__
 
-; call target X/Y in overlay A ; the current overlay comes back afterwards (A, X, Y, P of the callee kept)
+; call target X/Y in overlay oc_n with A passed through ; the current overlay comes back afterwards (A, X, Y, P kept)
 ovl_call:
         stx oc_a
         sty oc_a+1
-        pha
+        sta oc_ra
         ldx ov_sp
         lda ovl_cur
         sta ov_stk,x
         inc ov_sp
-        pla
+        lda oc_n
         jsr ovl_use
+        lda oc_ra
         jsr @go
         php
         sta oc_ra
@@ -78,8 +79,9 @@ ovl_call:
         plp
         rts
 @go:    jmp (oc_a)
-.macro ocall n, target
-        lda #n
+.macro ocall n, target                  ; A = the argument
+        ldx #n
+        stx oc_n
         ldx #<(target)
         ldy #>(target)
         jsr ovl_call

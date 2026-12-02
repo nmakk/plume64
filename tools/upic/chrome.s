@@ -6,7 +6,7 @@ IC_UP   = 190
 IC_DN   = 191
 IC_AL   = 192                   ; 192..195 : left, centre, right, justify
 IC_SIZE = 196
-TB_X    = SW-4-7*15             ; tool buttons : 7 x 15 pixels (in the title block, right)
+TB_X    = SW-7*15               ; tool buttons : 7 x 15 pixels (separator + 14) up to the right edge of the bar
 SB_X    = 2*FIXC+3              ; scroller track x, w
 SB_W    = 10
 SB_Y0   = 24
@@ -164,23 +164,27 @@ frame_list:
         dbox 0, SW, 0, 10, C_WHITE              ; screen bar
         dbox 0, SW, 10, 1, C_BLACK
         dbox 0, SW, 11, 245, C_ACT              ; window
-        dbox 0, SW, 11, 1, C_WHITE
-        dbox 0, 1, 11, 245, C_WHITE
-        dbox SW-1, 1, 11, 245, C_BLACK
-        dbox 0, SW, 255, 1, C_BLACK
-        dbev 1, 15, 11, 12, 0, C_ACT            ; close gadget (its own raised block)
-        dbox 6, 3, 14, 6, C_BLACK
-        dbox 7, 1, 15, 4, C_WHITE
+        dbox 0, SW-1, 11, 1, C_WHITE            ; outer highlight : top (the right edge stays black)
+        dbox 0, 1, 11, 245, C_WHITE             ; left (to the bottom : the black does not cut it)
+        dbox SW-1, 1, 11, 245, C_BLACK          ; outer shadow : right, bottom
+        dbox 1, SW-1, 255, 1, C_BLACK
+        dbox 1, 15, 12, 10, C_ACT               ; close gadget : part of the bar, a square mark
+        dbox 1, 1, 12, 10, C_WHITE
+        dbox 6, 6, 14, 6, C_BLACK
+        dbox 7, 4, 15, 4, C_WHITE
         dbox 16, 1, 11, 12, C_BLACK             ; separator
-        dbev 17, SW-18, 11, 12, 0, C_ACT        ; the title block : raised, white left edge
-        dbox 0, SW, 23, 1, C_BLACK              ; title bar bottom = inner top edge
+        dbox 17, 1, 12, 10, C_WHITE             ; the title : white left edge
+        dbox 0, SW, 22, 1, C_BLACK              ; bar bottom = inner top edge
+        dbox 0, SW, 23, 1, C_BLACK
         dbox 3, 2*FIXC-3, BOT0, 1, C_WHITE      ; inner recess : white bottom / right
         dbox 2*FIXC, 1, 23, 222, C_WHITE
         dbev SB_X, SB_W, SB_Y0, SB_H, 1, C_ACT  ; scroller track
-        dbev 2*FIXC+1, 13, 221, 11, 0, C_ACT    ; arrows
+        dbox 2*FIXC+1, 14, 220, 1, C_BLACK      ; arrows : black separators, raised, part of the border
+        dbev 2*FIXC+1, 14, 221, 11, 0, C_ACT
         dchr 2*FIXC+4, 222, C_BLACK, IC_UP
-        dbev 2*FIXC+1, 13, 232, 11, 0, C_ACT
-        dchr 2*FIXC+4, 233, C_BLACK, IC_DN
+        dbox 2*FIXC+1, 14, 232, 1, C_BLACK
+        dbev 2*FIXC+1, 14, 233, 11, 0, C_ACT
+        dchr 2*FIXC+4, 234, C_BLACK, IC_DN
         .byte 0
 
 ; ---------------- menu bar ----------------
@@ -253,8 +257,8 @@ menu_names: .word s_m1, s_m2, s_m3, s_m4, s_m5, s_m6, s_m7
 
 ; ---------------- title bar : document name, '*' when changed ----------------
 draw_title:
-        ldw r0, 19                      ; clear the title area (inside the title block, x 19 .. tool buttons)
-        ldw r1, TB_X-4-19
+        ldw r0, 18                      ; clear the title area (x 18 .. tool buttons)
+        ldw r1, TB_X-18
         lda #12
         sta t1
         lda #10
@@ -267,7 +271,7 @@ draw_title:
         lda #1
         sta g_st
         ldw g_x, 22
-        lda #14
+        lda #13
         sta t1
         ldw p0, doc_name
         jsr utext
@@ -307,22 +311,37 @@ draw_tools:
         sta tb_x
         lda r0+1
         sta tb_x+1
-        ldw r1, 15
-        lda #12
+        lda #1                          ; the separator before it
+        sta r1
+        lda #0
+        sta r1+1
+        lda #11
         sta t1
         lda #11
         sta t2
+        lda #C_BLACK
+        jsr box
+        lda tb_x
+        clc
+        adc #1
+        sta r0
+        lda tb_x+1
+        adc #0
+        sta r0+1
+        ldw r1, 14
+        lda #11
+        sta t1
+        lda #11
+        sta t2
+        lda #C_ACT
+        sta t3
         ldx ui_k
         lda tb_on
         and bitv,x
         beq @up
-        lda #C_WHITE
-        sta t3
-        lda #1
+        lda #1                          ; pressed : recessed
         bne @bv
-@up:    lda #C_ACT
-        sta t3
-        lda #0
+@up:    lda #0
 @bv:    jsr bevel
         jsr use_ufont
         lda #C_BLACK
@@ -334,7 +353,7 @@ draw_tools:
         lda tb_x+1
         adc #0
         sta g_x+1
-        lda #13
+        lda #12
         sta t1
         lda #0
         sta g_st
