@@ -28,20 +28,6 @@ mul10:  sta v_t
         rts
 
 ; buffer row of line row 0 for line A -> A
-slot_row:
-        clc
-        adc lbase
-@m:     cmp #NSLOT
-        bcc @ok
-        sbc #NSLOT
-        bcs @m
-@ok:    sta v_u
-        asl
-        asl
-        adc v_u                         ; *5
-        asl                             ; *10
-        adc #RING0
-        rts
 
 ; visible rows of line A -> dl_ra / dl_rb (C = 1 : not visible)
 vis_rows:
@@ -175,22 +161,6 @@ draw_yrange:
 @x:     rts
 
 ; r0 / 10 -> A (r0 < 2560)
-div10:  lda #0
-        sta v_u
-        ldx #16
-@l:     asl r0
-        rol r0+1
-        rol v_u
-        lda v_u
-        cmp #10
-        bcc @n
-        sbc #10
-        sta v_u
-        inc r0
-@n:     dex
-        bne @l
-        lda r0
-        rts
 
 ; ---------------- one line ----------------
 ; dl_L, rows dl_ra .. dl_rb-1 ; the pointer only goes away when the line is under it
@@ -768,6 +738,8 @@ scroll_step:
         lda vt+1
         cmp vp+1
         bne @go
+        lda #1                          ; at rest : the next glide starts slowly
+        sta ss_v
         rts
 @go:    lda vt                          ; d = |vt - vp|
         sec
@@ -797,17 +769,37 @@ scroll_step:
 @jmp:   mvw vp, vt
         jsr set_r0
         jmp draw_view
-@step:  ldx #1                          ; step grows with the distance : a line in two frames
-        cmp #3
+@step:  sta ss_d                        ; the wanted step (d + 3) / 4, at most 12 ; the speed follows it by 1 a frame,
+        clc                             ; and only when it is 2 away : an even glide (held keys : 5 rows / frame)
+        adc #3                          ; that slows down at the end, no 4 / 6 alternation
+        lsr
+        lsr
+        cmp #13
+        bcc @t
+        lda #12
+@t:     ldx ss_dn
+        cpx ss_ld
+        beq @sm
+        stx ss_ld
+        ldx #1
+        stx ss_v
+@sm:    sec
+        sbc ss_v
+        bcc @lo
+        cmp #2
+        bcc @k
+        inc ss_v
+        bne @k
+@lo:    cmp #$FF
+        beq @k
+        dec ss_v
+        bne @k
+        inc ss_v
+@k:     lda ss_v
+        cmp ss_d
         bcc @s
-        ldx #2
-        cmp #6
-        bcc @s
-        ldx #5
-        cmp #41
-        bcc @s
-        ldx #10
-@s:     stx v_u
+        lda ss_d
+@s:     sta v_u
         lda ss_dn
         beq @up
         lda vp                          ; down : rows [vp+RR, vp+step+RR)
@@ -848,6 +840,9 @@ scroll_step:
         jsr draw_yrange
         jmp set_r0
 ss_dn:  .byte 0
+ss_ld:  .byte 0
+ss_v:   .byte 1
+ss_d:   .byte 0
 
 ; keep the cursor line in view (target)
 follow: mvw r0, cursor
@@ -1168,4 +1163,38 @@ canonical:
 @inc:   incw r0
 @x:     rts
 
+        .segment "CODE"
+
+        .segment "CODE"
+div10:  lda #0
+        sta v_u
+        ldx #16
+@l:     asl r0
+        rol r0+1
+        rol v_u
+        lda v_u
+        cmp #10
+        bcc @n
+        sbc #10
+        sta v_u
+        inc r0
+@n:     dex
+        bne @l
+        lda r0
+        rts
+        .segment "FRAG1"
+slot_row:
+        clc
+        adc lbase
+@m:     cmp #NSLOT
+        bcc @ok
+        sbc #NSLOT
+        bcs @m
+@ok:    sta v_u
+        asl
+        asl
+        adc v_u                         ; *5
+        asl                             ; *10
+        adc #RING0
+        rts
         .segment "CODE"

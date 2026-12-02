@@ -5,7 +5,7 @@
 ; ======================================================================================
 ROOM    = 400                   ; free room kept in the window
 FILL    = MAXDOC-ROOM-200       ; fill after a slide
-STEP    = 768                   ; minimum chunk that leaves the window
+STEP    = 384                   ; minimum chunk that leaves the window
 VISIBLE = NSLOT
 FBUF    = NEWBUF                ; read buffer, 192 bytes (relayout's buffer : not used at the same time)
 FBN     = 192

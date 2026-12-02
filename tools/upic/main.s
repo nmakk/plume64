@@ -802,31 +802,39 @@ memmove:
         dex
         bne @fb
 @x:     rts
-@back:  lda mm_s                        ; backward from the end
-        clc
-        adc mm_n
+@back:  lda mm_s                        ; backward : the top piece (n & $FF), then whole pages down (12 cycles / byte)
         sta p0
         lda mm_s+1
+        clc
         adc mm_n+1
         sta p0+1
         lda mm_d
-        clc
-        adc mm_n
         sta p1
         lda mm_d+1
+        clc
         adc mm_n+1
         sta p1+1
-        mvw v_t, mm_n
-@bl:    decw p0
-        decw p1
-        ldy #0
+        ldy mm_n
+        beq @pg
+@r:     dey
         lda (p0),y
         sta (p1),y
-        decw v_t
-        lda v_t
-        ora v_t+1
-        bne @bl
-        rts
+        cpy #0
+        bne @r
+@pg:    ldx mm_n+1
+        beq @bx
+@p:     dec p0+1
+        dec p1+1
+        ldy #$FF
+@b:     lda (p0),y
+        sta (p1),y
+        dey
+        bne @b
+        lda (p0),y
+        sta (p1),y
+        dex
+        bne @p
+@bx:    rts
 mm_d:   .word 0
 mm_s:   .word 0
 mm_n:   .word 0
