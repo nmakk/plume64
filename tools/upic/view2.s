@@ -1055,6 +1055,7 @@ pa_w:   .byte 0
 pa_px:  .word 0
 pa_x:   .word 0
 
+        .segment "CODED"
 ; canonical position (before the markers that follow a character ; after a paragraph's alignment code) : r0 -> r0
 canonical:
 @b:     lda r0

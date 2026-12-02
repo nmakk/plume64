@@ -38,8 +38,10 @@ t("Árvíztűrő tükörfúrógép, ÁRVÍZTŰRŐ TÜKÖRFÚRÓGÉP: accented le
   "except on the last line of the paragraph, which stays flush left as it should.\n\n")
 out.append(RIG); t("Right aligned line\n")
 out.append(CEN); t("Centred line\n\n")
-for k in range(1, 20):
+for k in range(1, 230):
     t("Line %d of the scrolling test. The quick brown fox jumps over the lazy dog.\n" % k)
+    if k % 25 == 0:
+        m(B); t("Section %d" % (k // 25)); m(0); t("\n")
 t("„Typographic” ‘quotes’ – dashes — and • bullets.\n")
 open('doc0.bin', 'wb').write(out)
 print('doc0.bin', len(out), 'bytes')

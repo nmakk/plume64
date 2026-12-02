@@ -3,9 +3,10 @@
         .include "defs.inc"
         .include "macros.inc"
         .include "zp.inc"
-        .import __BSS_RUN__, __BSS_SIZE__, __UFONTS_LOAD__, __UFONTS_SIZE__, __DFONTS_LOAD__
+        .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
+        .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__
 
         .segment "LOADADDR"
@@ -62,9 +63,197 @@ go2:    ldx #0
         .include "view2.s"
         .include "chrome.s"
         .include "main.s"
+        .include "lib24.s"
+        .include "journal.s"
+        .include "doc.s"
         .include "vars.inc"
 
         .segment "INIT"
+; start-up only : REU size, the demo document (with their own copy of the 24-bit helpers)
+.scope ini
+        .include "l24core.inc"
+reu_probe:
+        lda #$11                        ; bank 0 (document address 0 = REU bank 4)
+        ldx #4
+        jsr rp_put
+        lda #1
+        sta dc_l
+@b:     lda dc_l
+        clc
+        adc #4
+        tax
+        lda #$22
+        jsr rp_put
+        ldx #4
+        jsr rp_get
+        cmp #$22
+        beq @got
+        asl dc_l
+        bne @b
+@got:   lda dc_l                        ; suf_end = banks * 64K - REU_RB (16 MB : 0 -> $1000000)
+        sec
+        sbc #4
+        sta suf_end+2
+        lda #0
+        sta suf_end
+        sta suf_end+1
+        lda suf_end+2                   ; >= 2 MB : 256 KB journal ; smaller : 16 KB
+        cmp #$20
+        bcc @small
+        z24 u_cap
+        lda #$04
+        sta u_cap+2
+        ldw l_max, 40000
+        ldw d_max, 4096
+        ld24 suf_end
+        lda a24+2
+        sec
+        sbc #$0F
+        sta a24+2                       ; - $F0000
+        jmp @set
+@small: z24 u_cap
+        lda #$40
+        sta u_cap+1
+        ldw l_max, 2500
+        ldw d_max, 256
+        ld24 suf_end
+        lda a24+2
+        sec
+        sbc #2
+        sta a24+2                       ; - $20000
+@set:   st24 suf_end
+        ld24 u_cap
+        st24 c_cap
+        ld24 suf_end                    ; jr_base = suf_end + $1000
+        lda #0
+        ldy #$10
+        jsr add24w
+        st24 jr_base
+        ad24 u_cap
+        st24 r_base
+        ad24 u_cap
+        st24 l_base
+        lda l_max                       ; d_base = l_base + 3 * l_max
+        sta dc_t
+        lda l_max+1
+        sta dc_t+1
+        asl dc_t
+        rol dc_t+1
+        lda dc_t
+        clc
+        adc l_max
+        sta dc_t
+        lda dc_t+1
+        adc l_max+1
+        tay
+        lda dc_t
+        jsr add24w
+        lda l_max+1
+        cmp #>40000
+        bne @dm
+        inc a24+2                       ; 3*40000 = 120000 = $1D4C0 : add24w got the low 16 bits
+@dm:    st24 d_base
+        lda d_max
+        ldy d_max+1
+        jsr add24w
+        st24 c_base
+        ad24 c_cap
+        st24 ix_base
+        rts
+rp_put: sta rp_v                        ; one byte to REU bank X offset 0
+        stx $DF06
+        lda #<rp_v
+        sta $DF02
+        lda #>rp_v
+        sta $DF03
+        lda #0
+        sta $DF04
+        sta $DF05
+        sta $DF08
+        sta $DF0A
+        lda #1
+        sta $DF07
+        lda #$90
+        sta $DF01
+        rts
+rp_get: stx $DF06
+        lda #<rp_v
+        sta $DF02
+        lda #>rp_v
+        sta $DF03
+        lda #0
+        sta $DF04
+        sta $DF05
+        sta $DF08
+        sta $DF0A
+        lda #1
+        sta $DF07
+        lda #$91
+        sta $DF01
+        lda rp_v
+        rts
+rp_v:   .byte 0
+; the demo document to the end of the suffix (26d load_big) : suf_len = n, window empty
+load_doc0:
+        ld24 suf_end
+        lda #<__DOC0_SIZE__
+        ldy #>__DOC0_SIZE__
+        jsr sub24w
+        ldw p0, __DOC0_LOAD__
+        ldw dc_n, __DOC0_SIZE__
+@l:     lda dc_n                        ; piece = min(n, 256)
+        ora dc_n+1
+        beq @d
+        lda p0
+        sta $DF02
+        lda p0+1
+        sta $DF03
+        lda a24
+        sta $DF04
+        lda a24+1
+        sta $DF05
+        lda a24+2
+        clc
+        adc #4
+        sta $DF06
+        ldx #0
+        lda dc_n+1
+        bne @f
+        ldx dc_n
+@f:     stx $DF07
+        lda #0
+        cpx #0
+        bne @s1
+        lda #1
+@s1:    sta $DF08
+        lda #0
+        sta $DF0A
+        lda #$90
+        sta $DF01
+        lda dc_n+1                      ; advance 256 (or the rest)
+        beq @last
+        dec dc_n+1
+        inc p0+1
+        inc a24+1
+        bne @l
+        inc a24+2
+        jmp @l
+@last:  lda #0
+        sta dc_n
+@d:     ldw suf_len, __DOC0_SIZE__
+        lda #0
+        sta suf_len+2
+        sta doclen
+        sta doclen+1
+        z24 win_base
+        z24 lines_before
+        z24 first_mark
+        lda #1
+        sta lines_exact
+        sta jr_ok
+        ldw fill_lim, FILL
+        rts
+.endscope
 init:   lda #<__BSS_RUN__               ; variables : zero
         sta p0
         lda #>__BSS_RUN__
@@ -78,9 +267,9 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         inc p0+1
         dex
         bne @z
-        ldw p0, __UFONTS_LOAD__         ; UI font
-        ldw p1, $FA00
-        ldx #>(__UFONTS_SIZE__+255)
+        ldw p0, __CODEF_LOAD__          ; resident code at the top
+        ldw p1, __CODEF_RUN__
+        ldx #>(__CODEF_SIZE__+255)
         jsr copyp
         ldw p0, __DFONTS_LOAD__         ; document font : small
         ldw p1, FONT
@@ -94,9 +283,9 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         bne @f
         lda #$90
         sta $DF01
-        lda #<(__DFONTS_LOAD__+1422)
+        lda #<(__DFONTS_LOAD__+FLEN)
         sta $DF02
-        lda #>(__DFONTS_LOAD__+1422)
+        lda #>(__DFONTS_LOAD__+FLEN)
         sta $DF03
         lda #<(REU_FONT+$800)
         sta $DF04
@@ -104,9 +293,9 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         sta $DF05
         lda #0
         sta $DF06
-        lda #<1422
+        lda #<FLEN
         sta $DF07
-        lda #>1422
+        lda #>FLEN
         sta $DF08
         lda #$90
         sta $DF01
@@ -114,9 +303,9 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         sta d_small
         lda #$34                        ; RAM under I/O : the document, CODE2
         sta $01
-        ldw p0, __DOC0_LOAD__
-        ldw p1, TEXT
-        ldx #>(__DOC0_SIZE__+255)
+        ldw p0, __CODED_LOAD__
+        ldw p1, __CODED_RUN__
+        ldx #>(__CODED_SIZE__+255)
         jsr copyp
         lda #$35
         sta $01
@@ -162,7 +351,8 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         inx
         cpx #$F0
         bne @z2
-        ldw doclen, __DOC0_SIZE__
+        jsr ini::reu_probe
+        jsr ini::load_doc0
         jsr mk_tables
         jsr genrend
         jsr copygen
@@ -204,9 +394,11 @@ ovt:    .word __OV_ED_LOAD__
         .byte REU_OVL, <__OV_ED_SIZE__, >__OV_ED_SIZE__
         .word __OV_UI_LOAD__
         .byte REU_OVL+$10, <__OV_UI_SIZE__, >__OV_UI_SIZE__
+        .word __OV_DOC_LOAD__
+        .byte REU_OVL+$20, <__OV_DOC_SIZE__, >__OV_DOC_SIZE__
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
-        .word 1422
+        .word FLEN
         .byte 0, 0
 ; X pages p0 -> p1
 copyp:  ldy #0
@@ -220,11 +412,9 @@ copyp:  ldy #0
         bne @c
         rts
 
-        .segment "UFONTS"
-        .incbin "ufont.bin"
         .segment "DFONTS"
-        .incbin "../../build/font-small.bin"
-        .incbin "../../build/font-normal.bin"
+        .incbin "fsmall.bin"
+        .incbin "fnormal.bin"
         .segment "DOC0"
         .incbin "doc0.bin"
         .segment "CODE"

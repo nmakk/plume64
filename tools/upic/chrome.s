@@ -2,7 +2,6 @@
 ; Window chrome (Amiga Workbench 2.0 style) : screen bar with the menus, the window frame,
 ; close / zoom / depth gadgets, the tool buttons, the scroller and the status fields.
 ; ======================================================================================
-UFN     = 165                   ; glyphs in the UI font (158 + icons)
 IC_UP   = 190
 IC_DN   = 191
 IC_AL   = 192                   ; 192..195 : left, centre, right, justify
@@ -141,12 +140,16 @@ ui_refresh:
         beq @o
         jsr draw_tools
 @o:     lda ui_dirty
+        and #UI_THUMB
+        beq @h
+        jsr draw_thumb
+@h:     lda ui_dirty
         and #UI_STAT
         beq @s
         jsr draw_status
 @s:     lda #0
         sta ui_dirty
-        rts
+        jmp font_restore
 
 ; ---------------- the static frame ----------------
 draw_chrome:
@@ -156,6 +159,7 @@ draw_chrome:
         jsr draw_title
         jsr draw_tools
         jsr draw_status
+        jsr font_restore
         jmp draw_thumb
 
 frame_list:
@@ -261,8 +265,6 @@ draw_menubar:
         sta g_st
         rts
 menu_names: .word s_m1, s_m2, s_m3, s_m4, s_m5, s_m6, s_m7
-menu_x: .res MENUS+1
-menu_xh: .res MENUS+1
 
 ; ---------------- title bar : document name, '*' when changed ----------------
 draw_title:
@@ -493,7 +495,6 @@ putnum: ldx #0
 numbuf: .res 6
 numstr: .res 7
 
-        .segment "CODE"
 ; ---------------- scroller knob ----------------
 draw_thumb:
         ldw r0, KN_X                    ; clear the track inside

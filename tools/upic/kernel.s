@@ -150,7 +150,21 @@ input:  jsr mouse_read
 @w8:    cmp #8
         bne @kb
         inc m_whl                       ; wheel down
-@kb:    ldx #7                          ; the matrix : kmat[column] = pressed rows
+@kb:    lda $02E0                       ; test hook : a key written over the REST API (index + 1, modifiers at $02E1)
+        beq @kn
+        sec
+        sbc #1
+        ldx kq_t
+        sta KEYQ,x
+        lda $02E1
+        sta KEYQ+16,x
+        inx
+        txa
+        and #15
+        sta kq_t
+        lda #0
+        sta $02E0
+@kn:    ldx #7                          ; the matrix : kmat[column] = pressed rows
 @sc:    lda colsel,x
         sta $DC00
         lda $DC01
@@ -366,7 +380,20 @@ dma:    and #$01
 @sm:    sta dm_n+1
         lda r2
         sta dm_n
-@go:    lda dm_n+1                      ; lines needed : n/256 * 2 + 3 (stash and fetch alike)
+@go:    lda r1                          ; not across a 64 KB bank boundary
+        clc
+        adc dm_n
+        lda r1+1
+        adc dm_n+1
+        bcc @nb0
+        lda #0
+        sec
+        sbc r1
+        sta dm_n
+        lda #0
+        sbc r1+1
+        sta dm_n+1
+@nb0:   lda dm_n+1                      ; lines needed : n/256 * 2 + 3 (stash and fetch alike)
         asl
         clc
         adc #3

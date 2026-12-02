@@ -57,7 +57,16 @@ dl_rx:  .res 2                  ; pending RVS spaces start ($FFFF none)
 vmax:   .res 2
 cur_cb: .res 1                  ; buffer row of the cursor line
 tx_x:   .res 2                  ; vertical movement target x
+; keys
+key:    .res 1
+key_i:  .res 1
+key_m:  .res 1
+; fonts
+f_tmp:  .res 1
+fl_s:   .res 1
 ; chrome
+menu_x: .res 8
+menu_xh: .res 8
 ui_dirty: .res 1
 ovl_cur: .res 1
 ch_p:   .res 2

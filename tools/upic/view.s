@@ -134,7 +134,7 @@ cwidth: cmp #32
 @z:     lda #0
         rts
 
-        .segment "OV_ED"
+        .segment "CODED"
 ; ---------------- line breaking (next_line_asm without the colour pad) ----------------
 ; nl_pos = start, nl_st = style -> A/X = start of the next line, nl_st = style there
 next_line:
@@ -363,7 +363,7 @@ line_of:
 @d:     ldx lo_lo
         rts
 
-        .segment "OV_ED"
+        .segment "CODED"
 ; style in force for a character typed at r0 (markers before r0 count) -> A
 style_before:
         lda r0
@@ -404,6 +404,7 @@ style_before:
         rts
 sb_st:  .byte 0
 
+        .segment "CODEF"
 ; ---------------- relayout after [p, old_end) was replaced by text ending at new_end ----------------
 ; rl_p, rl_oe, rl_ne set ; doclen already updated. New lines go to NEWBUF until the old layout is met
 ; again, then the old tail is moved and shifted (26d relayout, without a full copy of the old table).

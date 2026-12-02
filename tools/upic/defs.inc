@@ -49,21 +49,25 @@ NEWBUF  = $0500                 ; relayout : new lines (64 x lo, hi, style)
 REND    = $E800                 ; generated renderer
 PENA    = $F100                 ; pen / mask / nibble tables (128 bytes)
 NYB     = $F200                 ; x >> 4 table for the renderer
-FONT    = $F300                 ; document font : widths[158] then bits[158*8] (1422 bytes)
+FONT    = $F300                 ; font : widths[165] then bits[165*8] (1485 bytes) : 158 glyphs + 7 icons
+FNG     = 165
+FLEN    = FNG*9
 FWID    = FONT
-FBITS   = FONT+158
+FBITS   = FONT+FNG
 COPYR   = $F900                 ; generated zero-page copy routine
 TEXT    = $D000                 ; document window (RAM under I/O, main code runs with $01 = $34)
-MAXDOC  = 2560
-LSL     = $DA00                 ; line starts (low, high), style at the line start
-LSH     = $DB00
-LSTY    = $DC00
+MAXDOC  = 2304
+LSL     = $D900                 ; line starts (low, high), style at the line start
+LSH     = $DA00
+LSTY    = $DB00
 MAXL    = 250
 OVL     = $C000                 ; overlay window (4 KB)
 CODEB   = $B800                 ; second resident code area (freed pages $B8-$BF)
 REU_OVL = $80                   ; REU bank 0 : overlay n at $8000 + n * $1000
 TRIG    = $FF00                 ; REU : writing here starts a deferred transfer (the byte is written back)
 REU_FONT = $1000                ; REU bank 0 : small font $1000, normal font $1800
+CODED   = $DC00                 ; main-only code under I/O ($01 = $34)
+CODEF   = $FA00                 ; resident code at the top
 
 ; ---- zero page
 ; $90..$B9 : renderer zero-page column copies (NZP = 42), never touch

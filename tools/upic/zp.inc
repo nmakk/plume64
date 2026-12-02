@@ -84,4 +84,7 @@ cur_cx:  .res 2
 cur_cw:  .res 1
 cur_vis: .res 1
 cur_bl:  .res 1
+a24:     .res 3
+        .segment "V24"
+V24:                                    ; base of the 24-bit variables (lib24)
         .segment "CODE"

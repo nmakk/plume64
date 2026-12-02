@@ -4,7 +4,8 @@
 ; ======================================================================================
 OV_ED   = 0                     ; editing : layout, keys, cursor movement, selection, replace
 OV_UI   = 1                     ; chrome : menu bar, title, tool buttons, status fields
-NOVL    = 2
+OV_DOC  = 2                     ; document : REU window slides, undo
+NOVL    = 3
 
 ; A = overlay number : make it resident in the window (r0..r2, t0 kept)
 ovl_use:
@@ -44,9 +45,9 @@ ovl_use:
         cpx #6
         bne @r
         rts
-ovl_reu: .byte REU_OVL, REU_OVL+$10
-ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__
-ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__
+ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20
+ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__
+ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__
 
 .macro ostub name, n, target
 name:   lda #n
@@ -57,11 +58,14 @@ name:   lda #n
         ostub e_handle_key, OV_ED, handle_key
         ostub u_chrome, OV_UI, draw_chrome
         ostub u_refresh, OV_UI, ui_refresh
+        ostub d_maybe_slide, OV_DOC, maybe_slide
+        ostub d_pull_tail, OV_DOC, pull_tail
 
 ; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
 UI_STAT = 1
 UI_TITLE = 2
 UI_TOOLS = 4
+UI_THUMB = 8
 .macro uidirty m
         lda ui_dirty
         ora #m

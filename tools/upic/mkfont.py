@@ -2,7 +2,7 @@
 """UI font = the small PlumE font (158 glyphs, codes 32..189) + icon glyphs (codes 190..).
 Layout : widths[N] then bits[N*8] (N = 158 + icons). Also the doc fonts as raw 1422-byte files."""
 import sys
-src = open(sys.argv[1], 'rb').read()          # build/font-small.bin : widths[158] bits[1264]
+src = open(sys.argv[1], 'rb').read()          # build/font-*.bin : widths[158] bits[1264]
 wid, bits = list(src[:158]), list(src[158:158+1264])
 def ic(w, rows):
     v = []

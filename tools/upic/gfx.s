@@ -12,7 +12,6 @@ NIB0    = PENA+64               ; glyph nibbles per line row (10 rows each)
 NIB1    = PENA+80
 NIB2    = PENA+96
 NIB3    = PENA+112
-UFONT   = $FA00                 ; user-interface font (small), widths then bits
 
 ; ---------------- pens ----------------
 ; A = colour (0..15) of the set pixels
@@ -240,6 +239,7 @@ box:    pha
         pla
         jmp rect
 
+        .segment "OV_UI"
 ; Amiga bevel : r0 = x, r1 = w, t1 = y, t2 = h ; A = 0 raised (white top/left, black bottom/right), 1 recessed
 ; t3 = face colour ($FF : no face)
 bevel:  sta g_bv
@@ -321,6 +321,7 @@ bv_lo:  beq @b
 @b:     lda #C_BLACK
         rts
 
+        .segment "CODE"
 ; ---------------- glyphs ----------------
 ; g_ch = code (32..189), g_x (16) = x, g_st = style (1 bold, 2 italic, 4 underline), g_b = buffer row of line row 0,
 ; rows g_ra .. g_rb-1 (line rows : 0 blank, 1..8 glyph, 9 underline), g_fw / g_fb = font widths / bits,
@@ -531,20 +532,66 @@ gwidth: lda g_ch
 @z:     lda #0
         rts
 
-; ---------------- user-interface text ----------------
-; ui font / document font selection
-use_ufont:
-        ldw g_fw, UFONT
-        ldw g_fb, UFONT+UFN
-        lda #1
-        sta g_fsm
-        rts
+; ---------------- fonts (resident) ----------------
 use_dfont:
         ldw g_fw, FWID
         ldw g_fb, FBITS
         lda d_small
+        ora f_tmp
         sta g_fsm
         rts
+; fonts from the REU (bank 0) : A = 1 small, 0 normal (r0..r2, t0 kept)
+font_small_in:
+        lda #1
+font_load:
+        sta fl_s
+        ldx #5
+@s:     lda r0,x
+        pha
+        dex
+        bpl @s
+        lda t0
+        pha
+        ldw r0, FONT
+        ldw r1, REU_FONT+$800
+        lda fl_s
+        beq @n
+        ldw r1, REU_FONT
+@n:     lda #0
+        sta t0
+        ldw r2, FLEN
+        lda #$91
+        jsr dma
+        pla
+        sta t0
+        ldx #0
+@r:     pla
+        sta r0,x
+        inx
+        cpx #6
+        bne @r
+        rts
+        .segment "OV_UI"
+; ---------------- user-interface text ----------------
+; the user interface uses the small font : with the normal document font, it is swapped in for the drawing
+use_ufont:
+        lda d_small
+        bne @d
+        lda f_tmp
+        bne @d
+        lda #1
+        sta f_tmp
+        jsr font_small_in
+@d:     jmp use_dfont
+; after user-interface drawing : the document font back
+font_restore:
+        lda f_tmp
+        beq @x
+        lda #0
+        sta f_tmp
+        lda d_small
+        jmp font_load
+@x:     rts
 
 ; text in screen coordinates : p0 = string (0-terminated), g_x = x, t1 = screen y (top of the 8 glyph rows), pen set,
 ; g_st style, current font. Rows that wrap in the ring are drawn in two parts.
@@ -636,6 +683,7 @@ utextw: lda #0
         bne @l
 @x:     rts
 
+        .segment "CODE"
 ; ---------------- software pointer (Amiga 2.0 style : black outline, red fill) ----------------
 PTRH    = 13
 ptr_show:

@@ -87,3 +87,30 @@
         lda #$34
         sta $01
 .endmacro
+; 24-bit (V24 table)
+.macro ld24 v
+        ldx #(v)-V24
+        jsr l24
+.endmacro
+.macro st24 v
+        ldx #(v)-V24
+        jsr s24
+.endmacro
+.macro ad24 v
+        ldx #(v)-V24
+        jsr add24
+.endmacro
+.macro sb24 v
+        ldx #(v)-V24
+        jsr sub24
+.endmacro
+.macro cp24 v
+        ldx #(v)-V24
+        jsr cmp24
+.endmacro
+.macro z24 v                            ; v = 0
+        lda #0
+        sta v
+        sta v+1
+        sta v+2
+.endmacro

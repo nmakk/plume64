@@ -9,6 +9,7 @@ main:   lda #$FF
         sta anchor+1
         cli                             ; the picture runs from here (DMA waits for the free time)
         jsr e_layout_all
+        jsr d_pull_tail                 ; the window fills from the suffix
         jsr set_vmax
         lda #0
         sta vp
@@ -32,7 +33,7 @@ loop:        jsr wait_frame
         lda vp+1
         cmp lp_vp+1
         beq @nt
-@th:    jsr draw_thumb
+@th:    uidirty UI_THUMB
 @nt:    lda ui_dirty                    ; the chrome when the keys are done
         beq @nu
         ldx kq_h
@@ -92,7 +93,49 @@ do_keys:
         beq do_keys
         jsr e_handle_key
         jsr cur_wake
+        jsr need_slide
+        bcc do_keys
+        jsr d_maybe_slide
         jmp do_keys
+; the conditions of 26d maybe_slide, resident (the document overlay only when needed) : C = 1 if a slide
+        .segment "CODED"
+need_slide:
+        lda #<MAXDOC                    ; MAXDOC - doclen < ROOM
+        sec
+        sbc doclen
+        tax
+        lda #>MAXDOC
+        sbc doclen+1
+        cpx #<ROOM
+        sbc #>ROOM
+        bcc @y
+        mvw r0, vt
+        jsr div10
+        sta ns_t
+        lda suf_len                     ; suffix and the bottom of the screen near the window end
+        ora suf_len+1
+        ora suf_len+2
+        beq @n2
+        lda ns_t
+        clc
+        adc #VISIBLE+4
+        bcs @y
+        cmp nlines
+        beq @n2
+        bcs @y
+@n2:    lda win_base                    ; prefix and the top near the window start
+        ora win_base+1
+        ora win_base+2
+        beq @n
+        lda ns_t
+        cmp #3
+        bcc @y
+@n:     clc
+        rts
+@y:     sec
+        rts
+ns_t:   .byte 0
+        .segment "CODE"
 
 ; matrix index key_i + modifiers key_m -> PETSCII (KERNAL tables) in A
 decode: ldx key_i
@@ -499,6 +542,7 @@ has_selection:                          ; C = 1 if a non-empty selection
         rts
 
 ; ---------------- editing (26d) ----------------
+        .segment "CODE"
 ; replace [rp_a, rp_b) by rp_n bytes at rp_src ; C = 0 if the document would overflow
 replace:
         lda doclen                      ; new length
@@ -529,7 +573,8 @@ replace:
         bcc @ok
         clc
         rts
-@ok:    lda rp_e                        ; move the tail
+@ok:    jsr jr_rem                      ; the deleted bytes to R (undo)
+        lda rp_e                        ; move the tail
         clc
         adc #<TEXT
         sta mm_d
@@ -564,7 +609,20 @@ replace:
         bne @dd
         inc dirty
         uidirty UI_TITLE
-@dd:    mvw rl_p, rp_a
+@dd:    mvw jl_a, rp_a                  ; the journal
+        lda rp_b
+        sec
+        sbc rp_a
+        sta jl_d
+        lda rp_b+1
+        sbc rp_a+1
+        sta jl_d+1
+        lda rp_n
+        sta jl_n
+        lda #0
+        sta jl_n+1
+        jsr jr_log
+        mvw rl_p, rp_a
         mvw rl_oe, rp_b
         mvw rl_ne, rp_e
         jsr relayout
@@ -646,6 +704,7 @@ mm_d:   .word 0
 mm_s:   .word 0
 mm_n:   .word 0
 
+        .segment "OV_ED"
 ; insert one character at the cursor (26d insert_char)
 insert_char:
         sta ic_c
@@ -838,9 +897,6 @@ dr_b:   .word 0
 dr_after: .byte 0
 dr_mark: .byte 0
 
-key:    .byte 0
-key_i:  .byte 0
-key_m:  .byte 0
 
         .segment "CODE"
 ; ---------------- KERNAL keyboard tables (matrix index -> PETSCII) ----------------
