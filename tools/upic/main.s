@@ -1,0 +1,883 @@
+; ======================================================================================
+; Main : start-up, the event loop, keys (KERNAL-like decoding) and the editing core (26d).
+; ======================================================================================
+
+        .segment "CODE"
+main:   lda #$FF
+        sta ovl_cur
+        sta anchor
+        sta anchor+1
+        cli                             ; the picture runs from here (DMA waits for the free time)
+        jsr e_layout_all
+        jsr set_vmax
+        lda #0
+        sta vp
+        sta vp+1
+        sta vt
+        sta vt+1
+        jsr set_r0
+        jsr u_chrome
+        jsr draw_view
+        jsr cur_wake
+loop:        jsr wait_frame
+        jsr ptr_hide
+        jsr cur_hide
+        jsr do_keys
+        jsr do_wheel
+        mvw lp_vp, vp
+        jsr scroll_step
+        lda vp
+        cmp lp_vp
+        bne @th
+        lda vp+1
+        cmp lp_vp+1
+        beq @nt
+@th:    jsr draw_thumb
+@nt:    lda ui_dirty                    ; the chrome when the keys are done
+        beq @nu
+        ldx kq_h
+        cpx kq_t
+        bne @nu
+        jsr u_refresh
+@nu:    jsr cur_blink
+        jsr cur_show
+        jsr ptr_show
+        jmp loop
+lp_vp:  .word 0
+
+; ---------------- wheel : 3 lines per step ----------------
+do_wheel:
+        lda m_whl
+        beq @x
+        ldx #0
+        stx m_whl
+        tax
+        bmi @up
+@dn:    lda vt
+        clc
+        adc #3*LH
+        sta vt
+        bcc @d
+        inc vt+1
+@d:     dex
+        bne @dn
+        jmp clamp_vt
+@up:    lda vt
+        sec
+        sbc #3*LH
+        sta vt
+        bcs @u
+        dec vt+1
+@u:     inx
+        bne @up
+        jmp clamp_vt
+@x:     rts
+
+; ---------------- keys ----------------
+do_keys:
+        ldx kq_h
+        cpx kq_t
+        bne @k
+        rts
+@k:     lda KEYQ,x
+        sta key_i
+        lda KEYQ+16,x
+        sta key_m
+        inx
+        txa
+        and #15
+        sta kq_h
+        jsr decode
+        sta key
+        beq do_keys
+        jsr e_handle_key
+        jsr cur_wake
+        jmp do_keys
+
+; matrix index key_i + modifiers key_m -> PETSCII (KERNAL tables) in A
+decode: ldx key_i
+        lda key_m
+        and #4
+        beq @nc
+        lda kt_ctrl,x
+        rts
+@nc:    lda key_m
+        and #2
+        beq @ns
+        lda kt_cbm,x
+        rts
+@ns:    lda key_m
+        and #1
+        beq @n
+        lda kt_shift,x
+        rts
+@n:     lda kt_norm,x
+        rts
+
+        .segment "OV_ED"
+; the 26d handle_key (the part that exists so far)
+handle_key:
+        lda key_m                       ; C= + cursor : selection
+        and #2
+        beq @nsel
+        lda key
+        cmp #$1D
+        beq @sel
+        cmp #$9D
+        beq @sel
+        cmp #$11
+        beq @sel
+        cmp #$91
+        bne @nsel
+@sel:   jsr selmove
+        jmp cursor_moved
+@nsel:  lda key
+        cmp #13
+        bne @k1
+        lda #13
+        jmp insert_char
+@k1:    cmp #$14
+        bne @k2
+        jmp delete_before
+@k2:    cmp #$94
+        bne @k3
+        jmp delete_after
+@k3:    cmp #$1D
+        bne @k4
+        jsr clear_selection
+        jsr move_right
+        jmp cursor_moved
+@k4:    cmp #$9D
+        bne @k5
+        jsr clear_selection
+        jsr move_left
+        jmp cursor_moved
+@k5:    cmp #$11
+        bne @k6
+        jsr clear_selection
+        lda #1
+        jsr move_vertical
+        jmp cursor_moved
+@k6:    cmp #$91
+        bne @k7
+        jsr clear_selection
+        lda #$FF
+        jsr move_vertical
+        jmp cursor_moved
+@k7:    cmp #$13
+        bne @k8
+        jsr clear_selection
+        jsr home_end
+        jmp cursor_moved
+@k8:    cmp #$06                        ; CTRL + <- : next theme
+        bne @k9
+        jmp cycle_theme
+@k9:    jsr translate
+        beq @x
+        jmp insert_char
+@x:     rts
+
+; PETSCII -> internal code (26d translate, English edition) ; 0 : nothing
+translate:
+        ldx #7                          ; C= + 1..8 : typographic punctuation
+@p:     cmp ctrl_pun,x
+        beq @pun
+        dex
+        bpl @p
+        cmp #$41
+        bcc @a
+        cmp #$5B
+        bcs @a
+        adc #$20                        ; letters
+        rts
+@a:     cmp #$C1
+        bcc @b
+        cmp #$DB
+        bcs @b
+        sbc #$7F                        ; shifted letters (carry set : -$80)
+        rts
+@b:     cmp #$20
+        bcc @z
+        cmp #$41
+        bcc @r
+        cmp #$5B
+        beq @r
+        cmp #$5D
+        beq @r
+        cmp #$5C
+        bne @c
+        lda #161                        ; pound -> euro sign glyph
+        rts
+@c:     cmp #$DC
+        bne @d
+        lda #'_'
+        rts
+@d:     cmp #$5E
+        beq @r
+        cmp #$A0
+        bne @e
+        lda #' '
+        rts
+@e:     ldx #12                         ; C= + letter : accents (fr layout)
+@f:     cmp cbm_keys,x
+        beq @acc
+        dex
+        bpl @f
+@z:     lda #0
+        rts
+@r:     rts
+@pun:   txa
+        clc
+        adc #182
+        rts
+@acc:   lda cbm_accent,x
+        rts
+ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
+cbm_keys:   .byte $B1, $B2, $A3, $B0, $AB, $BC, $B8, $B7, $B9, $A2, $A1, $B6, $AF
+cbm_accent: .byte 132, 133, 134, 128, 129, 131, 140, 141, 138, 136, 137, 135, 156
+
+cycle_theme:
+        lda theme
+        clc
+        adc #1
+        and #3
+        sta theme
+        jsr set_theme
+        lda #$FF
+        sta g_pen
+        jmp draw_view
+
+; ---------------- cursor movement (26d) ----------------
+cursor_moved:
+        mvw r0, cursor                  ; the typing style follows the text under the cursor
+@s:     lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @st
+        jsr tget
+        jsr mk_dec
+        bcc @st
+        incw r0
+        jmp @s
+@st:    jsr style_before
+        sta style
+        jsr follow
+        uidirty UI_STAT|UI_TOOLS
+        rts
+
+move_right:
+        mvw r0, cursor
+@s:     lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @c
+        jsr tget
+        jsr mk_dec
+        bcc @one
+        incw r0
+        jmp @s
+@one:   incw r0
+@c:     jsr canonical
+        mvw cursor, r0
+        rts
+
+move_left:
+        lda cursor
+        ora cursor+1
+        beq @x
+        mvw r0, cursor
+        decw r0
+        jsr canonical
+        lda r0                          ; behind an alignment code : to the end of the previous paragraph
+        cmp cursor
+        bne @s
+        lda r0+1
+        cmp cursor+1
+        bne @s
+        lda cursor+1
+        bne @two
+        lda cursor
+        cmp #2
+        bcc @s
+@two:   mvw r0, cursor
+        decw r0
+        decw r0
+        jsr canonical
+@s:     mvw cursor, r0
+@x:     rts
+
+; A = +1 / -1 (26d move_vertical)
+move_vertical:
+        sta mv_d
+        jsr cur_geom                    ; X = line, cur_cx = x
+        stx mv_l
+        lda mv_d
+        bmi @up
+        inx
+        cpx nlines
+        bcs @x
+        bcc @go
+@up:    txa
+        beq @x
+        dex
+@go:    lda cur_cx
+        sec
+        sbc #<TX0
+        sta pa_x
+        lda cur_cx+1
+        sbc #>TX0
+        sta pa_x+1
+        jsr pos_at
+        mvw cursor, r0
+@x:     rts
+mv_d:   .byte 0
+mv_l:   .byte 0
+
+; HOME : line start ; already there : line end
+home_end:
+        mvw r0, cursor
+        jsr line_of
+        lda LSL,x
+        cmp cursor
+        bne @st
+        lda LSH,x
+        cmp cursor+1
+        bne @st
+        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
+        sta r0
+        lda LSH+1,x
+        sta r0+1
+        inx
+        cpx nlines
+        bcs @c
+        dex
+        lda r0
+        cmp LSL,x
+        bne @dec
+        lda r0+1
+        cmp LSH,x
+        beq @c
+@dec:   decw r0
+@c:     jsr canonical
+        mvw cursor, r0
+        rts
+@st:    lda LSL,x
+        sta cursor
+        lda LSH,x
+        sta cursor+1
+        rts
+
+; ---------------- selection ----------------
+clear_selection:
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @x
+        jsr sel_lines
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        jmp redraw_sel
+@x:     rts
+; lines of the current selection -> sl_a, sl_b
+sel_lines:
+        jsr sel_range
+        mvw r0, dl_lo
+        jsr line_of
+        stx sl_a
+        mvw r0, dl_hi
+        jsr line_of
+        stx sl_b
+        rts
+redraw_sel:
+        ldx sl_a
+        ldy sl_b
+        jmp draw_lines
+sl_a:   .byte 0
+sl_b:   .byte 0
+
+; C= + cursor (26d selmove)
+selmove:
+        mvw sm_oc, cursor
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        bne @have
+        jsr sel_lines                   ; (empty : the cursor line)
+        jmp @mv
+@have:  jsr sel_lines
+@mv:    lda key
+        cmp #$1D
+        bne @l
+        jsr move_right
+        jmp @d
+@l:     cmp #$9D
+        bne @v
+        jsr move_left
+        jmp @d
+@v:     cmp #$11
+        bne @u
+        lda #1
+        jsr move_vertical
+        jmp @d
+@u:     lda #$FF
+        jsr move_vertical
+@d:     mvw sm_nc, cursor
+        lda anchor                      ; no selection : anchor = old cursor (+1 going back over a char)
+        and anchor+1
+        cmp #$FF
+        bne @a
+        mvw anchor, sm_oc
+        lda key
+        cmp #$9D
+        beq @ext
+        cmp #$91
+        bne @set
+@ext:   lda sm_oc
+        cmp doclen
+        lda sm_oc+1
+        sbc doclen+1
+        bcs @set
+        incw anchor
+        jmp @set
+@a:     lda sm_oc                       ; direction change : the start character stays selected
+        cmp anchor
+        lda sm_oc+1
+        sbc anchor+1
+        bcc @b
+        lda sm_nc
+        cmp anchor
+        lda sm_nc+1
+        sbc anchor+1
+        bcs @set
+        lda anchor
+        cmp doclen
+        lda anchor+1
+        sbc doclen+1
+        bcs @set
+        incw anchor
+        jmp @set
+@b:     lda sm_nc
+        cmp anchor
+        lda sm_nc+1
+        sbc anchor+1
+        bcc @set
+        decw anchor
+@set:   jsr sel_lines                   ; redraw old and new extent
+        lda sl_a
+        cmp sm_la
+        bcc @n1
+        lda sm_la
+        sta sl_a
+@n1:    lda sl_b
+        cmp sm_lb
+        bcs @n2
+        lda sm_lb
+        sta sl_b
+@n2:    jmp redraw_sel
+sm_oc:  .word 0
+sm_nc:  .word 0
+sm_la = sl_a
+sm_lb = sl_b
+
+has_selection:                          ; C = 1 if a non-empty selection
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @n
+        lda anchor
+        cmp cursor
+        bne @y
+        lda anchor+1
+        cmp cursor+1
+        bne @y
+@n:     clc
+        rts
+@y:     sec
+        rts
+
+; ---------------- editing (26d) ----------------
+; replace [rp_a, rp_b) by rp_n bytes at rp_src ; C = 0 if the document would overflow
+replace:
+        lda doclen                      ; new length
+        sec
+        sbc rp_b
+        sta v_t
+        lda doclen+1
+        sbc rp_b+1
+        sta v_t+1                       ; tail = doclen - b
+        lda rp_a
+        clc
+        adc rp_n
+        sta rp_e
+        lda rp_a+1
+        adc #0
+        sta rp_e+1                      ; e = a + n
+        lda rp_e
+        clc
+        adc v_t
+        sta v_u
+        lda rp_e+1
+        adc v_t+1
+        sta v_u+1                       ; new doclen
+        lda v_u
+        cmp #<(MAXDOC+1)
+        lda v_u+1
+        sbc #>(MAXDOC+1)
+        bcc @ok
+        clc
+        rts
+@ok:    lda rp_e                        ; move the tail
+        clc
+        adc #<TEXT
+        sta mm_d
+        lda rp_e+1
+        adc #>TEXT
+        sta mm_d+1
+        lda rp_b
+        clc
+        adc #<TEXT
+        sta mm_s
+        lda rp_b+1
+        adc #>TEXT
+        sta mm_s+1
+        mvw mm_n, v_t
+        jsr memmove
+        lda rp_a                        ; the new bytes
+        clc
+        adc #<TEXT
+        sta p1
+        lda rp_a+1
+        adc #>TEXT
+        sta p1+1
+        ldy #0
+@c:     cpy rp_n
+        beq @cd
+        lda (rp_src),y
+        sta (p1),y
+        iny
+        bne @c
+@cd:    mvw doclen, v_u
+        lda dirty
+        bne @dd
+        inc dirty
+        uidirty UI_TITLE
+@dd:    mvw rl_p, rp_a
+        mvw rl_oe, rp_b
+        mvw rl_ne, rp_e
+        jsr relayout
+        lda rl_all                      ; refresh_after
+        beq @part
+        ldx rl_first
+        ldy nlines
+        jsr draw_lines
+        jmp @fin
+@part:  ldx rl_from
+        ldy rl_last
+        jsr draw_lines
+@fin:   jsr set_vmax
+        sec
+        rts
+rp_a:   .word 0
+rp_b:   .word 0
+rp_n:   .byte 0
+rp_e:   .word 0
+rp_src = p2
+
+; memmove mm_d <- mm_s, mm_n bytes (overlap safe)
+memmove:
+        lda mm_n
+        ora mm_n+1
+        beq @x
+        lda mm_d
+        cmp mm_s
+        lda mm_d+1
+        sbc mm_s+1
+        bcs @back
+        mvw p0, mm_s                    ; forward
+        mvw p1, mm_d
+        ldy #0
+        ldx mm_n+1
+        beq @fr
+@fp:    lda (p0),y
+        sta (p1),y
+        iny
+        bne @fp
+        inc p0+1
+        inc p1+1
+        dex
+        bne @fp
+@fr:    ldx mm_n
+        beq @x
+@fb:    lda (p0),y
+        sta (p1),y
+        iny
+        dex
+        bne @fb
+@x:     rts
+@back:  lda mm_s                        ; backward from the end
+        clc
+        adc mm_n
+        sta p0
+        lda mm_s+1
+        adc mm_n+1
+        sta p0+1
+        lda mm_d
+        clc
+        adc mm_n
+        sta p1
+        lda mm_d+1
+        adc mm_n+1
+        sta p1+1
+        mvw v_t, mm_n
+@bl:    decw p0
+        decw p1
+        ldy #0
+        lda (p0),y
+        sta (p1),y
+        decw v_t
+        lda v_t
+        ora v_t+1
+        bne @bl
+        rts
+mm_d:   .word 0
+mm_s:   .word 0
+mm_n:   .word 0
+
+; insert one character at the cursor (26d insert_char)
+insert_char:
+        sta ic_c
+        jsr has_selection
+        bcc @ns
+        jsr delete_selection
+@ns:    lda #$FF
+        sta anchor
+        sta anchor+1
+        mvw rp_a, cursor
+        mvw rp_b, cursor
+        mvw r0, cursor
+        jsr style_before
+        sta ic_here
+        ldx #0
+        lda style
+        cmp ic_here
+        beq @c
+        jsr mark_of
+        sta ic_seq
+        ldx #1
+@c:     lda ic_c
+        sta ic_seq,x
+        inx
+        lda style
+        cmp ic_here
+        beq @n
+        lda rp_b                        ; b < doclen && !mark(text[b]) : back to the old style after
+        cmp doclen
+        lda rp_b+1
+        sbc doclen+1
+        bcs @n
+        stx ic_n
+        mvw r0, rp_b
+        jsr tget
+        jsr mk_dec
+        ldx ic_n
+        bcs @n
+        lda ic_here
+        jsr mark_of
+        ldx ic_n
+        sta ic_seq,x
+        inx
+@n:     stx rp_n
+        ldw rp_src, ic_seq
+        lda cursor                      ; cursor = p + (style != here ? 2 : 1)
+        clc
+        adc #1
+        sta ic_cur
+        lda cursor+1
+        adc #0
+        sta ic_cur+1
+        lda style
+        cmp ic_here
+        beq @r
+        incw ic_cur
+@r:     jsr replace
+        bcc @x
+        mvw cursor, ic_cur
+        lda ic_c
+        cmp #13
+        bne @f
+        mvw r0, cursor
+        jsr canonical
+        mvw cursor, r0
+@f:     jmp cursor_moved
+@x:     rts
+ic_c:   .byte 0
+ic_here: .byte 0
+ic_n:   .byte 0
+ic_cur: .word 0
+ic_seq: .res 4
+
+delete_selection:
+        jsr sel_range
+        mvw dr_a, dl_lo
+        mvw dr_b, dl_hi
+        jmp delete_range
+
+delete_before:
+        jsr has_selection
+        bcc @n
+        jsr delete_selection
+        jmp cursor_moved
+@n:     lda #$FF
+        sta anchor
+        sta anchor+1
+        lda cursor
+        ora cursor+1
+        bne *+5
+        jmp @x
+        lda cursor+1                    ; behind an alignment code : the CR and the code go
+        bne @t
+        lda cursor
+        cmp #2
+        bcc @one
+@t:     mvw r0, cursor
+        decw r0
+        jsr canonical
+        lda r0
+        cmp cursor
+        bne @one
+        lda r0+1
+        cmp cursor+1
+        bne @one
+        mvw dr_b, cursor
+        mvw dr_a, cursor
+        decw dr_a
+        decw dr_a
+        jsr delete_range
+        jmp cursor_moved
+@one:   mvw dr_b, cursor
+        mvw dr_a, cursor
+        decw dr_a
+        jsr delete_range
+        jmp cursor_moved
+@x:     rts
+
+delete_after:
+        jsr has_selection
+        bcc @n
+        jsr delete_selection
+        jmp cursor_moved
+@n:     lda #$FF
+        sta anchor
+        sta anchor+1
+        mvw r0, cursor
+@s:     lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @x
+        jsr tget
+        jsr mk_dec
+        bcc @g
+        incw r0
+        jmp @s
+@g:     incw r0
+        jsr canonical
+        mvw dr_b, r0
+        mvw dr_a, cursor
+        jsr delete_range
+        jmp cursor_moved
+@x:     rts
+
+; delete [dr_a, dr_b) keeping the style of the text after it (26d delete_range)
+delete_range:
+        mvw r0, dr_a
+        jsr canonical
+        mvw dr_a, r0
+        lda dr_a
+        cmp dr_b
+        lda dr_a+1
+        sbc dr_b+1
+        bcc *+5
+        jmp @x
+        mvw r0, dr_b
+        jsr style_before
+        sta dr_after
+        jsr mark_of
+        sta dr_mark
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        mvw cursor, dr_a
+        mvw rp_a, dr_a
+        mvw rp_b, dr_b
+        lda #0
+        sta rp_n
+        mvw r0, dr_a
+        jsr style_before
+        cmp dr_after
+        beq @r
+        lda dr_b                        ; b < doclen && !mark(text[b]) : keep the style with a marker
+        cmp doclen
+        lda dr_b+1
+        sbc doclen+1
+        bcs @r
+        mvw r0, dr_b
+        jsr tget
+        jsr mk_dec
+        bcs @r
+        lda #1
+        sta rp_n
+        ldw rp_src, dr_mark
+@r:     jmp replace
+@x:     rts
+dr_a:   .word 0
+dr_b:   .word 0
+dr_after: .byte 0
+dr_mark: .byte 0
+
+key:    .byte 0
+key_i:  .byte 0
+key_m:  .byte 0
+
+        .segment "CODE"
+; ---------------- KERNAL keyboard tables (matrix index -> PETSCII) ----------------
+        .segment "FRAG1"
+kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
+          .byte $35,$52,$44,$36,$43,$46,$54,$58, $37,$59,$47,$38,$42,$48,$55,$56
+          .byte $39,$49,$4A,$30,$4D,$4B,$4F,$4E, $2B,$50,$4C,$2D,$2E,$3A,$40,$2C
+          .byte $5C,$2A,$3B,$13,$01,$3D,$5E,$2F, $31,$5F,$04,$32,$20,$02,$51,$03
+kt_shift: .byte $94,$8D,$9D,$8C,$89,$8A,$8B,$91, $23,$D7,$C1,$24,$DA,$D3,$C5,$01
+          .byte $25,$D2,$C4,$26,$C3,$C6,$D4,$D8, $27,$D9,$C7,$28,$C2,$C8,$D5,$D6
+          .byte $29,$C9,$CA,$30,$CD,$CB,$CF,$CE, $DB,$D0,$CC,$DD,$3E,$5B,$BA,$3C
+          .byte $A9,$C0,$5D,$93,$01,$3D,$DE,$3F, $21,$5F,$04,$22,$A0,$02,$D1,$83
+kt_cbm:   .byte $94,$8D,$9D,$8C,$89,$8A,$8B,$91, $96,$B3,$B0,$97,$AD,$AE,$B1,$01
+          .byte $98,$B2,$AC,$99,$BC,$BB,$A3,$BD, $9A,$B7,$A5,$9B,$BF,$B4,$B8,$BE
+          .byte $29,$A2,$B5,$30,$A7,$A1,$B9,$AA, $A6,$AF,$B6,$DC,$3E,$5B,$A4,$3C
+          .byte $A8,$DF,$5D,$93,$01,$3D,$DE,$3F, $81,$5F,$04,$95,$A0,$02,$AB,$83
+kt_ctrl:  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF, $1C,$17,$01,$9F,$1A,$13,$05,$FF
+          .byte $9C,$12,$04,$1E,$03,$06,$14,$18, $1F,$19,$07,$9E,$02,$08,$15,$16
+          .byte $12,$09,$0A,$92,$0D,$0B,$0F,$0E, $FF,$10,$0C,$FF,$FF,$1B,$00,$FF
+          .byte $1C,$FF,$1D,$FF,$FF,$1F,$1E,$FF, $90,$06,$FF,$05,$FF,$FF,$11,$FF
+
+        .segment "OV_UI"
+        .segment "CODE"
+; ---------------- strings ----------------
+s_m1:   .byte "File", 0
+s_m2:   .byte "Edit", 0
+s_m3:   .byte "Style", 0
+s_m4:   .byte "Color", 0
+s_m5:   .byte "Align", 0
+s_m6:   .byte "Print", 0
+s_m7:   .byte "?", 0
+s_plum: .byte "Plum", 0
+s_e:    .byte "E", 0
+s_star: .byte "*", 0
+s_line: .byte "Line ", 0
+s_slash: .byte "/", 0
+s_chars: .byte " chars", 0
+        .segment "CODE"
+doc_name: .byte "untitled", 0
+        .res 120

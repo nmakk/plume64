@@ -1,0 +1,69 @@
+; ======================================================================================
+; Overlays : code modules kept in the REU (bank 0, $8000 + n * $1000), run at $C000.
+; Resident stubs load the module (REU DMA, ~1 ms for 4 KB, only in the free time) and jump in.
+; ======================================================================================
+OV_ED   = 0                     ; editing : layout, keys, cursor movement, selection, replace
+OV_UI   = 1                     ; chrome : menu bar, title, tool buttons, status fields
+NOVL    = 2
+
+; A = overlay number : make it resident in the window (r0..r2, t0 kept)
+ovl_use:
+        cmp ovl_cur
+        bne @ld
+        rts
+@ld:    sta ovl_cur
+        ldx #5
+@s:     lda r0,x
+        pha
+        dex
+        bpl @s
+        lda t0
+        pha
+        ldx ovl_cur
+        lda #<OVL
+        sta r0
+        lda #>OVL
+        sta r0+1
+        lda #0
+        sta r1
+        sta t0
+        lda ovl_reu,x
+        sta r1+1
+        lda ovl_szl,x
+        sta r2
+        lda ovl_szh,x
+        sta r2+1
+        lda #$91
+        jsr dma
+        pla
+        sta t0
+        ldx #0
+@r:     pla
+        sta r0,x
+        inx
+        cpx #6
+        bne @r
+        rts
+ovl_reu: .byte REU_OVL, REU_OVL+$10
+ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__
+ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__
+
+.macro ostub name, n, target
+name:   lda #n
+        jsr ovl_use
+        jmp target
+.endmacro
+        ostub e_layout_all, OV_ED, layout_all
+        ostub e_handle_key, OV_ED, handle_key
+        ostub u_chrome, OV_UI, draw_chrome
+        ostub u_refresh, OV_UI, ui_refresh
+
+; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
+UI_STAT = 1
+UI_TITLE = 2
+UI_TOOLS = 4
+.macro uidirty m
+        lda ui_dirty
+        ora #m
+        sta ui_dirty
+.endmacro

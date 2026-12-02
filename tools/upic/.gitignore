@@ -1,0 +1,8 @@
+*.o
+*.prg
+*.lbl
+*.map
+*.png
+ufont.bin
+doc0.bin
+__pycache__/

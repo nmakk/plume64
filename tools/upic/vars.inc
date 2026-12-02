@@ -1,0 +1,65 @@
+; variables (not loaded : zeroed at start), VARS area
+        .segment "BSS"
+kmat:   .res 8
+dm_cmd: .res 1
+dm_n:   .res 2
+dm_l:   .res 1
+; gfx
+g_penh: .res 1
+g_bv:   .res 1
+g_bx:   .res 2
+g_bw:   .res 2
+g_by:   .res 1
+g_bh:   .res 1
+g_fsm:  .res 1
+g_ui:   .res 1
+g_pn:   .res 1                  ; pointer : saved bytes * 3
+g_pr:   .res 1
+g_pc:   .res 1
+g_px:   .res 2
+g_py:   .res 1
+g_pbr:  .res 1
+g_psr:  .res 1
+g_pk:   .res 1
+g_pq:   .res 1
+g_pv:   .res 1
+g_pon:  .res 1
+; document (26d names)
+dirty:  .res 1
+win_style: .res 1
+d_small: .res 1                 ; document font : 1 small
+theme:  .res 1
+selc:   .res 1                  ; selection background
+; layout
+nl_sp:  .res 2                  ; last space ($FFFF none)
+nl_spst: .res 1
+nl_beg: .res 2
+lf_s:   .res 2
+lf_st:  .res 1
+rl_oe:  .res 2
+rl_ne:  .res 2
+rl_first: .res 1
+rl_from: .res 1
+rl_last: .res 1
+rl_k:   .res 1
+rl_j:   .res 1
+rl_on:  .res 1
+rl_all: .res 1
+; geometry of a line
+gm_n:   .res 1
+gm_ns:  .res 1
+gm_last: .res 1
+; drawing
+dl_bg:  .res 1                  ; background of the current char ($FF none)
+dl_fg:  .res 1
+dl_rx:  .res 2                  ; pending RVS spaces start ($FFFF none)
+; view
+vmax:   .res 2
+cur_cb: .res 1                  ; buffer row of the cursor line
+tx_x:   .res 2                  ; vertical movement target x
+; chrome
+ui_dirty: .res 1
+ovl_cur: .res 1
+ch_p:   .res 2
+ui_k:   .res 1
+        .segment "CODE"
