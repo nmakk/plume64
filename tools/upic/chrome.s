@@ -275,7 +275,7 @@ draw_title:
         ldw g_x, 22
         lda #13
         sta t1
-        ldw p0, doc_name
+        ldw p0, DOCNAME
         jsr utext
         lda dirty
         beq @x

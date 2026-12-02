@@ -236,7 +236,19 @@ handle_pet:
         lda #$FF
         jsr move_vertical
         jmp cursor_moved
-@k7:    cmp #$13
+@k7:    tax                             ; CTRL + N O S P : new, open, save, print
+        lda key_m
+        and #4
+        beq @k7n
+        lda key_i
+        ldy #3
+@fm:    cmp fmat2,y
+        bne *+5
+        jmp @fil
+        dey
+        bpl @fm
+@k7n:   txa
+        cmp #$13
         bne @k8
         jsr clear_selection
         jsr home_end
@@ -282,7 +294,15 @@ handle_pet:
         lda #0
         ocall OV_FIND, find_next
         rts
-@kf:    ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
+@kf:    cmp #$85                        ; F1 : quick save
+        bne @kf0
+        ldx key_m
+        bne @kf0
+        ldy #4
+@fil:   lda fcode,y
+        ocall OV_FILE, file_cmd
+        rts
+@kf0:   ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
 @kf1:   cmp fkeys,x
         beq @fk
         dex
@@ -418,6 +438,8 @@ hu_font:    .byte 132, 178, 170, 172, 139, 176, 174, 142, 168, '_'
             .byte 146, 179, 171, 173, 180, 177, 175, 155, 169, '_'
 ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 fkeys:  .byte $86, $87, $88
+fmat2:  .byte 39, 38, 13, 41            ; N O S P (matrix)
+fcode:  .byte $00, $01, $05, $50, $04   ; file_cmd : menu * 16 + item
 ed_keys: .byte $1A, $19, $8B, $18, $89, $03, $8A, $16, $01   ; CTRL+Z Y, F6 CTRL+X, F2 CTRL+C, F4 CTRL+V, CTRL+A
 ed_n = * - ed_keys
 ed_c = 5
@@ -1151,5 +1173,4 @@ s_c64:  .byte "C64", 0
 s_ins:  .byte "I", 0
 s_ovr:  .byte "O", 0
         .segment "CODE"
-doc_name: .byte "untitled", 0
         .res 120

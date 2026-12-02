@@ -669,9 +669,11 @@ do_menu:
         lda mn_ch
         jmp (mn_j)
 mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_help
-cm_file:
 cm_print:
-        rts                             ; (files, printing : the classic PlumE, next)
+        ora #$50
+cm_file:
+        ocall OV_FILE, file_cmd
+        rts
 cm_edit:
         cmp #6
         bcs @e8

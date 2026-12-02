@@ -299,6 +299,8 @@ MSG_CLIP  = 35
 MSG_FAR   = 42
 MSG_NFOUND = 49
 MSG_REPL  = 56
+MSG_NOCLS = 63
+MSG_NEW   = 70
 dg_tab: .word st_quit, st_lose, 0
         .byte 1
         .word st_undo, st_nundo, 0
@@ -317,6 +319,10 @@ dg_tab: .word st_quit, st_lose, 0
         .byte 0
         .word st_find, st_cnt, 0
         .byte 0
+        .word st_file, st_nocls, st_nocl2
+        .byte 0
+        .word st_new, st_lose, 0
+        .byte 1
 st_quit:  .byte "Quit", 0
 st_lose:  .byte "Discard unsaved changes?", 0
 st_undo:  .byte "Undo", 0
@@ -332,6 +338,10 @@ st_copy:  .byte "Copy", 0
 st_cfull: .byte "Too long to copy.", 0
 st_far:   .byte "Too far from the window.", 0
 st_find:  .byte "Find", 0
+st_file:  .byte "File", 0
+st_nocls: .byte "Files and printing need", 0
+st_nocl2: .byte "the cartridge build.", 0
+st_new:   .byte "New", 0
 st_nfound: .byte "Text not found.", 0
 st_repd:  .byte " replaced", 0
 st_cnt:   .res 16

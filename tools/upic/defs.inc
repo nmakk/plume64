@@ -42,6 +42,7 @@ C_BAND  = C_DGRY                ; border colour around the picture
 
 ; ---- memory map
 COLHI   = $0200                 ; column -> page (176 bytes)
+DOCNAME = $02E2                 ; the document name for the title bar (28 bytes, from the classic)
 KEYQ    = $02B0                 ; key queue : 16 indices, 16 modifiers
 ROWMAP  = $0300                 ; screen row -> buffer row (scrolling columns)
 PSAVE   = $0400                 ; pointer save-under : (page, row, value) x 85

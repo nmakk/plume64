@@ -6,7 +6,11 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__
+        .ifdef CRT
+        .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
+        .include "cls.inc"
+        .endif
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
@@ -72,6 +76,7 @@ go2:    ldx #0
         .include "doc2.s"
         .include "dlg.s"
         .include "find.s"
+        .include "files.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -97,6 +102,7 @@ reu_probe:
         asl dc_l
         bne @b
 @got:   lda dc_l                        ; suf_end = banks * 64K - REU_RB (16 MB : 0 -> $1000000)
+        sta reu_banks
         sec
         sbc #4
         sta suf_end+2
@@ -199,6 +205,46 @@ rp_get: stx $DF06
         lda rp_v
         rts
 rp_v:   .byte 0
+s_untit: .byte "untitled", 0
+        .ifdef CRT
+; the classic PlumE : the swap stub at $0100, its image (cartridge -> REU bank 2), the mailbox entry
+classic:
+        lda #0                          ; (an empty document : no base file)
+        sta jr_ok
+        ldx #<(stub_end-swap_top)
+@st:    lda __STUB_LOAD__-1,x
+        sta a:$0100-1,x
+        dex
+        bne @st
+        ldx #<__INSTL_SIZE__
+@in:    lda __INSTL_LOAD__-1,x
+        sta $0500-1,x
+        dex
+        bne @in
+        jsr inst
+        lda #0
+        rol
+        sta has_cls
+        beq @x
+        ldx #0                          ; bank 2 $0002-$07FF : zero (the Ultimate REU keeps the last session), the stub, the entry
+@r:     ldy #0
+@c:     lda cl_rows,x
+        sta $DF02,y
+        inx
+        iny
+        cpy #9
+        bne @c
+        lda cl_rows,x
+        sta $DF01
+        inx
+        cpx #30
+        bne @r
+@x:     rts
+cl_rows: .byte <cl_zb, >cl_zb, $02, $00, 2, $FE, $07, 0, $80, $90   ; (fixed C64 address : one zero byte)
+        .byte $00, $01, $00, $01, 2, <(stub_end-swap_top), 0, 0, 0, $90
+        .byte $06, $01, $06, $01, 3, 2, 0, 0, 0, $90
+cl_zb:  .byte 0
+        .endif
 ; the demo document to the end of the suffix (26d load_big) : suf_len = n, window empty
 load_doc0:
         ld24 suf_end
@@ -386,6 +432,14 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         bne @z2
         jsr ini::reu_probe
         jsr ini::load_doc0
+        ldx #8                          ; the title
+@dn:    lda ini::s_untit,x
+        sta DOCNAME,x
+        dex
+        bpl @dn
+        .ifdef CRT
+        jsr ini::classic
+        .endif
         jsr mk_tables
         jsr genrend
         jsr copygen
@@ -443,6 +497,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte REU_OVL+$70, <__OV_DLG_SIZE__, >__OV_DLG_SIZE__
         .word __OV_FIND_LOAD__
         .byte $80, <__OV_FIND_SIZE__, >__OV_FIND_SIZE__
+        .word __OV_FILE_LOAD__
+        .byte $90, <__OV_FILE_SIZE__, >__OV_FILE_SIZE__
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
         .word FLEN
@@ -462,6 +518,12 @@ copyp:  ldy #0
         .segment "DFONTS"
         .incbin "fsmall.bin"
         .incbin "fnormal.bin"
+        .ifdef CRT
+        .segment "STUB"
+        .include "stub.inc"
+        .segment "INSTL"
+        .include "instl.inc"
+        .endif
         .segment "DOC0"
         .incbin "doc0.bin"
         .segment "CODE"

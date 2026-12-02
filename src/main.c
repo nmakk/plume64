@@ -245,6 +245,8 @@ static dpos win_base;                   /* position dans le document de text[0] 
 /* Sauvegarde rapide : journal des modifications (dans le REU) -> fichier .bck. Le code est dans l'overlay 3. */
 #ifdef CMDMODE
 static unsigned char cmd_yes;                   /* parancs-mod : a Upic mar megerositette a figyelmeztetest */
+static unsigned char cmd_on;                    /* parancs-mod : a klasszikus kepernyon nincs dokumentum */
+static unsigned char cmd_new;                   /* a parancs uj dokumentumot hozott (new_doc futott) */
 #else
 #define cmd_yes 0
 #endif
@@ -1377,6 +1379,9 @@ static void page_colors(unsigned char text)       /* text = 0 : a szovegsorok sz
 
 static void redraw_all(void)
 {
+#ifdef CMDMODE
+    if (cmd_on) return;                         /* parancs-mod : a dokumentum a Upic kepen latszik */
+#endif
     shown_dirty = 255;
     page_colors(1);
     draw_menubar();
@@ -1968,10 +1973,17 @@ static void jr_log(unsigned a, unsigned del, unsigned n)
 /* Taille du REU : la banque b renvoie sur la banque 0 quand b est la taille. Appele une fois, au demarrage : overlay 4. */
 #pragma code-name (push, "OVERLAY9")
 #pragma rodata-name (push, "OVERLAY9")
+#ifdef CMDMODE
+static unsigned char cmd_banks;                 /* parancs-mod : a REU merete (64 KB-os bankok, 0 : 256) a Upic levelebol */
+#endif
 static void reu_probe_size_(void)
 {
     static unsigned char probe, got;
     unsigned char b;
+#ifdef CMDMODE
+    b = cmd_banks;                              /* a probalgatas a kozos dokumentumba irna */
+    goto known;
+#endif
     probe = 0x11;
     reu_move(0, &probe, 0UL, 1);
     for (b = 1; b; b <<= 1) {
@@ -1980,6 +1992,9 @@ static void reu_probe_size_(void)
         reu_move(1, &got, 0UL, 1);
         if (got == 0x22) break;
     }
+#ifdef CMDMODE
+known:
+#endif
     suf_end = b ? (dpos)b << 16 : 0x1000000UL;          /* taille du REU */
 #ifdef CMDMODE
     suf_end -= REU_RB;                                  /* a Upic fenntartott bankjai nem a dokumente */
@@ -3041,6 +3056,9 @@ static void new_doc_(void)
 #ifdef REU
     jr_ok = 0;
     jr_clear();
+#endif
+#ifdef CMDMODE
+    cmd_new = 1;
 #endif
     layout_all();
 }
@@ -4200,6 +4218,9 @@ static unsigned char delete_selection(void)
     return 1;
 }
 
+#ifdef CMDMODE
+static void insert_char(unsigned char c) { (void)c; }                 /* parancs-mod : a szerkesztest a Upic vegzi */
+#else
 static void insert_char(unsigned char c)
 {
     unsigned char seq[3], n = 0, here;
@@ -4219,6 +4240,7 @@ static void insert_char(unsigned char c)
     else if (c == CR) cursor = canonical(cursor);       /* Enter : a kovetkezo bekezdes igazitas-jele moge */
 #endif
 }
+#endif
 
 static void delete_before(void)
 {
@@ -6850,6 +6872,9 @@ static unsigned char hu_t, hu_rep;      /* a kurzorbillentyuk ismetlese */
    l'etat de C=, mais le KERNAL le remet a zero pendant sa propre scrutation :
    on lit la matrice (rangee 7, bit 5). */
 static unsigned char hu_scan;           /* az utolso vizsgalat idopontja ($A2) */
+#ifdef CMDMODE
+static unsigned char hu_key(void) { return 0; }                 /* parancs-mod : a szerkesztest a Upic vegzi */
+#else
 static unsigned char hu_key(void)
 {
     unsigned char i, c, d, shift;
@@ -6917,6 +6942,7 @@ static unsigned char hu_key(void)
     hu_last = hun_on ? 0xFF : 0xFE;     /* C= tenue, aucune touche de la couche (magyar kiosztasban a KERNAL billentyuit nem dobjuk el) */
     return 0;
 }
+#endif
 #else
 static const unsigned char cbm_keys[]   = { 0xB1, 0xB2, 0xA3, 0xB0, 0xAB, 0xBC, 0xB8, 0xB7, 0xB9, 0xA2, 0xA1, 0xB6, 0xAF };
 static const unsigned char cbm_accent[] = { 132,  133,  134,  128,  129,  131,  140,  141,  138,  136,  137,  135,  156 };
@@ -7089,6 +7115,9 @@ static void selmove(unsigned char k) { ovl_load(8); selmove_(k); }
 #define selmove selmove_
 #endif
 
+#ifdef CMDMODE
+static void handle_key(unsigned char k) { (void)k; }                 /* parancs-mod : a szerkesztest a Upic vegzi */
+#else
 static void handle_key(unsigned char k)
 {
     unsigned char c;
@@ -7166,6 +7195,7 @@ static void handle_key(unsigned char k)
     }
     cursor_moved();
 }
+#endif
 
 #ifdef REU
 /* Clic ou glissement dans l'ascenseur : la fenetre va a cet endroit du document. */
@@ -7285,6 +7315,9 @@ static void sb_ink(unsigned char pressed) { ovl_load(8); sb_ink_(pressed); }
 #define sb_ink sb_ink_
 #endif
 
+#ifdef CMDMODE
+static void sbar_drag(void) {}                 /* parancs-mod : a szerkesztest a Upic vegzi */
+#else
 static void sbar_drag(void)
 {
     unsigned yy = mouse_y > TEXT_ROW0 * 8 ? mouse_y - TEXT_ROW0 * 8 : 0, ty = sbar_ty(), y, shown = 0xFFFF;
@@ -7315,6 +7348,7 @@ static void sbar_drag(void)
     sb_ink(0);
     if (todo) sbar_goto(y);
 }
+#endif
 #endif
 
 #ifdef REU
@@ -7363,6 +7397,9 @@ static void kbd_menu(unsigned char m)
     handle_click();
 }
 
+#ifdef CMDMODE
+static void handle_click(void) {}                 /* parancs-mod : a szerkesztest a Upic vegzi */
+#else
 static void handle_click(void)
 {
     unsigned char row = mouse_y / 8, m, k;
@@ -7427,6 +7464,7 @@ static void handle_click(void)
     click_hold = 20;
 #endif
 }
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Sprites : fleche (sprite 0) et curseur texte (sprites 1 et 2)       */
@@ -7480,128 +7518,110 @@ static void sprites_init(void) { ovl_load(8); sprites_init_(); }
 
 #ifdef CMDMODE
 /* ------------------------------------------------------------------ */
-/* Parancs-mod : a Upic-motor (tools/upictest) a menubol indit egy parancsot ; ez a program (a klasszikus PlumE) a RAM-kepeben
-   az REU-ban marad a hivasok kozott. A levelezes az REU 3. bankjan (nyers cim, reu_base nelkul) :
-     +0 parancs, +1 eredmeny, +2/+3 a dokumentum hossza, +4 formatum (0 PLM, 1 RTF, 2 TXT), +5 SD, +8.. a fajlnev (128 bajt, nyers)
-     +0x1000 a dokumentum (legfeljebb MAXDOC bajt)
-   Parancsok: 1 mentes, 2 megnyitas. A kepernyon csak egy allapotkep latszik (angolul, a tema szineivel). */
+/* Parancs-mod : a Upic-motor (tools/upic) a fajl- es nyomtatasi menupontokat ezzel a programmal (a klasszikus PlumE) vegezteti, amely
+   a RAM-kepeben az REU 2. bankjaban marad a hivasok kozott (a fajlnev, az SD-ut, a legutobbi fajlok, a formatum itt el).
+   A dokumentum kozos : ugyanaz a REU-modell (prefix / ablak / szuffix, naplo), csak az allapotvaltozok es az ablak utaznak
+   a levelben (REU 3. bank, nyers cim) : +0 a rekord (struct cmdrec), +0x1000 az ablak szovege.
+   A kepernyon egy allapotkep, a parbeszedablakok a 26d-beliek. */
 #define MB_A      0x030000UL
 #define MB_DOC    0x031000UL
-#define C_SAVE    1
-#define C_OPEN    2
 extern void cmd_save_sp(void), cmd_leave(void), cmd_kinit(void), cmd_reenter(void);
-static unsigned char mb[8];                     /* fejlec ; a fajlnev (+8, 128 bajt) kozvetlenul az SD_NAME-be erkezik */
+static struct cmdrec {
+    unsigned char m, item, flags, banks;        /* menu, menupont ; ki : 1 uj dokumentum (a naplo uj), 2 a cim / dirty valtozott */
+    unsigned long win_base, suf_len, jr_len, jr_last, jb, rl, jr_lp;
+    unsigned doclen, cursor, jr_n, redo_n, jr_ld, jr_li;
+    unsigned char dirty, jr_ok, jr_lf, theme;
+    unsigned umax;                              /* a Upic ablakanak felso hatara */
+    char title[28];                             /* a cimsorba (szoveg-kodok) */
+} cr;
 static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n)
 {
     reu_base = 0;
     reu_move(fetch, mem, ra, n);
     reu_base = 4;
 }
-static unsigned cmd_t0;
-static unsigned jiffies(void) { return (unsigned)(PEEK(0xA1) << 8 | PEEK(0xA2)); }
 static void st_line(unsigned char row, const char *s, unsigned char st)
 {
     clear_cells(row, 24, 272);
     put_text(32, row, s, st);
 }
-/* az allapotkep : a tema szinei, fejlec, panel, a lablec a (meglevo) folyamatjelzo helye */
-static void st_open(const char *what, const char *name)
+/* az allapotkep : a tema szinei, fejlec, panel ; a parbeszedablakok erre kerulnek */
+static void st_open(const char *what)
 {
     unsigned char r;
     gfx_init();
-    POKE(0xD015, 0);                                    /* nincs egermutato / kurzor-sprite az allapotkepen */
     set_theme();
     clear_cells(0, 0, 320);
     page_colors(1);
     for (r = 2; r < FOOT_ROW; ++r) color_cells(r, 0, 40, COL_PAGE);
-    put_text(8, 0, "Working", BOLD);
+    put_text(8, 0, what, BOLD);
     put_text(304 - text_width("Plum", BOLD), 0, "Plum", BOLD);
     put_text(304, 0, "E", BOLD);
-    panel(5, 13, 40, 240);
-    put_text(56, 6, what, BOLD);
-    if (name && name[0]) put_text(56, 8, name, 0);
-    put_text(56, 10, "Please wait...", 0);
-    cmd_t0 = jiffies();
-}
-static void st_done(unsigned char ok, const char *what)
-{
-    unsigned t = cmd_t0;
-    asm("cli");                                         /* a jiffy-ora az IRQ-n jar : a fajlmuveletek utan is engedelyezve legyen */
-    st_open(what, 0);                                   /* a tolto kod a kepernyot felulirhatta : az allapotkep ujra */
-    cmd_t0 = t;
-    st_line(14, ok ? "Done." : "Failed.", BOLD);
-    while ((unsigned)(jiffies() - cmd_t0) < 60) ;       /* az allapotkep legalabb ~1,2 mp-ig latszik */
+    panel(18, 4, 40, 240);
+    put_text(56, 19, "PlumE 26e-U", BOLD);
+    put_text(56, 20, "file and printer services", 0);
 }
 static void cmd_import(void)
 {
-    unsigned n = mb[2] | (mb[3] << 8);
-    new_doc();
-    if (n > MAXDOC) n = MAXDOC;
-    mb_raw(1, text, MB_DOC, n);
-    doclen = n;
+    dirty = cr.dirty;
+    win_base = cr.win_base;
+    suf_len = cr.suf_len;
+    doclen = cr.doclen > MAXDOC ? MAXDOC : cr.doclen;
+    if (doclen) mb_raw(1, text, MB_DOC, doclen);
+    cursor = cr.cursor > doclen ? doclen : cr.cursor;
+    anchor = NOSEL;
+    top = 0;
+    jr_len = cr.jr_len; jr_last = cr.jr_last; jb = cr.jb; rl = cr.rl; jr_lp = cr.jr_lp;
+    jr_n = cr.jr_n; redo_n = cr.redo_n; jr_ld = cr.jr_ld; jr_li = cr.jr_li;
+    jr_ok = cr.jr_ok; jr_lf = cr.jr_lf;
+    theme_no = cr.theme;
+    first_mark = 0;                             /* (legfeljebb : a stilus-kereses az elejerol indul) */
+    win_style = sc_ok = win_al_ok = 0;
+    lines_before = 0; lines_exact = 0; ix_reset();
     layout_all();
 }
-static void cmd_export(unsigned char ok)
+static void cmd_export(void)
 {
-    mb[1] = ok;
-    mb[4] = doc_fmt;                                    /* a Upic ezt tartja a kovetkezo mentesig */
-    mb[5] = sd_on;
-    mb[2] = (unsigned char)doclen;
-    mb[3] = (unsigned char)(doclen >> 8);
-    mb_raw(0, mb, MB_A, 8);
+    unsigned n;
+    char *t = cr.title;
+    if (doclen > cr.umax) {                     /* a Upic ablaka kisebb : a vege a szuffix ele kerul */
+        n = doclen - cr.umax;
+        reu_move(0, text + cr.umax, suf_end - suf_len - n, n);
+        suf_len += n;
+        doclen = cr.umax;
+        if (cursor > doclen) cursor = doclen;
+    }
+    cr.flags = cmd_new | 2;
+    cr.dirty = dirty;
+    cr.win_base = win_base;
+    cr.suf_len = suf_len;
+    cr.doclen = doclen;
+    cr.cursor = cursor;
+    cr.jr_len = jr_len; cr.jr_last = jr_last; cr.jb = jb; cr.rl = rl; cr.jr_lp = jr_lp;
+    cr.jr_n = jr_n; cr.redo_n = redo_n; cr.jr_ld = jr_ld; cr.jr_li = jr_li;
+    cr.jr_ok = jr_ok; cr.jr_lf = jr_lf;
+    if (sd_on && filename[0]) strcpy(t, sd_title);
+    else petscii_to_text(t, filename);
+    if (!filename[0]) strcpy(t, S_UNTITLED);
+    mb_raw(0, &cr, MB_A, sizeof cr);
     { unsigned ra = (unsigned)cmd_reenter; mb_raw(0, &ra, MB_A + 0x106, 2); }     /* a kovetkezo belepes : a stub ezt tolti a $0106-ra */
-    if (ok) mb_raw(0, text, MB_DOC, doclen);
+    if (doclen) mb_raw(0, text, MB_DOC, doclen);
 }
-static void cmd_path(void)                      /* a levelben teljes utvonal : "/mappa/nev" -> az SD-modul munkamappaja es a nev */
-{
-    char *p = strrchr(SD_NAME, '/');
-    if (!p) return;
-    *p = 0;
-    strcpy(sd_tmp, SD_NAME[0] ? SD_NAME : "/");
-    strcpy(SD_NAME, p + 1);
-    io_hide();
-    strcpy(LPATH, sd_tmp);
-    io_show();
-    lp_sync();
-}
-static void cmd_name(void)
-{
-    cmd_path();
-    ovl_load(7);                                        /* az sd_conv az 7. overlay-ben van */
-    sd_conv(filename, (const unsigned char *)SD_NAME, 16);
-    sd_conv(sd_title, (unsigned char *)SD_NAME, 26);
-    petscii_to_text(sd_title, sd_title);
-    sd_on = mb[5] != 0;
-    doc_fmt = mb[4];
-}
+static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 void cmd_run(void)
 {
-    unsigned char c, ok = 0;
-    mb_raw(1, mb, MB_A, sizeof mb);
-    mb_raw(1, SD_NAME, MB_A + 8, 128);
-    SD_NAME[127] = 0;
-    c = mb[0];
-    st_open(c == C_SAVE ? "Saving document" : "Opening document", 0);
-    cmd_yes = 1;
-    if (c == C_SAVE) {
-        cmd_import();
-        cmd_name();
-        op_ok = 0;
-        save_doc();
-        ok = op_ok;
-    } else if (c == C_OPEN) {
-        new_doc();
-        cmd_name();
-        op_ok = 0;
-        load_any();
-        ok = op_ok;
-        if (ok && (win_base || suf_len || doclen > 1400)) {      /* a Upic ablaka egyelore 1400 bajt */
-            ok = 0;
-            message(S_FULL, 0, 0, 0);
-        }
-    }
-    st_done(ok, c == C_SAVE ? "Saving document" : "Opening document");
-    cmd_export(ok);
+    mb_raw(1, &cr, MB_A, sizeof cr);
+    cmd_import();
+    cmd_new = 0;
+    cmd_on = 1;
+    st_open(cr.m < 6 && cmd_what[cr.m] ? cmd_what[cr.m] : (const char *)"Working");
+    sprites_init();                             /* a KERNAL-inditas a sprite-okat is torolte */
+    mouse_hide();
+    mouse_show();
+    if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
+    else do_menu(cr.m, cr.item);
+    mouse_hide();
+    cmd_export();
 }
 #endif
 
@@ -7609,6 +7629,8 @@ void main(void)
 {
 #ifdef CMDMODE
     cmd_kinit();                                        /* a Upic-motor allapota utan a KERNAL / VIC alapallapota */
+    mb_raw(1, &cr, MB_A, sizeof cr);                    /* (a REU merete a reu_probe_size elott) */
+    cmd_banks = cr.banks;
 #endif
     POKE(0x0291, 0x80);
     findtext[0] = 0;

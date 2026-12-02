@@ -1,0 +1,34 @@
+#!/bin/sh
+# PlumE 26e-U cartridge (Magic Desk) : the Upic engine starts (banks 1-7), the classic PlumE HU (CMDMODE) is in banks 8..
+# (INIT copies it into REU bank 2), its overlays, fonts, SD module, LED and printer modules in the usual 26d banks.
+# usage : mkcart.sh [extra ca65 options]  ->  ../../build/plume-upic-hu.crt
+set -e
+cd "$(dirname "$0")"
+ROOT=../..
+( cd $ROOT && make -s build/build.h build/sd.bin build/led.bin build/pr.bin build/font-small.bin build/font-normal.bin >/dev/null )
+mkdir -p $ROOT/build/hu-cmd $ROOT/build/cls
+( cd $ROOT && cl65 -t c64 -C plume-reu.cfg -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE --asm-define CMDMODE \
+    -o build/plumecmd-hu.prg -m build/plumecmd-hu.map --obj-path build/hu-cmd \
+    src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s 2>&1 | grep -v "Warning: '\|Warning: Par\|Warning: Result" || true )
+CLS=$ROOT/build/plumecmd-hu.prg
+rm -f $ROOT/build/cls/cls*.bin
+python3 - <<PY
+body = open("$CLS", "rb").read()[2:]
+BANK = 0x2000
+open("cls.inc", "w").write("CLS_BANK0 = 8\nCLS_PAGES = %d\n" % ((len(body) + 255) // 256))
+for k in range(0, len(body), BANK):
+    open("$ROOT/build/cls/cls%d.bin" % (k // BANK), "wb").write(body[k:k + BANK])
+print("classic image:", len(body), "bytes")
+PY
+UOPT="-D CRT $*" ./build.sh >/dev/null
+PAGES=$(python3 -c "import os;print((os.path.getsize('upic.prg')-2+255)//256)")
+[ $PAGES -le 224 ] || { echo "upic.prg too big for banks 1-7"; exit 1; }
+ca65 -D PRG_PAGES=$PAGES -o $ROOT/build/crt-upic.o $ROOT/crt-md.s
+ld65 -C $ROOT/crt-md.cfg -o $ROOT/build/crt-upic.bin $ROOT/build/crt-upic.o
+EXTRA=""
+i=0
+for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); done
+for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
+python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26E-U HU" md \
+    59=$ROOT/build/font-normal.bin 60=$ROOT/build/font-small.bin 61=$ROOT/build/sd.bin 62=$ROOT/build/led.bin 63=$ROOT/build/pr.bin $EXTRA
+ls -l $ROOT/build/plume-upic-hu.crt

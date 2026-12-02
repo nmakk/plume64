@@ -10,7 +10,7 @@
         .export _reu_c64, _reu_addr, _reu_len
         .ifdef CMDMODE
         .export _reu_base, _cmd_leave, _cmd_reenter, _cmd_save_sp, _cmd_kinit
-        .import _cmd_run
+        .import _cmd_run, _nmi_off
         .importzp sp
         .endif
 
@@ -31,6 +31,7 @@ probe:     .res 2
         .ifdef CMDMODE
 _reu_base: .res 1               ; a REU-cim banktol valo eltolasa (a Upic az also bankokat tartja fenn)
 ssp:       .res 2
+irqs:      .res 2
         .endif
 
         .code
@@ -344,8 +345,36 @@ _cmd_reenter:
         jmp _cmd_leave
 ; a KERNAL es a VIC alapallapota (a Upic-motor a sajat kepet hagyta ott) ; I=1 marad, a hivo engedelyezi
 _cmd_kinit:
-        jsr $FF84               ; IOINIT
+        lda irqs+1              ; az elso hivaskor : a cc65 IRQ-csonkja (IRQStub : cld / jsr callirq / jmp IRQInd) a $0314-ben
+        bne @k
+        lda $0314
+        sta irqs
+        lda $0315
+        sta irqs+1
+@k:     jsr $FF84               ; IOINIT
         jsr $FF8A               ; RESTOR (a vektorok a RAM-ban szemet : ez elott semmi mas KERNAL-hivas)
+        lda irqs                ; a cc65 lanca vissza : IRQInd -> a KERNAL IRQ-ja, a $0314 -> IRQStub (egerkezelo, _inp_irq)
+        sta $FB
+        lda irqs+1
+        sta $FC
+        ldy #5
+        lda ($FB),y
+        tax
+        iny
+        lda ($FB),y
+        stx $FB
+        sta $FC
+        ldy #1
+        lda $0314
+        sta ($FB),y
+        iny
+        lda $0315
+        sta ($FB),y
+        lda irqs
+        sta $0314
+        lda irqs+1
+        sta $0315
+        jsr _nmi_off            ; RESTORE : a PlumE NMI-je
         jsr $FFCC               ; CLRCHN
         lda #4
         sta $0288               ; a kepernyo lapja (RAMTAS-t nem hivunk : torolne a RAM-ot)

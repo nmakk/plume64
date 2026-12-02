@@ -1,0 +1,275 @@
+; ======================================================================================
+; Files and printing (26d File / Print menus) : the classic PlumE (CMDMODE build, src/main.c) does them. It lives as a RAM
+; image in REU bank 2 and is swapped in through the stub at $0100 (stub.inc). The document is shared : the same REU model,
+; only the state variables and the window text travel in the mailbox (REU bank 3, raw) : +0 the record, +$1000 the text.
+; The record (struct cmdrec in src/main.c) : m, item, flags, banks, 7 x dpos (4 bytes), 6 x word, 4 bytes, umax, title[28].
+; ======================================================================================
+CR_LEN  = 78
+CRB     = NEWBUF                ; the record while it is built / read
+UMAX    = MAXDOC-512            ; the classic hands back at most this much window (the rest goes to the suffix)
+        .segment "OV_FILE"
+
+; A = menu * 16 + item (menu 0 file, 5 print)
+file_cmd:
+        tax
+        and #15
+        sta fc_i
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta fc_m
+        lda has_cls
+        bne @c
+        lda #MSG_NOCLS
+        ocall OV_DLG, dlg_show
+        rts
+@c:     lda fc_m                        ; New : the question here (the classic does not ask in command mode)
+        ora fc_i
+        bne @go
+        lda dirty
+        beq @go
+        lda #MSG_NEW
+        ocall OV_DLG, dlg_show
+        lda dm_res
+        bne @go
+        rts
+@go:    ldx #CR_LEN-1                   ; the record
+        lda #0
+@z:     sta CRB,x
+        dex
+        bpl @z
+        lda fc_m
+        sta CRB
+        lda fc_i
+        sta CRB+1
+        lda reu_banks
+        sta CRB+3
+        ldw CRB+48, UMAX
+        lda #0                          ; the variables -> the record
+        jsr fc_copy
+        ldx #mb_put-mb_rows             ; record and text -> the mailbox
+        jsr fc_dma
+        jsr cur_hide
+        jsr ptr_hide
+        sei                             ; the classic : 1 MHz, no Upic interrupt, the cartridge off, I/O visible
+        lda #0
+        sta $D01A
+        lda #$FF
+        sta $D019
+        lda #0
+        sta $D031
+        lda #$80
+        sta $DE00
+        lda #$35
+        sta $01
+        jsr $0100
+        jsr hw_init                     ; back : the Upic hardware state again (I = 1, $01 = $35)
+        io_off
+        cli
+        ldx #mb_get-mb_rows             ; the record <- the mailbox
+        jsr fc_dma
+        lda #1                          ; the record -> the variables
+        jsr fc_copy
+        ldx #mb_txt-mb_rows             ; then the text (the new doclen)
+        jsr fc_dma
+        ldx #0                          ; the title
+@t:     lda CRB+50,x
+        sta DOCNAME,x
+        beq @te
+        inx
+        cpx #27
+        bne @t
+        lda #0
+        sta DOCNAME,x
+@te:    lda CRB+2                       ; a new document : the journal, the view
+        and #1
+        beq @old
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        lda #0
+        sta vp
+        sta vp+1
+        sta vt
+        sta vt+1
+        sta lbase
+        jsr layout_all
+        jsr set_vmax
+        jsr set_r0
+        jsr draw_view
+        jsr cursor_moved
+        jmp @ui
+@old:   jsr cursor_moved
+@ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
+        jsr ptr_show
+        jmp cur_show
+
+; A = 0 : the variables -> CRB, 1 : CRB -> the variables (table : address, record offset, bytes)
+fc_copy:
+        sta fc_d
+        ldx #0
+@r:     lda fc_tab,x
+        sta p0
+        lda fc_tab+1,x
+        sta p0+1
+        lda fc_tab+2,x
+        sta fc_o
+        lda fc_tab+3,x
+        sta fc_n
+        ldy #0
+@b:     sty fc_y
+        tya
+        clc
+        adc fc_o
+        tay
+        lda fc_d
+        bne @in
+        sty fc_y2                       ; out : (p0),fc_y -> CRB+o+y
+        ldy fc_y
+        lda (p0),y
+        ldy fc_y2
+        sta CRB,y
+        jmp @nx
+@in:    lda CRB,y
+        ldy fc_y
+        sta (p0),y
+@nx:    ldy fc_y
+        iny
+        cpy fc_n
+        bne @b
+        inx
+        inx
+        inx
+        inx
+        cpx #fc_tend-fc_tab
+        bne @r
+        rts
+fc_tab: .word win_base
+        .byte 4, 3
+        .word suf_len
+        .byte 8, 3
+        .word jr_len
+        .byte 12, 3
+        .word jr_last
+        .byte 16, 3
+        .word jb
+        .byte 20, 3
+        .word rl
+        .byte 24, 3
+        .word jr_lp
+        .byte 28, 3
+        .word doclen
+        .byte 32, 2
+        .word cursor
+        .byte 34, 2
+        .word jr_n
+        .byte 36, 2
+        .word redo_n
+        .byte 38, 2
+        .word jr_ld
+        .byte 40, 2
+        .word jr_li
+        .byte 42, 2
+        .word dirty
+        .byte 44, 1
+        .word jr_ok
+        .byte 45, 1
+        .word jr_lf
+        .byte 46, 1
+        .word theme
+        .byte 47, 1
+fc_tend:
+
+; mailbox transfers from row X (c64 lo/hi, REU lo/hi, bank 3, length : 0 = doclen, command) until a 0 command
+fc_dma:
+@r:     lda mb_rows,x                   ; rows : command, C64 address, REU address (bank 3), length (0 : doclen) ; 0 : end
+        beq @x
+        sta fc_c
+        lda mb_rows+1,x
+        sta r0
+        lda mb_rows+2,x
+        sta r0+1
+        lda mb_rows+3,x
+        sta r1
+        lda mb_rows+4,x
+        sta r1+1
+        lda #3
+        sta t0
+        lda mb_rows+5,x
+        sta r2
+        lda mb_rows+6,x
+        sta r2+1
+        ora r2
+        bne @g
+        mvw r2, doclen                  ; (the text : doclen bytes, none if empty)
+        lda r2
+        ora r2+1
+        beq @n
+@g:     stx fc_y
+        lda fc_c
+        jsr dma
+        ldx fc_y
+@n:     txa
+        clc
+        adc #7
+        tax
+        bne @r
+@x:     rts
+mb_rows:
+mb_put: .byte $90
+        .word CRB, $0000, CR_LEN
+        .byte $90
+        .word TEXT, $1000, 0
+        .byte 0
+mb_get: .byte $91
+        .word CRB, $0000, CR_LEN
+        .byte 0
+mb_txt: .byte $91
+        .word TEXT, $1000, 0
+        .byte 0
+; the Upic hardware state after the classic (as INIT sets it) ; I = 1
+hw_init:
+        lda #$7F
+        sta $DC0D
+        sta $DD0D
+        lda $DC0D
+        lda $DD0D
+        lda #0
+        sta $D015
+        sta $DF09                       ; REU : no end-of-block interrupt
+        lda $DF00
+        lda #$0B                        ; display off : the CPU draws the picture
+        sta $D011
+        lda #C_BAND
+        sta $D020
+        lda #IRQL
+        sta $D012
+        lda #1
+        sta $D01A
+        lda #$FF
+        sta $D019
+        sta k_held
+        lda #$7F
+        sta $DC00
+        lda $D419                       ; the mouse : no jump
+        sta zr_px
+        lda $D41A
+        sta zr_py
+        lda kq_t                        ; no keys from before
+        sta kq_h
+        lda #$80
+        sta $D031
+        lda #$8F
+        sta $D031
+        rts
+fc_m:   .byte 0
+fc_i:   .byte 0
+fc_d:   .byte 0
+fc_o:   .byte 0
+fc_n:   .byte 0
+fc_y:   .byte 0
+fc_y2:  .byte 0
+fc_c:   .byte 0
+        .segment "CODE"
