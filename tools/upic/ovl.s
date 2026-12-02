@@ -5,7 +5,9 @@
 OV_ED   = 0                     ; editing : layout, keys, cursor movement, selection, replace
 OV_UI   = 1                     ; chrome : menu bar, title, tool buttons, status fields
 OV_DOC  = 2                     ; document : REU window slides, undo
-NOVL    = 3
+OV_MS   = 3                     ; mouse
+OV_STY  = 4                     ; styles, alignment, fonts, themes
+NOVL    = 5
 
 ; A = overlay number : make it resident in the window (r0..r2, t0 kept)
 ovl_use:
@@ -45,10 +47,43 @@ ovl_use:
         cpx #6
         bne @r
         rts
-ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20
-ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__
-ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__
+ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40
+ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__
+ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__
 
+; call target X/Y in overlay A ; the current overlay comes back afterwards (A, X, Y, P of the callee kept)
+ovl_call:
+        stx oc_a
+        sty oc_a+1
+        pha
+        ldx ov_sp
+        lda ovl_cur
+        sta ov_stk,x
+        inc ov_sp
+        pla
+        jsr ovl_use
+        jsr @go
+        php
+        sta oc_ra
+        stx oc_rx
+        sty oc_ry
+        dec ov_sp
+        ldx ov_sp
+        lda ov_stk,x
+        bmi @n
+        jsr ovl_use
+@n:     ldy oc_ry
+        ldx oc_rx
+        lda oc_ra
+        plp
+        rts
+@go:    jmp (oc_a)
+.macro ocall n, target
+        lda #n
+        ldx #<(target)
+        ldy #>(target)
+        jsr ovl_call
+.endmacro
 .macro ostub name, n, target
 name:   lda #n
         jsr ovl_use
@@ -60,6 +95,7 @@ name:   lda #n
         ostub u_refresh, OV_UI, ui_refresh
         ostub d_maybe_slide, OV_DOC, maybe_slide
         ostub d_pull_tail, OV_DOC, pull_tail
+        ostub m_click, OV_MS, ms_click
 
 ; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
 UI_STAT = 1

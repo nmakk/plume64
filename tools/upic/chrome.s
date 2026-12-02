@@ -6,9 +6,7 @@ IC_UP   = 190
 IC_DN   = 191
 IC_AL   = 192                   ; 192..195 : left, centre, right, justify
 IC_SIZE = 196
-GX_D    = SW-18                 ; depth gadget
-GX_Z    = GX_D-17               ; zoom gadget
-TB_X    = GX_Z-6-7*15           ; tool buttons : 7 x 15 pixels
+TB_X    = SW-4-7*15             ; tool buttons : 7 x 15 pixels (in the title block, right)
 SB_X    = 2*FIXC+3              ; scroller track x, w
 SB_W    = 10
 SB_Y0   = 24
@@ -170,22 +168,11 @@ frame_list:
         dbox 0, 1, 11, 245, C_WHITE
         dbox SW-1, 1, 11, 245, C_BLACK
         dbox 0, SW, 255, 1, C_BLACK
-        dbev 1, 15, 12, 11, 0, C_ACT            ; close gadget
-        dbox 6, 3, 15, 5, C_BLACK
-        dbox 7, 1, 16, 3, C_WHITE
-        dbox 16, 1, 12, 11, C_BLACK
-        dbox GX_D-1, 1, 12, 11, C_BLACK         ; depth gadget
-        dbev GX_D, 17, 12, 11, 0, C_ACT
-        dbox GX_D+3, 8, 14, 5, C_BLACK
-        dbox GX_D+4, 6, 15, 3, C_ACT
-        dbox GX_D+7, 8, 16, 5, C_BLACK
-        dbox GX_D+8, 6, 17, 3, C_WHITE
-        dbox GX_Z-1, 1, 12, 11, C_BLACK         ; zoom gadget
-        dbev GX_Z, 17, 12, 11, 0, C_ACT
-        dbox GX_Z+3, 11, 14, 7, C_BLACK
-        dbox GX_Z+4, 9, 15, 5, C_ACT
-        dbox GX_Z+4, 4, 15, 3, C_BLACK
-        dbox GX_Z+5, 2, 16, 1, C_WHITE
+        dbev 1, 15, 11, 12, 0, C_ACT            ; close gadget (its own raised block)
+        dbox 6, 3, 14, 6, C_BLACK
+        dbox 7, 1, 15, 4, C_WHITE
+        dbox 16, 1, 11, 12, C_BLACK             ; separator
+        dbev 17, SW-18, 11, 12, 0, C_ACT        ; the title block : raised, white left edge
         dbox 0, SW, 23, 1, C_BLACK              ; title bar bottom = inner top edge
         dbox 3, 2*FIXC-3, BOT0, 1, C_WHITE      ; inner recess : white bottom / right
         dbox 2*FIXC, 1, 23, 222, C_WHITE
@@ -194,8 +181,6 @@ frame_list:
         dchr 2*FIXC+4, 222, C_BLACK, IC_UP
         dbev 2*FIXC+1, 13, 232, 11, 0, C_ACT
         dchr 2*FIXC+4, 233, C_BLACK, IC_DN
-        dbev SW-18, 17, ST_Y, 10, 0, C_ACT      ; sizing gadget
-        dchr SW-14, ST_Y, C_BLACK, IC_SIZE
         .byte 0
 
 ; ---------------- menu bar ----------------
@@ -268,11 +253,11 @@ menu_names: .word s_m1, s_m2, s_m3, s_m4, s_m5, s_m6, s_m7
 
 ; ---------------- title bar : document name, '*' when changed ----------------
 draw_title:
-        ldw r0, 20                      ; clear the title area (x 20 .. tool buttons)
-        ldw r1, TB_X-4-20
-        lda #13
+        ldw r0, 19                      ; clear the title area (inside the title block, x 19 .. tool buttons)
+        ldw r1, TB_X-4-19
+        lda #12
         sta t1
-        lda #9
+        lda #10
         sta t2
         lda #C_ACT
         jsr box
@@ -405,32 +390,36 @@ tool_state:
         sta tb_on
 @x:     rts
 
-; ---------------- status fields ----------------
+; ---------------- status fields (26d draw_status) ----------------
 draw_status:
-        ldw r0, 4                       ; Line n/m
+        ldw r0, 4                       ; Line [~]n[/total]
         ldw r1, 86
         jsr st_field
         ldw p0, s_line
         jsr utext
-        mvw r0, cursor
+        lda lines_exact
+        bne @ex
+        ldw p0, s_tilde
+        jsr utext
+@ex:    mvw r0, cursor
         jsr line_of
         inx
-        stx r0
-        lda #0
-        sta r0+1
-        jsr putnum
-        ldw p0, s_slash
-        jsr utext
-        lda nlines
-        sta r0
-        lda #0
-        sta r0+1
-        jsr putnum
-        ldw r0, 92                      ; chars
+        txa
+        ldy #0
+        sty a24+2
+        sta a24
+        sty a24+1
+        ad24 lines_before
+        jsr putnum24
+        ldw r0, 92                      ; total characters (markers included, as 26d)
         ldw r1, 72
         jsr st_field
-        mvw r0, doclen
-        jsr putnum
+        ld24 win_base
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        jsr putnum24
         ldw p0, s_chars
         jmp utext
 ; a recessed white field at x r0, width r1 ; leaves the text position, pen, font set
@@ -458,28 +447,31 @@ st_field:
         lda #ST_Y+1
         sta t1
         rts
-; r0 (16-bit) in decimal at g_x
-putnum: ldx #0
-@d:     lda #0                          ; r0 / 10, remainder in v_u
+; a24 in decimal at g_x
+putnum24:
+        ldx #0
+@d:     lda #0                          ; a24 / 10, remainder in v_u
         sta v_u
-        ldy #16
-@l:     asl r0
-        rol r0+1
+        ldy #24
+@l:     asl a24
+        rol a24+1
+        rol a24+2
         rol v_u
         lda v_u
         cmp #10
         bcc @n
         sbc #10
         sta v_u
-        inc r0
+        inc a24
 @n:     dey
         bne @l
         lda v_u
         ora #'0'
         sta numbuf,x
         inx
-        lda r0
-        ora r0+1
+        lda a24
+        ora a24+1
+        ora a24+2
         bne @d
         ldy #0
 @r:     dex
@@ -492,8 +484,8 @@ putnum: ldx #0
         sta numstr,y
         ldw p0, numstr
         jmp utext
-numbuf: .res 6
-numstr: .res 7
+numbuf: .res 9
+numstr: .res 10
 
 ; ---------------- scroller knob ----------------
 draw_thumb:
@@ -505,6 +497,13 @@ draw_thumb:
         sta t2
         lda #C_ACT
         jsr box
+        lda win_base                    ; all in the window : by lines (exact), otherwise by bytes (26d)
+        ora win_base+1
+        ora win_base+2
+        ora suf_len
+        ora suf_len+1
+        ora suf_len+2
+        bne @bytes
         lda nlines                      ; knob height = (SB_H-2) * RR / (nlines*10), at least 8
         jsr mul10
         lda v_t+1
@@ -530,16 +529,112 @@ draw_thumb:
         sec
         sbc kn_h
         sta kn_r
-        lda vt
-        sta r0
-        lda vt+1
-        sta r0+1
+        mvw r0, vt
         lda kn_r
-        jsr mul16x8                     ; r0 = r0 * A (16 bits are enough : vt < 2560, A < 194)
+        jsr mul16x8
         mvw r1, vmax
         jsr div16
         lda r0
         sta kn_y
+        jmp @draw
+@bytes: ld24 win_base                   ; total
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        st24 kn_t24
+        mvw r0, vt                      ; pos = win_base + lstart[top]
+        jsr div10
+        tax
+        cpx nlines
+        bcc @tp
+        ldx nlines
+        dex
+@tp:    stx kn_top
+        ld24 win_base
+        ldx kn_top
+        lda LSL,x
+        ldy LSH,x
+        jsr add24w
+        st24 kn_p24
+        ldx kn_top                      ; visible bytes : lstart[top+22] - lstart[top]
+        txa
+        clc
+        adc #VISIBLE
+        bcs @ve
+        cmp nlines
+        bcc @vi
+@ve:    lda nlines
+@vi:    tay
+        lda LSL,y
+        sec
+        sbc LSL,x
+        sta kn_v24
+        lda LSH,y
+        sbc LSH,x
+        sta kn_v24+1
+        lda #0
+        sta kn_v24+2
+@sh:    lda kn_t24+2                    ; scale down until total < 4096 (16-bit products)
+        bne @s1
+        lda kn_t24+1
+        cmp #$10
+        bcc @sd
+@s1:    lsr kn_t24+2
+        ror kn_t24+1
+        ror kn_t24
+        lsr kn_p24+2
+        ror kn_p24+1
+        ror kn_p24
+        lsr kn_v24+2
+        ror kn_v24+1
+        ror kn_v24
+        jmp @sh
+@sd:    lda kn_t24                      ; (total 0 : full)
+        ora kn_t24+1
+        bne @t1
+        inc kn_t24
+@t1:    mvw r0, kn_v24                  ; h = v * 194 / t
+        lda #SB_H-2
+        jsr mul16x8
+        mvw r1, kn_t24
+        jsr div16
+        lda r0+1
+        bne @hm
+        lda r0
+        cmp #SB_H-2
+        bcc @h1
+@hm:    lda #SB_H-2
+@h1:    cmp #8
+        bcs @h2
+        lda #8
+@h2:    sta kn_h
+        lda #SB_H-2                     ; y = p * (194 - h) / (t - v)
+        sec
+        sbc kn_h
+        sta kn_r
+        mvw r0, kn_p24
+        lda kn_r
+        jsr mul16x8
+        lda kn_t24
+        sec
+        sbc kn_v24
+        sta r1
+        lda kn_t24+1
+        sbc kn_v24+1
+        sta r1+1
+        ora r1
+        bne @dv
+        lda #0
+        beq @y1
+@dv:    jsr div16
+        lda r0+1
+        bne @ym
+        lda r0
+        cmp kn_r
+        bcc @y1
+@ym:    lda kn_r
+@y1:    sta kn_y
 @draw:  lda #SB_Y0+1
         clc
         adc kn_y
@@ -554,10 +649,14 @@ draw_thumb:
         ldw r1, KN_W-1
         lda #C_WHITE
         jmp box
-kn_h:   .byte 0
-kn_y:   .byte 0
 kn_r:   .byte 0
 kn_tot: .word 0
+kn_top: .byte 0
+        .segment "V24"
+kn_t24: .res 3
+kn_p24: .res 3
+kn_v24: .res 3
+        .segment "OV_UI"
 
 ; r0 = r0 / r1 (16-bit unsigned), remainder r2
 div16:  lda #0

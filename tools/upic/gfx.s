@@ -123,6 +123,7 @@ mk_rowmap:
         bne @c
         rts
 
+        .segment "OV_UI"
 ; ---------------- rectangles ----------------
 ; rect : x0 = g_x0 (16), x1 = g_x1 (16, exclusive), rows g_y0 .. g_y1-1 (screen), A = colour
 rect:   and #15

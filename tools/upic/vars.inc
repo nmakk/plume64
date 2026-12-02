@@ -64,6 +64,24 @@ key_m:  .res 1
 ; fonts
 f_tmp:  .res 1
 fl_s:   .res 1
+; overlay calls
+oc_a:   .res 2
+oc_ra:  .res 1
+oc_rx:  .res 1
+oc_ry:  .res 1
+ov_sp:  .res 1
+ov_stk: .res 8
+; mouse
+click_hold: .res 1
+click_n: .res 1
+click_p: .res 2
+m_last: .res 1
+sl_na:  .res 2
+sl_nc:  .res 2
+idle:   .res 1
+kn_h:   .res 1
+kn_y:   .res 1
+pa_x:   .res 2
 ; chrome
 menu_x: .res 8
 menu_xh: .res 8

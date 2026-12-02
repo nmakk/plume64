@@ -20,12 +20,35 @@ main:   lda #$FF
         jsr u_chrome
         jsr draw_view
         jsr cur_wake
-loop:        jsr wait_frame
+loop:   jsr wait_frame
         jsr ptr_hide
         jsr cur_hide
+        lda click_hold
+        beq @ch
+        dec click_hold
+@ch:    lda kq_h                        ; keys : the chrome waits until typing pauses
+        cmp kq_t
+        beq @nk
+        lda #0
+        sta idle
         jsr do_keys
+@nk:    lda m_btn                       ; mouse button pressed
+        beq @nb
+        cmp m_last
+        beq @nb
+        sta m_last
+        jsr m_click
+        lda #0
+        sta idle
+        jmp @mb
+@nb:    sta m_last
+@mb:    lda m_whl
+        beq @nw
         jsr do_wheel
-        mvw lp_vp, vp
+        jsr need_slide
+        bcc @nw
+        jsr d_maybe_slide
+@nw:    mvw lp_vp, vp
         jsr scroll_step
         lda vp
         cmp lp_vp
@@ -34,11 +57,12 @@ loop:        jsr wait_frame
         cmp lp_vp+1
         beq @nt
 @th:    uidirty UI_THUMB
-@nt:    lda ui_dirty                    ; the chrome when the keys are done
+@nt:    inc idle
+        lda ui_dirty
         beq @nu
-        ldx kq_h
-        cpx kq_t
-        bne @nu
+        lda idle                        ; 6 quiet frames
+        cmp #6
+        bcc @nu
         jsr u_refresh
 @nu:    jsr cur_blink
         jsr cur_show
@@ -290,25 +314,6 @@ cycle_theme:
         sta g_pen
         jmp draw_view
 
-; ---------------- cursor movement (26d) ----------------
-cursor_moved:
-        mvw r0, cursor                  ; the typing style follows the text under the cursor
-@s:     lda r0
-        cmp doclen
-        lda r0+1
-        sbc doclen+1
-        bcs @st
-        jsr tget
-        jsr mk_dec
-        bcc @st
-        incw r0
-        jmp @s
-@st:    jsr style_before
-        sta style
-        jsr follow
-        uidirty UI_STAT|UI_TOOLS
-        rts
-
 move_right:
         mvw r0, cursor
 @s:     lda r0
@@ -411,35 +416,6 @@ home_end:
         lda LSH,x
         sta cursor+1
         rts
-
-; ---------------- selection ----------------
-clear_selection:
-        lda anchor
-        and anchor+1
-        cmp #$FF
-        beq @x
-        jsr sel_lines
-        lda #$FF
-        sta anchor
-        sta anchor+1
-        jmp redraw_sel
-@x:     rts
-; lines of the current selection -> sl_a, sl_b
-sel_lines:
-        jsr sel_range
-        mvw r0, dl_lo
-        jsr line_of
-        stx sl_a
-        mvw r0, dl_hi
-        jsr line_of
-        stx sl_b
-        rts
-redraw_sel:
-        ldx sl_a
-        ldy sl_b
-        jmp draw_lines
-sl_a:   .byte 0
-sl_b:   .byte 0
 
 ; C= + cursor (26d selmove)
 selmove:
@@ -899,6 +875,56 @@ dr_mark: .byte 0
 
 
         .segment "CODE"
+        .segment "CODED"
+; ---------------- cursor movement (26d) ----------------
+cursor_moved:
+        mvw r0, cursor                  ; the typing style follows the text under the cursor
+@s:     lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @st
+        jsr tget
+        jsr mk_dec
+        bcc @st
+        incw r0
+        jmp @s
+@st:    jsr style_before
+        sta style
+        jsr follow
+        uidirty UI_STAT|UI_TOOLS
+        rts
+
+; ---------------- selection ----------------
+clear_selection:
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @x
+        jsr sel_lines
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        jmp redraw_sel
+@x:     rts
+; lines of the current selection -> sl_a, sl_b
+sel_lines:
+        jsr sel_range
+        mvw r0, dl_lo
+        jsr line_of
+        stx sl_a
+        mvw r0, dl_hi
+        jsr line_of
+        stx sl_b
+        rts
+redraw_sel:
+        ldx sl_a
+        ldy sl_b
+        jmp draw_lines
+sl_a:   .byte 0
+sl_b:   .byte 0
+
+        .segment "OV_ED"
 ; ---------------- KERNAL keyboard tables (matrix index -> PETSCII) ----------------
         .segment "FRAG1"
 kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
@@ -933,6 +959,7 @@ s_e:    .byte "E", 0
 s_star: .byte "*", 0
 s_line: .byte "Line ", 0
 s_slash: .byte "/", 0
+s_tilde: .byte "~", 0
 s_chars: .byte " chars", 0
         .segment "CODE"
 doc_name: .byte "untitled", 0

@@ -1,0 +1,780 @@
+; ======================================================================================
+; Mouse (26d handle_click) : the text (click, drag selection, double / triple click), the tool buttons,
+; the scroller (knob drag, page steps), the arrows. Modal loops run whole frames through `tick`.
+; ======================================================================================
+        .segment "CODE"
+; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
+tick:   jsr cur_show
+        jsr ptr_show
+        jsr wait_frame
+        jsr ptr_hide
+        jsr cur_hide
+        lda vp
+        sta tk_vp
+        lda vp+1
+        sta tk_vp+1
+        jsr scroll_step
+        lda vp
+        cmp tk_vp
+        bne @t
+        lda vp+1
+        cmp tk_vp+1
+        beq @x
+@t:     uidirty UI_THUMB
+@x:     rts
+tk_vp:  .word 0
+
+        .segment "OV_MS"
+.scope msp
+        .include "posat.inc"
+.endscope
+ms_click:
+        lda m_y
+        cmp #11
+        bcs @nm
+        rts                             ; menu bar : (menus)
+@nm:    cmp #TOPB
+        bcs @nt
+        jmp ms_title
+@nt:    lda m_x+1                       ; scroller column
+        beq @tx
+        lda m_x
+        cmp #<(2*FIXC)
+        bcc @tx
+        lda m_y
+        cmp #BOT0
+        bcs @x
+        jmp ms_sbar
+@tx:    lda m_y
+        cmp #BOT0
+        bcs @x
+        jmp ms_text
+@x:     rts
+
+; ---------------- the title bar : tool buttons ----------------
+ms_title:
+        lda m_x+1                       ; close gadget : Quit
+        bne @tb
+        lda m_x
+        cmp #16
+        bcs @tb
+        jsr ms_release
+        jmp quit
+@tb:    lda m_x                         ; k = (x - TB_X) / 15
+        sec
+        sbc #<TB_X
+        tax
+        lda m_x+1
+        sbc #>TB_X
+        bcc @x
+        bne @x
+        txa
+        ldx #0
+@d:     cmp #15
+        bcc @k
+        sbc #15
+        inx
+        bne @d
+@k:     cpx #7
+        bcs @x
+        txa
+        cmp #4
+        bcs @st
+        sta ms_t                        ; alignment 0..3
+        jsr ms_release
+        lda ms_t
+        ocall OV_STY, set_align_a
+        rts
+@st:    tax                             ; B I U
+        lda msbit-4,x
+        sta ms_t
+        jsr ms_release
+        lda ms_t
+        ocall OV_STY, apply_style_a
+@x:     rts
+; Quit : back to BASIC (with unsaved changes : nothing yet, the dialog comes with the menus)
+quit:   lda dirty
+        bne @x
+        sei
+        lda #$37
+        sta $01
+        lda #$1B
+        sta $D011
+        lda #0
+        sta $D01A
+        sta $D031
+        jmp $FCE2
+@x:     rts
+msbit:  .byte 1, 2, 4, 8, 16, 32, 64, 128
+ms_release:
+@w:     jsr tick
+        lda m_btn
+        bne @w
+        rts
+ms_t:   .byte 0
+
+; ---------------- the text ----------------
+; position under the pointer -> r0 (26d pos_at_mouse ; above / below the text : the line before / after the view)
+pos_mouse:
+        lda m_y
+        cmp #TOPB
+        bcs @a
+        lda vp                          ; above : the line before the top
+        sec
+        sbc #LH
+        sta r0
+        lda vp+1
+        sbc #0
+        sta r0+1
+        bcs @l
+        lda #0
+        sta r0
+        sta r0+1
+        beq @l
+@a:     cmp #BOT0
+        bcc @in
+        lda vp                          ; below : the line after the bottom
+        clc
+        adc #<RR
+        sta r0
+        lda vp+1
+        adc #>RR
+        sta r0+1
+        jmp @l
+@in:    sec                             ; y = vp + (my - TOPB)
+        sbc #TOPB
+        clc
+        adc vp
+        sta r0
+        lda vp+1
+        adc #0
+        sta r0+1
+@l:     jsr div10
+        cmp nlines
+        bcc @ok
+        ldx nlines
+        dex
+        txa
+@ok:    tax
+        lda m_x                         ; x - TX0 (0 if left of it)
+        sec
+        sbc #TX0
+        sta pa_x
+        lda m_x+1
+        sbc #0
+        sta pa_x+1
+        bcs @p
+        lda #0
+        sta pa_x
+        sta pa_x+1
+@p:     jmp msp::pos_at
+
+ms_text:
+        jsr pos_mouse
+        lda click_hold                  ; double / triple click : the same place, soon after
+        beq @one
+        lda r0
+        cmp click_p
+        bne @one
+        lda r0+1
+        cmp click_p+1
+        bne @one
+        lda click_n
+        cmp #3
+        bcs @one
+        inc click_n
+        jmp @n
+@one:   lda #1
+        sta click_n
+@n:     mvw click_p, r0
+        lda click_n
+        cmp #2
+        bcc @single
+        jsr select_unit
+        jsr ms_release
+        lda #20
+        sta click_hold
+        rts
+@single:
+        mvw ms_p, r0
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @nos
+        lda #$FF                        ; a selection : it goes
+        sta sl_na
+        sta sl_na+1
+        mvw sl_nc, ms_p
+        jsr set_selection
+        jmp @cm
+@nos:   mvw cursor, ms_p
+@cm:    jsr cursor_moved
+        mvw anchor, ms_p                ; the drag anchor
+        jsr set_agl
+@drag:  lda m_btn
+        beq @up
+        jsr tick
+        jsr pos_mouse
+        lda r0
+        cmp cursor
+        bne @mv
+        lda r0+1
+        cmp cursor+1
+        beq @drag
+@mv:    mvw sl_na, anchor
+        mvw sl_nc, r0
+        jsr set_selection
+        jsr need_slide
+        bcc @drag
+        jsr d_maybe_slide_c
+        jmp @drag
+@up:    lda anchor                      ; nothing selected : no anchor
+        cmp cursor
+        bne @h
+        lda anchor+1
+        cmp cursor+1
+        bne @h
+        lda #$FF
+        sta anchor
+        sta anchor+1
+@h:     lda #20
+        sta click_hold
+        rts
+ms_p:   .word 0
+; agl = win_base + anchor
+set_agl:
+        ld24 win_base
+        lda anchor
+        ldy anchor+1
+        jsr add24w
+        st24 agl
+        rts
+d_maybe_slide_c:
+        ocall OV_DOC, maybe_slide
+        rts
+
+; 26d set_selection : sl_na = new anchor, sl_nc = new cursor ; the lines of the old and new extent are redrawn
+set_selection:
+        jsr sel_range                   ; old extent
+        mvw ss_lo, dl_lo
+        mvw ss_hi, dl_hi
+        lda sl_na
+        and sl_na+1
+        cmp #$FF
+        beq @a
+        lda sl_na
+        cmp anchor
+        bne @g
+        lda sl_na+1
+        cmp anchor+1
+        beq @a
+@g:     mvw anchor, sl_na
+        jsr set_agl
+@a:     mvw anchor, sl_na
+        mvw cursor, sl_nc
+        jsr sel_range                   ; new extent, union with the old
+        lda dl_lo
+        cmp ss_lo
+        lda dl_lo+1
+        sbc ss_lo+1
+        bcs @l
+        mvw ss_lo, dl_lo
+@l:     lda ss_hi
+        cmp dl_hi
+        lda ss_hi+1
+        sbc dl_hi+1
+        bcs @h
+        mvw ss_hi, dl_hi
+@h:     lda ss_lo                       ; (empty old selection : the cursor)
+        ora ss_lo+1
+        bne @r
+        lda ss_hi
+        ora ss_hi+1
+        bne @r
+        mvw ss_lo, cursor
+        mvw ss_hi, cursor
+@r:     mvw r0, ss_lo
+        jsr line_of
+        stx ss_la
+        mvw r0, ss_hi
+        jsr line_of
+        txa
+        tay
+        ldx ss_la
+        jsr draw_lines
+        jsr follow
+        uidirty UI_STAT|UI_TOOLS
+        rts
+ss_lo:  .word 0
+ss_hi:  .word 0
+ss_la:  .byte 0
+
+; double click : the word, triple click : the sentence (26d select_unit)
+select_unit:
+        mvw su_a, r0
+        mvw su_b, r0
+        lda click_n
+        cmp #2
+        bne @sent
+@wa:    lda su_a                        ; word : back and forward over word characters
+        ora su_a+1
+        beq @wb
+        mvw r0, su_a
+        decw r0
+        jsr tget
+        jsr wordch
+        bcc @wb
+        decw su_a
+        jmp @wa
+@wb:    lda su_b
+        cmp doclen
+        lda su_b+1
+        sbc doclen+1
+        bcc *+5
+        jmp @set
+        mvw r0, su_b
+        jsr tget
+        jsr wordch
+        bcs *+5
+        jmp @set
+        incw su_b
+        jmp @wb
+@sent:  lda su_a                        ; sentence : back to CR or ". " ; forward to CR or after . ! ?
+        ora su_a+1
+        beq @sb
+        mvw r0, su_a
+        decw r0
+        jsr tget
+        cmp #13
+        beq @sb
+        cmp #' '
+        bne @s1
+        lda su_a+1
+        bne @s2
+        lda su_a
+        cmp #2
+        bcc @s1
+@s2:    decw r0
+        jsr tget
+        jsr endch
+        beq @sb
+@s1:    decw su_a
+        jmp @sent
+@sb:    lda su_b
+        cmp doclen
+        lda su_b+1
+        sbc doclen+1
+        bcs @set
+        mvw r0, su_b
+        jsr tget
+        cmp #13
+        beq @set
+        pha
+        incw su_b
+        pla
+        jsr endch
+        bne @sb
+@set:   lda su_a
+        cmp su_b
+        bne @go
+        lda su_a+1
+        cmp su_b+1
+        bne @go
+        rts
+@go:    mvw sl_na, su_a
+        mvw sl_nc, su_b
+        jsr set_selection
+        jmp cursor_moved
+su_a:   .word 0
+su_b:   .word 0
+; C = 1 : a word character (digits, letters, accented letters)
+wordch: cmp #'0'
+        bcc @n
+        cmp #'9'+1
+        bcc @y
+        cmp #128
+        bcs @hi
+        ora #$20
+        cmp #'a'
+        bcc @n
+        cmp #'z'+1
+        bcc @y
+@n:     clc
+        rts
+@hi:    cmp #182
+        bcs @n
+@y:     sec
+        rts
+; Z = 1 : sentence end
+endch:  cmp #'.'
+        beq @x
+        cmp #'!'
+        beq @x
+        cmp #'?'
+@x:     rts
+
+; ---------------- the scroller ----------------
+ms_sbar:
+        lda m_y
+        cmp #221
+        bcs @arr
+        sec                             ; on the knob ?
+        sbc #SB_Y0+1
+        bcs *+5
+        jmp @x
+        cmp kn_y
+        bcc @pgup
+        sec
+        sbc kn_y
+        cmp kn_h
+        bcs @pgdn
+        sta sb_off                      ; drag
+        jmp sb_drag
+@pgup:  lda #0
+        beq @pg
+@pgdn:  lda #1
+@pg:    sta sb_dn
+        lda #25
+        sta sb_wt
+@pl:    lda sb_dn
+        jsr page_step
+        lda sb_wt                       ; repeat while held : first after 25 frames, then every 7
+        sta sb_c
+@pw:    jsr tick
+        lda m_btn
+        beq @x
+        dec sb_c
+        bne @pw
+        lda #7
+        sta sb_wt
+        jmp @pl
+@arr:   cmp #232                        ; arrows : one line
+        bcc @au
+        lda #1
+        bne @as
+@au:    lda #0
+@as:    sta sb_dn
+@al:    lda sb_dn
+        beq @up
+        lda vt
+        clc
+        adc #LH
+        sta vt
+        bcc @c
+        inc vt+1
+        bcc @c
+@up:    lda vt
+        sec
+        sbc #LH
+        sta vt
+        bcs @c
+        dec vt+1
+@c:     jsr clamp_vt
+        jsr need_slide
+        bcc @w
+        jsr d_maybe_slide_c
+@w:     jsr tick
+        jsr tick
+        lda m_btn
+        bne @al
+@x:     rts
+sb_off: .byte 0
+sb_dn:  .byte 0
+sb_wt:  .byte 0
+sb_c:   .byte 0
+
+; knob drag : by lines (all in the window) the view follows directly ; by bytes the window jumps when the mouse rests
+sb_drag:
+        lda #$FF
+        sta sb_shown
+@l:     lda m_y                         ; y = my - track top - off (0 .. track - h)
+        sec
+        sbc #SB_Y0+1
+        bcs @a
+        lda #0
+@a:     sec
+        sbc sb_off
+        bcs @b
+        lda #0
+@b:     sta sb_y
+        lda #SB_H-2
+        sec
+        sbc kn_h
+        cmp sb_y
+        bcs @c
+        sta sb_y
+@c:     lda sb_y
+        cmp sb_shown
+        beq @same
+        sta sb_shown
+        jsr sb_goto
+@same:  jsr tick
+        lda m_btn
+        bne @l
+        rts
+sb_y:   .byte 0
+sb_shown: .byte 0
+
+; the view to knob position sb_y
+sb_goto:
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        ora suf_len
+        ora suf_len+1
+        ora suf_len+2
+        bne @bytes
+        lda sb_y                        ; vt = y * vmax / (track - h)
+        sta r0
+        lda #0
+        sta r0+1
+        mvw r1, vmax
+        jsr mul16                       ; r0 = r0 * r1 (y < 194, vmax < 2500)
+        lda #SB_H-2
+        sec
+        sbc kn_h
+        sta r1
+        lda #0
+        sta r1+1
+        lda r1
+        bne @d
+        rts
+@d:     ocall OV_UI, div16
+        lda r0                          ; whole lines (no strobing)
+        sta vt
+        lda r0+1
+        sta vt+1
+        jsr clamp_vt
+        uidirty UI_THUMB
+        rts
+@bytes: ld24 win_base                   ; g = total * y / (track - h)
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        ldx #0                          ; scale the total below 65536
+@sc:    lda a24+2
+        beq @s0
+        lsr a24+2
+        ror a24+1
+        ror a24
+        inx
+        bne @sc
+@s0:    stx sb_sh
+        mvw r0, a24
+        lda sb_y
+        sta r1
+        lda #0
+        sta r1+1
+        jsr mul24                       ; a24 = r0 * r1
+        lda #SB_H-2
+        sec
+        sbc kn_h
+        beq @x
+        jsr div24a                      ; a24 /= A
+        ldx sb_sh
+        beq @g
+@up:    asl a24
+        rol a24+1
+        rol a24+2
+        dex
+        bne @up
+@g:     jsr gotopos
+        uidirty UI_THUMB|UI_STAT
+@x:     rts
+sb_sh:  .byte 0
+
+; r0 = r0 * r1 (16 bits)
+mul16:  lda #0
+        sta v_t
+        sta v_t+1
+        ldx #16
+@l:     asl v_t
+        rol v_t+1
+        asl r0
+        rol r0+1
+        bcc @n
+        lda v_t
+        clc
+        adc r1
+        sta v_t
+        lda v_t+1
+        adc r1+1
+        sta v_t+1
+@n:     dex
+        bne @l
+        mvw r0, v_t
+        rts
+; a24 = r0 * r1 (24 bits)
+mul24:  lda #0
+        sta a24
+        sta a24+1
+        sta a24+2
+        ldx #16
+@l:     asl a24
+        rol a24+1
+        rol a24+2
+        asl r0
+        rol r0+1
+        bcc @n
+        lda a24
+        clc
+        adc r1
+        sta a24
+        lda a24+1
+        adc r1+1
+        sta a24+1
+        bcc @n
+        inc a24+2
+@n:     dex
+        bne @l
+        rts
+; a24 = a24 / A
+div24a: sta v_t
+        lda #0
+        sta v_u
+        ldx #24
+@l:     asl a24
+        rol a24+1
+        rol a24+2
+        rol v_u
+        lda v_u
+        cmp v_t
+        bcc @n
+        sbc v_t
+        sta v_u
+        inc a24
+@n:     dex
+        bne @l
+        rts
+
+; the window and the view to document position a24 : cursor at its line, that line at the top (26d sbar_goto)
+gotopos:
+        st24 gp_g
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        ld24 gp_g                       ; goto_global(g, g)
+        cp24 win_base
+        bcc @rel
+        ld24 win_base
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ldx #gp_g-V24
+        jsr cmp24
+        bcs @in
+@rel:   ld24 gp_g                       ; relocate(para_start(g > 400 ? g - 400 : 0))
+        lda a24+2
+        ora a24+1
+        bne @m4
+        lda a24
+        cmp #<400
+        bcc @z
+@m4:    lda #<400
+        ldy #>400
+        jsr sub24w
+        jmp @ps
+@z:     z24 a24
+@ps:    ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+@in:    ld24 gp_g                       ; L = line_of(g - win_base) ; cursor = lstart[L] ; top = L
+        sb24 win_base
+        mvw r0, a24
+        jsr line_of
+        lda LSL,x
+        sta cursor
+        lda LSH,x
+        sta cursor+1
+        txa
+        jsr mul10
+        mvw vt, v_t
+        mvw vp, v_t
+        jsr clamp_vt
+        mvw vp, vt
+        jsr set_r0
+        jsr draw_view
+        jsr cursor_moved
+        jsr need_slide
+        bcc @x
+        jsr d_maybe_slide_c
+@x:     rts
+
+; a page (26d page_step) : A = 1 down, 0 up ; the cursor and the view move (VISIBLE-1) lines in three parts
+page_step:
+        sta ps_dn
+        jsr clear_selection
+        lda #3
+        sta ps_part
+@part:  lda #(VISIBLE-1)/3
+        sta ps_n
+        jsr cur_geom                    ; X = line, cur_cx
+        stx ps_i
+        lda cur_cx
+        sec
+        sbc #<TX0
+        sta pa_x
+        lda cur_cx+1
+        sbc #>TX0
+        sta pa_x+1
+        lda ps_dn
+        beq @up
+        lda ps_i                        ; down : ni = min(i + n, nlines - 1)
+        clc
+        adc ps_n
+        cmp nlines
+        bcc @d1
+        lda nlines
+        sbc #1
+@d1:    sta ps_ni
+        sec
+        sbc ps_i
+        jsr mul10
+        lda vt
+        clc
+        adc v_t
+        sta vt
+        lda vt+1
+        adc v_t+1
+        sta vt+1
+        jmp @mv
+@up:    lda ps_i                        ; up : ni = max(i - n, 0)
+        sec
+        sbc ps_n
+        bcs @u1
+        lda #0
+@u1:    sta ps_ni
+        lda ps_i
+        sec
+        sbc ps_ni
+        jsr mul10
+        lda vt
+        sec
+        sbc v_t
+        sta vt
+        lda vt+1
+        sbc v_t+1
+        sta vt+1
+        bcs @mv
+        lda #0
+        sta vt
+        sta vt+1
+@mv:    jsr clamp_vt
+        ldx ps_ni
+        jsr msp::pos_at
+        mvw cursor, r0
+        jsr need_slide
+        bcc @nx
+        jsr d_maybe_slide_c
+@nx:    dec ps_part
+        beq *+5
+        jmp @part
+        jmp cursor_moved
+ps_dn:  .byte 0
+ps_part: .byte 0
+ps_n:   .byte 0
+ps_i:   .byte 0
+ps_ni:  .byte 0
+        .segment "V24"
+gp_g:   .res 3
+        .segment "CODE"
