@@ -518,16 +518,13 @@ redo:   lda redo_n
 @g:     lda redo_n                      ; e = D[redo_n - 1]
         sec
         sbc #1
-        tay
+        sta dc_t
         lda redo_n+1
         sbc #0
-        tax
+        sta dc_t+1
         ld24 d_base
-        tya
-        pha
-        txa
-        tay
-        pla
+        lda dc_t
+        ldy dc_t+1
         jsr add24w
         ldw r0, u_e
         ldw r2, 1

@@ -605,7 +605,12 @@ selmove:
         sbc anchor+1
         bcc @set
         decw anchor
-@set:   jsr sel_lines                   ; redraw old and new extent
+@set:   ld24 win_base                   ; the anchor's global place (the clipboard and the slides use it)
+        lda anchor
+        ldy anchor+1
+        jsr add24w
+        st24 agl
+        jsr sel_lines                   ; redraw old and new extent
         lda sl_a
         cmp sm_la
         bcc @n1
