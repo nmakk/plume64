@@ -122,6 +122,7 @@ u_refresh:
         ostub d_pull_tail, OV_DOC, pull_tail
         ostub m_click, OV_MS, ms_click
         ostub e_cur_view, OV_ED, cur_view
+        ostub e_wheel, OV_ED, wheel_view
 
 ; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
 UI_STAT = 1

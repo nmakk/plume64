@@ -48,8 +48,7 @@ loop:   jsr wait_frame
 @nb:    sta m_last
 @mb:    lda m_whl
         beq @nw
-        jsr do_wheel
-        jsr e_cur_view
+        jsr e_wheel
         jsr need_slide
         bcc @nw
         jsr d_maybe_slide
@@ -74,34 +73,6 @@ loop:   jsr wait_frame
         jsr ptr_refresh
         jmp loop
 lp_vp:  .word 0
-
-; ---------------- wheel : 3 lines per step ----------------
-do_wheel:
-        lda m_whl
-        beq @x
-        ldx #0
-        stx m_whl
-        tax
-        bmi @up
-@dn:    lda vt
-        clc
-        adc #3*LH
-        sta vt
-        bcc @d
-        inc vt+1
-@d:     dex
-        bne @dn
-        jmp clamp_vt
-@up:    lda vt
-        sec
-        sbc #3*LH
-        sta vt
-        bcs @u
-        dec vt+1
-@u:     inx
-        bne @up
-        jmp clamp_vt
-@x:     rts
 
 ; ---------------- keys ----------------
 do_keys:
@@ -164,6 +135,37 @@ ns_t:   .byte 0
         .segment "CODE"
 
         .segment "OV_ED"
+; ---------------- wheel : 3 lines per step ----------------
+wheel_view:
+        jsr do_wheel
+        jmp cur_view
+do_wheel:
+        lda m_whl
+        beq @x
+        ldx #0
+        stx m_whl
+        tax
+        bmi @up
+@dn:    lda vt
+        clc
+        adc #3*LH
+        sta vt
+        bcc @d
+        inc vt+1
+@d:     dex
+        bne @dn
+        jmp clamp_vt
+@up:    lda vt
+        sec
+        sbc #3*LH
+        sta vt
+        bcs @u
+        dec vt+1
+@u:     inx
+        bne @up
+        jmp clamp_vt
+@x:     rts
+
 ; the 26d handle_key (the part that exists so far) : key_i / key_m -> PETSCII first
 handle_key:
         jsr decode
