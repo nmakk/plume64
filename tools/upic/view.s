@@ -892,10 +892,13 @@ set_theme:
         sta ink
         lda th_sel,x
         sta selc
+        lda th_act,x
+        sta act
         rts
 th_paper: .byte C_WHITE, C_BLACK, C_BLUE, C_BLACK
 th_ink:   .byte C_BLACK, C_LGRN, C_LBLU, C_YEL
 th_sel:   .byte C_LGRY, C_DGRY, C_LBLU, C_DGRY
+th_act:   .byte C_LBLU, C_GREEN, C_LBLU, C_BRWN
 inkc:   .byte 0, 15,  2, 3, 4,  5,  6, 7
         .byte 11, 1, 10, 3, 4,  5, 14, 7
         .byte 0,  1, 10, 3, 4, 13, 14, 7

@@ -83,6 +83,7 @@ idle:   .res 1
 kn_h:   .res 1
 kn_y:   .res 1
 pa_x:   .res 2
+act:    .res 1
 ; chrome
 menu_x: .res 8
 menu_xh: .res 8

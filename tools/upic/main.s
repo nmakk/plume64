@@ -45,6 +45,7 @@ loop:   jsr wait_frame
 @mb:    lda m_whl
         beq @nw
         jsr do_wheel
+        jsr e_cur_view
         jsr need_slide
         bcc @nw
         jsr d_maybe_slide
@@ -345,6 +346,7 @@ cycle_theme:
         jsr set_theme
         lda #$FF
         sta g_pen
+        ocall OV_UI, draw_chrome
         jmp draw_view
 
 move_right:

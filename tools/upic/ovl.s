@@ -14,7 +14,7 @@ ovl_use:
         cmp ovl_cur
         bne @ld
         rts
-@ld:    sta ovl_cur
+@ld:    pha
         ldx #5
 @s:     lda r0,x
         pha
@@ -22,7 +22,30 @@ ovl_use:
         bpl @s
         lda t0
         pha
-        ldx ovl_cur
+        ldx ovl_cur                     ; the current overlay back to the REU first : its variables persist
+        bmi @nst
+        jsr ovl_regs
+        lda #$90
+        jsr dma
+@nst:   tsx                             ; the new one (pushed below the saved registers)
+        lda $0108,x
+        sta ovl_cur
+        tax
+        jsr ovl_regs
+        lda #$91
+        jsr dma
+        pla
+        sta t0
+        ldx #0
+@r:     pla
+        sta r0,x
+        inx
+        cpx #6
+        bne @r
+        pla
+        rts
+; DMA registers for overlay X
+ovl_regs:
         lda #<OVL
         sta r0
         lda #>OVL
@@ -36,16 +59,6 @@ ovl_use:
         sta r2
         lda ovl_szh,x
         sta r2+1
-        lda #$91
-        jsr dma
-        pla
-        sta t0
-        ldx #0
-@r:     pla
-        sta r0,x
-        inx
-        cpx #6
-        bne @r
         rts
 ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40
 ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__
@@ -98,6 +111,7 @@ name:   lda #n
         ostub d_maybe_slide, OV_DOC, maybe_slide
         ostub d_pull_tail, OV_DOC, pull_tail
         ostub m_click, OV_MS, ms_click
+        ostub e_cur_view, OV_ED, cur_view
 
 ; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
 UI_STAT = 1

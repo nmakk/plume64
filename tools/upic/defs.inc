@@ -37,7 +37,7 @@ C_MGRY  = 12
 C_LGRN  = 13
 C_LBLU  = 14
 C_LGRY  = 15
-C_ACT   = C_LBLU                ; Amiga 2.0 active window / gadget fill
+C_ACT   = $10                   ; the window colour of the theme (rect maps it to `act`)
 C_BAND  = C_DGRY                ; border colour around the picture
 
 ; ---- memory map

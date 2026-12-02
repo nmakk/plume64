@@ -401,7 +401,14 @@ dma:    and #$01
         jsr lines_left
         cmp dm_l
         bcs @ok
-        jsr wait_frame
+        lda g_pon                       ; waiting for the next free time : the pointer stays visible meanwhile
+        pha
+        bne @w1
+        jsr ptr_show
+@w1:    jsr wait_frame
+        pla
+        bne @ok
+        jsr ptr_hide
 @ok:    io_on
         lda r0
         sta $DF02

@@ -222,11 +222,16 @@ draw_line:
         sta g_p+1
         lda #0
         sta g_p
-        lda #BORD0
+        lda act                         ; left border : white | window colour, window colour | black
+        asl
+        asl
+        asl
+        asl
+        ora #C_WHITE
         jsr @col
         lda COLHI+1
         sta g_p+1
-        lda #BORD1
+        lda act
         jsr @col
         lda dl_ra                       ; row 0 in range ?
         bne @r9
@@ -443,8 +448,12 @@ draw_line:
         lda g_st                        ; plain letters : the fast path (full bytes, fg on bg)
         bne @slow
         ldx dl_bgc
+        bmi @fp
+        lda dl_bgc                      ; a background (selection, RVS) : the whole line height first
+        jsr dl_bgfill
+        ldx dl_bgc
         bpl @fb
-        ldx paper
+@fp:    ldx paper
 @fb:    lda dl_fg
         jsr pen2
         jsr glyph_fast
@@ -1086,6 +1095,7 @@ cur_wake:                               ; after a key : visible, full period
         .segment "OV_ED"
 ; ---------------- positions ----------------
         .include "posat.inc"
+        .include "curview.inc"
         .segment "CODED"
 ; canonical position (before the markers that follow a character ; after a paragraph's alignment code) : r0 -> r0
 canonical:

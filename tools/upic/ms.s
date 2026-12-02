@@ -27,6 +27,7 @@ tk_vp:  .word 0
         .segment "OV_MS"
 .scope msp
         .include "posat.inc"
+        .include "curview.inc"
 .endscope
 ms_click:
         lda m_y
@@ -470,6 +471,7 @@ ms_sbar:
         bcs @c
         dec vt+1
 @c:     jsr clamp_vt
+        jsr msp::cur_view
         jsr need_slide
         bcc @w
         jsr d_maybe_slide_c
@@ -545,6 +547,7 @@ sb_goto:
         lda r0+1
         sta vt+1
         jsr clamp_vt
+        jsr msp::cur_view
         uidirty UI_THUMB
         rts
 @bytes: ld24 win_base                   ; g = total * y / (track - h)
@@ -638,9 +641,12 @@ div24a: sta v_t
         rol a24+1
         rol a24+2
         rol v_u
+        bcs @s                          ; (9-bit remainder : surely >= the divisor)
         lda v_u
         cmp v_t
         bcc @n
+@s:     lda v_u
+        sec
         sbc v_t
         sta v_u
         inc a24

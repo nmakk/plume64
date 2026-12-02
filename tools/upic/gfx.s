@@ -126,7 +126,10 @@ mk_rowmap:
         .segment "OV_UI"
 ; ---------------- rectangles ----------------
 ; rect : x0 = g_x0 (16), x1 = g_x1 (16, exclusive), rows g_y0 .. g_y1-1 (screen), A = colour
-rect:   and #15
+rect:   cmp #C_ACT                      ; the theme's window colour
+        bne @c
+        lda act
+@c:     and #15
         sta g_t
         asl
         asl
