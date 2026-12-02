@@ -699,6 +699,7 @@ gotopos:
 @z:     z24 a24
 @ps:    ocall OV_DOC, para_start
         ocall OV_DOC, relocate
+        jsr set_vmax
 @in:    ld24 gp_g                       ; L = line_of(g - win_base) ; cursor = lstart[L] ; top = L
         sb24 win_base
         mvw r0, a24

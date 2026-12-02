@@ -891,8 +891,11 @@ relocate:
         sta lbase
         rts
 
-; after each key or click : the cursor away from the window's edges, ROOM free (26d maybe_slide)
+; after each key or click : the cursor away from the window's edges, ROOM free (26d maybe_slide) ; then the scroll limit
 maybe_slide:
+        jsr ms_core
+        jmp set_vmax
+ms_core:
         lda #<MAXDOC                    ; MAXDOC - doclen < ROOM
         sec
         sbc doclen

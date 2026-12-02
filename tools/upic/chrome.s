@@ -588,11 +588,10 @@ draw_thumb:
         sta kn_v24+1
         lda #0
         sta kn_v24+2
-@sh:    lda kn_t24+2                    ; scale down until total < 4096 (16-bit products)
+@sh:    lda kn_t24+2                    ; scale down until total < 256 (products * 194 stay 16-bit)
         bne @s1
         lda kn_t24+1
-        cmp #$10
-        bcc @sd
+        beq @sd
 @s1:    lsr kn_t24+2
         ror kn_t24+1
         ror kn_t24
