@@ -193,8 +193,22 @@ div10:  lda #0
         rts
 
 ; ---------------- one line ----------------
-; dl_L, rows dl_ra .. dl_rb-1
+; dl_L, rows dl_ra .. dl_rb-1 ; the pointer only goes away when the line is under it
 draw_line:
+        lda dl_L
+        jsr slot_row
+        tax
+        clc
+        adc dl_ra
+        sta g_y0
+        txa
+        clc
+        adc dl_rb
+        sta g_y1
+        jsr ptr_guard
+        jsr draw_line0
+        jmp ptr_unguard
+draw_line0:
         lda dl_L
         jsr slot_row
         sta g_b
@@ -445,8 +459,14 @@ draw_line:
         lda dl_x+1
         sta g_x+1
         jsr dl_fillto                   ; paper up to here
-        lda g_st                        ; plain letters : the fast path (full bytes, fg on bg)
+        lda g_st                        ; plain letters : the fast path (full bytes, fg on bg) ; near the right edge : the clipped one
         bne @slow
+        lda dl_x+1
+        beq @fok
+        lda dl_x
+        cmp #<(2*(FIXC-5))
+        bcs @slow
+@fok:
         ldx dl_bgc
         bmi @fp
         lda dl_bgc                      ; a background (selection, RVS) : the whole line height first
@@ -977,9 +997,11 @@ cur_xor:
         sta g_x0+1
         adc #0
         sta g_x1+1
+        jsr ptr_guard
         lda ink
         eor paper
-        jmp xorb
+        jsr xorb
+        jmp ptr_unguard
 @x:     rts
 cur_cl: .byte 0
 
@@ -1074,6 +1096,7 @@ cur_show:
         lda #1
         sta cur_on
 @x:     rts
+        .segment "CODEV"
 ; blink : every 20 frames
 cur_blink:
         dec cur_bl
@@ -1092,6 +1115,7 @@ cur_wake:                               ; after a key : visible, full period
         sta cur_bl
         rts
 
+        .segment "CODEB"
         .segment "OV_ED"
 ; ---------------- positions ----------------
         .include "posat.inc"

@@ -21,7 +21,6 @@ main:   lda #$FF
         jsr draw_view
         jsr cur_wake
 loop:   jsr wait_frame
-        jsr ptr_hide
         jsr cur_hide
         lda click_hold
         beq @ch
@@ -67,7 +66,7 @@ loop:   jsr wait_frame
         jsr u_refresh
 @nu:    jsr cur_blink
         jsr cur_show
-        jsr ptr_show
+        jsr ptr_refresh
         jmp loop
 lp_vp:  .word 0
 

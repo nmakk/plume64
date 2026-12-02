@@ -7,7 +7,8 @@ ROOM    = 400                   ; free room kept in the window
 FILL    = MAXDOC-ROOM-200       ; fill after a slide
 STEP    = 768                   ; minimum chunk that leaves the window
 VISIBLE = NSLOT
-FBUF    = PSAVE                 ; 256-byte read buffer (the pointer's save area : free while the pointer is hidden)
+FBUF    = NEWBUF                ; read buffer, 192 bytes (relayout's buffer : not used at the same time)
+FBN     = 192
 
         .segment "V24"
 win_base:     .res 3
@@ -177,10 +178,10 @@ para_start:
         cp24 ps_lim
         bcc @e
         beq @e
-        sb24 ps_lim                     ; n = min(256, q - lim)
-        lda #0
+        sb24 ps_lim                     ; n = min(FBN, q - lim)
+        lda #FBN
         sta r2
-        lda #1
+        lda #0
         sta r2+1
         jsr k_min
         ld24 ps_q
@@ -259,9 +260,9 @@ style_at:
         ld24 sc_lo1
         st24 sa_lo
         jmp @done
-@rd:    lda #0                          ; n = min(256, q)
+@rd:    lda #FBN                        ; n = min(FBN, q)
         sta r2
-        lda #1
+        lda #0
         sta r2+1
         jsr k_min
         ld24 sa_q

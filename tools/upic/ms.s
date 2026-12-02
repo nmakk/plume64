@@ -5,9 +5,8 @@
         .segment "CODE"
 ; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
 tick:   jsr cur_show
-        jsr ptr_show
+        jsr ptr_refresh
         jsr wait_frame
-        jsr ptr_hide
         jsr cur_hide
         lda vp
         sta tk_vp

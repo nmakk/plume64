@@ -894,8 +894,14 @@ utextw: lda #0
         .segment "CODE"
 ; ---------------- software pointer (Amiga 2.0 style : black outline, red fill) ----------------
 PTRH    = 13
+; the pointer at the mouse position again (no frame without it)
+ptr_refresh:
+        jsr ptr_hide
 ptr_show:
+        lda #$FF
+        sta g_plo
         lda #0
+        sta g_phi
         sta g_pn
         sta g_pr
         lda m_x
@@ -912,6 +918,13 @@ ptr_show:
         tax
         lda ROWMAP,x
         sta g_pbr                       ; buffer row (scrolling columns)
+        cmp g_plo
+        bcs @lo
+        sta g_plo
+@lo:    cmp g_phi
+        bcc @hi
+        sta g_phi
+@hi:
         stx g_psr                       ; screen row (fixed columns)
         ldx g_pr
         lda ptr_k,x
@@ -1002,6 +1015,33 @@ ptr_show:
         sta g_pon
         rts
 
+        .segment "CODEV"
+; drawing into buffer rows g_y0 .. g_y1-1 : the pointer goes if it is there (ptr_unguard puts it back)
+ptr_guard:
+        lda #0
+        sta g_pg
+        lda g_pon
+        beq @x
+        lda g_y1
+        sec
+        sbc #1
+        cmp g_plo
+        bcc @x
+        lda g_y0
+        cmp g_phi
+        beq @h
+        bcs @x
+@h:     inc g_pg
+        jmp ptr_hide
+@x:     rts
+ptr_unguard:
+        lda g_pg
+        beq @x
+        lda #0
+        sta g_pg
+        jmp ptr_show
+@x:     rts
+        .segment "CODE"
 ptr_hide:
         lda g_pon
         beq @x

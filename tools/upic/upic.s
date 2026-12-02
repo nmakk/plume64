@@ -7,7 +7,7 @@
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
         .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__
-        .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__
+        .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
         .word $0801
@@ -321,6 +321,12 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         iny
         cpy #<__CODEL_SIZE__
         bne @cl
+        ldy #0                          ; CODEV (after the 24-bit variables)
+@cv:    lda __CODEV_LOAD__,y
+        sta __CODEV_RUN__,y
+        iny
+        cpy #<__CODEV_SIZE__
+        bne @cv
         ldw p0, __CODEB_LOAD__
         ldw p1, __CODEB_RUN__
         ldx #>(__CODEB_SIZE__+255)

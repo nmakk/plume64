@@ -505,6 +505,7 @@ al_shift:
 ; ---------------- next colour theme (CTRL + <-) : the colours of the text area are remapped in place ----------------
 TMAP    = PSAVE                 ; 256-byte byte map (the pointer is hidden meanwhile)
 theme_next:
+        jsr ptr_hide                    ; (the byte map uses the pointer's save area)
         ldx #15                         ; map : identity
 @id:    txa
         sta th_map,x
@@ -617,7 +618,7 @@ theme_next:
         sta g_pen
         sta f2_fg
         ocall OV_UI, draw_chrome
-        rts
+        jmp ptr_show
 @bd:    ldy #RING0
 @b1:    sta (g_p),y
         iny

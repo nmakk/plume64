@@ -24,6 +24,9 @@ g_pk:   .res 1
 g_pq:   .res 1
 g_pv:   .res 1
 g_pon:  .res 1
+g_plo:  .res 1
+g_phi:  .res 1
+g_pg:   .res 1
 ; document (26d names)
 dirty:  .res 1
 win_style: .res 1

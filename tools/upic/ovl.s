@@ -106,8 +106,18 @@ name:   lda #n
 .endmacro
         ostub e_layout_all, OV_ED, layout_all
         ostub e_handle_key, OV_ED, handle_key
-        ostub u_chrome, OV_UI, draw_chrome
-        ostub u_refresh, OV_UI, ui_refresh
+u_chrome:
+        jsr ptr_hide
+        lda #OV_UI
+        jsr ovl_use
+        jsr draw_chrome
+        jmp ptr_show
+u_refresh:
+        jsr ptr_hide
+        lda #OV_UI
+        jsr ovl_use
+        jsr ui_refresh
+        jmp ptr_show
         ostub d_maybe_slide, OV_DOC, maybe_slide
         ostub d_pull_tail, OV_DOC, pull_tail
         ostub m_click, OV_MS, ms_click
