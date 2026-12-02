@@ -442,7 +442,30 @@ draw_status:
         ad24 suf_len
         jsr putnum24
         ldw p0, s_chars
-        jmp utext
+        jsr utext
+        ldw r0, 2*FIXC-48               ; I / O and HUN / C64 (as 26d's Hungarian edition)
+        ldw r1, 14
+        jsr st_field
+        ldw p0, s_ins
+        lda overwrite
+        beq @i
+        ldw p0, s_ovr
+@i:     lda #1
+        sta g_st
+        jsr utext
+        ldw r0, 2*FIXC-30
+        ldw r1, 26
+        jsr st_field
+        ldw p0, s_hun
+        lda hun_on
+        bne @h
+        ldw p0, s_c64
+@h:     lda #1
+        sta g_st
+        jsr utext
+        lda #0
+        sta g_st
+        rts
 ; a recessed white field at x r0, width r1 ; leaves the text position, pen, font set
 st_field:
         lda r0

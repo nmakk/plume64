@@ -399,6 +399,8 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         lda #$FF
         sta k_held
         sta g_pen
+        lda #1                          ; the Hungarian keyboard (26d hu edition)
+        sta hun_on
         lda #0
         sta theme
         sta lbase

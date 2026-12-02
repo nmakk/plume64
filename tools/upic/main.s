@@ -10,6 +10,11 @@ main:   lda #$FF
         cli                             ; the picture runs from here (DMA waits for the free time)
         jsr e_layout_all
         jsr d_pull_tail                 ; the window fills from the suffix
+        lda #0                          ; the cursor : the first position (after an alignment code)
+        sta r0
+        sta r0+1
+        jsr canonical
+        mvw cursor, r0
         jsr set_vmax
         lda #0
         sta vp
@@ -169,16 +174,26 @@ handle_key:
         lda key_m                       ; C= + cursor : selection
         and #2
         beq @nsel
-        lda key
-        cmp #$1D
+        lda key_i
+        cmp #2
         beq @sel
-        cmp #$9D
-        beq @sel
-        cmp #$11
-        beq @sel
-        cmp #$91
+        cmp #7
         bne @nsel
-@sel:   jsr selmove
+@sel:   lda key_i                       ; the direction : the key (right / down), Shift reverses
+        cmp #2
+        bne @sd
+        lda #$1D
+        bne @sh
+@sd:    lda #$11
+@sh:    tax
+        lda key_m
+        and #1
+        beq @sk
+        txa
+        ora #$80
+        tax
+@sk:    stx key
+        jsr selmove
         jmp cursor_moved
 @nsel:  lda key
         cmp #13
@@ -218,7 +233,21 @@ handle_key:
         jsr clear_selection
         jsr home_end
         jmp cursor_moved
-@k8:    cmp #$06                        ; CTRL + <- : next theme
+@k8:    cmp #$FA                        ; C= + Space : HUN / C64 keys
+        bne @kw
+        lda hun_on
+        eor #1
+        sta hun_on
+        uidirty UI_STAT
+        rts
+@kw:    cmp #$FB                        ; Shift + INST/DEL : insert / overwrite
+        bne @k8b
+        lda overwrite
+        eor #1
+        sta overwrite
+        uidirty UI_STAT
+        rts
+@k8b:   cmp #$06                        ; CTRL + <- : next theme
         bne @kf
         jmp cycle_theme
 @kf:    ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
@@ -274,7 +303,20 @@ handle_key:
 
 ; PETSCII -> internal code (26d translate, English edition) ; 0 : nothing
 translate:
-        ldx #7                          ; C= + 1..8 : typographic punctuation
+        cmp #$E0                        ; HUN letters (26d hu_font)
+        bcc @t0
+        cmp #$F4
+        bcs @t0
+        sec
+        sbc #$DF
+        tax
+        lda hu_font-1,x
+        rts
+@t0:    cmp #$5F                        ; the C64 left arrow glyph (26d HUN edition)
+        bne @t1
+        lda #181
+        rts
+@t1:    ldx #7                          ; C= + 1..8 : typographic punctuation
 @p:     cmp ctrl_pun,x
         beq @pun
         dex
@@ -327,6 +369,8 @@ translate:
         rts
 @acc:   lda cbm_accent,x
         rts
+hu_font:    .byte 132, 178, 170, 172, 139, 176, 174, 142, 168, '_'
+            .byte 146, 179, 171, 173, 180, 177, 175, 155, 169, '_'
 ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 fkeys:  .byte $86, $87, $88
 fbits:  .byte 1, 2, 4
@@ -718,7 +762,21 @@ insert_char:
         sta anchor+1
         mvw rp_a, cursor
         mvw rp_b, cursor
+        lda overwrite                   ; overwrite : the next character goes (not a marker, not a CR)
+        beq @ow
+        lda cursor
+        cmp doclen
+        lda cursor+1
+        sbc doclen+1
+        bcs @ow
         mvw r0, cursor
+        jsr tget
+        cmp #13
+        beq @ow
+        jsr mk_dec
+        bcs @ow
+        incw rp_b
+@ow:    mvw r0, cursor
         jsr style_before
         sta ic_here
         ldx #0
@@ -951,27 +1009,50 @@ sl_a:   .byte 0
 sl_b:   .byte 0
 
         .segment "OV_ED"
-; matrix index key_i + modifiers key_m -> PETSCII (KERNAL tables) in A
+; matrix index key_i + modifiers key_m -> PETSCII in A : the KERNAL's tables, or the HUN tables of 26d (hunkey.s)
 decode: ldx key_i
         lda key_m
-        and #4
-        beq @nc
-        lda kt_ctrl,x
+        and #7
+        ldy hun_on
+        beq @c64
+        cmp #3                          ; Shift + C=
+        bne @h1
+        lda hun_cs,x
         rts
-@nc:    lda key_m
-        and #2
-        beq @ns
-        lda kt_cbm,x
+@h1:    cmp #4
+        bcs @hc
+        cmp #2
+        beq @hb
+        cmp #1
+        beq @hs
+        lda hun_plain,x
         rts
-@ns:    lda key_m
-        and #1
-        beq @n
-        lda kt_shift,x
+@hs:    lda hun_shift,x
         rts
-@n:     lda kt_norm,x
+@hb:    lda hun_cbm,x
         rts
+@hc:    lda hun_ctrl,x
+        rts
+@c64:   cmp #4
+        bcs @cc
+        cmp #2
+        bcs @cb
+        cmp #1
+        beq @cs
+        lda kt_norm,x
+        rts
+@cs:    lda c64_shift,x                 ; (Shift + CLR/HOME, INST/DEL : $94 / $FB as 26d)
+        rts
+@cb:    cpx #60                         ; C= + Space : HUN on again
+        bne @cb1
+        lda #$FA
+        rts
+@cb1:   lda kt_cbm,x
+        rts
+@cc:    lda kt_ctrl,x
+        rts
+        .include "hunkeys.inc"
 
-        .segment "OV_ED"
 ; ---------------- KERNAL keyboard tables (matrix index -> PETSCII) ----------------
 kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
           .byte $35,$52,$44,$36,$43,$46,$54,$58, $37,$59,$47,$38,$42,$48,$55,$56
@@ -1006,6 +1087,10 @@ s_line: .byte "Line ", 0
 s_slash: .byte "/", 0
 s_tilde: .byte "~", 0
 s_chars: .byte " chars", 0
+s_hun:  .byte "HUN", 0
+s_c64:  .byte "C64", 0
+s_ins:  .byte "I", 0
+s_ovr:  .byte "O", 0
         .segment "CODE"
 doc_name: .byte "untitled", 0
         .res 120
