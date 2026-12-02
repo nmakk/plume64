@@ -2,25 +2,15 @@
 ; Mouse (26d handle_click) : the text (click, drag selection, double / triple click), the tool buttons,
 ; the scroller (knob drag, page steps), the arrows. Modal loops run whole frames through `tick`.
 ; ======================================================================================
-        .segment "CODE"
+        .segment "CODED"
 ; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
 tick:   jsr cur_show
         jsr ptr_refresh
         jsr wait_frame
         jsr cur_hide
-        lda vp
-        sta tk_vp
-        lda vp+1
-        sta tk_vp+1
         jsr scroll_step
-        lda vp
-        cmp tk_vp
-        bne @t
-        lda vp+1
-        cmp tk_vp+1
-        beq @x
-@t:     uidirty UI_THUMB
-@x:     rts
+        uidirty UI_THUMB
+        rts
 tk_vp:  .word 0
 
         .segment "OV_MS"

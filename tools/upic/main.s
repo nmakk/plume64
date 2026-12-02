@@ -170,6 +170,9 @@ do_wheel:
 @x:     rts
 
 ; the 26d handle_key (the part that exists so far) : key_i / key_m -> PETSCII first
+dec_tr: jsr decode                      ; (the find window : a key's character)
+        sta key
+        jmp translate
 handle_key:
         jsr decode
         sta key
@@ -262,9 +265,23 @@ handle_pet:
         sta overwrite
         uidirty UI_STAT
         rts
-@k8b:   cmp #$06                        ; CTRL + <- : next theme
+@k8b:   cmp #$06                        ; CTRL + <- : next theme ; CTRL + F (the same code) : find
+        bne @k8c
+        lda key_i
+        cmp #21
+        bne @th
+        lda #0
+        ocall OV_FIND, find_dialog
+        rts
+@th:    jmp cycle_theme
+@k8c:   cmp #$8C                        ; F8 : find next
         bne @kf
-        jmp cycle_theme
+        lda key_m
+        and #2
+        bne @kf
+        lda #0
+        ocall OV_FIND, find_next
+        rts
 @kf:    ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
 @kf1:   cmp fkeys,x
         beq @fk

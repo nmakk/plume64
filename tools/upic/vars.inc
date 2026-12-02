@@ -95,6 +95,7 @@ dm_1:   .res 2
 dm_2:   .res 2
 dm_yn:  .res 1
 dm_res: .res 1
+fr_n2:  .res 2
 ; chrome
 menu_x: .res 8
 menu_xh: .res 8

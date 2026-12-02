@@ -297,6 +297,8 @@ MSG_ABOUT = 21
 MSG_FULL  = 28
 MSG_CLIP  = 35
 MSG_FAR   = 42
+MSG_NFOUND = 49
+MSG_REPL  = 56
 dg_tab: .word st_quit, st_lose, 0
         .byte 1
         .word st_undo, st_nundo, 0
@@ -310,6 +312,10 @@ dg_tab: .word st_quit, st_lose, 0
         .word st_copy, st_cfull, 0
         .byte 0
         .word st_undo, st_far, 0
+        .byte 0
+        .word st_find, st_nfound, 0
+        .byte 0
+        .word st_find, st_cnt, 0
         .byte 0
 st_quit:  .byte "Quit", 0
 st_lose:  .byte "Discard unsaved changes?", 0
@@ -325,6 +331,51 @@ st_full:  .byte "Document full.", 0
 st_copy:  .byte "Copy", 0
 st_cfull: .byte "Too long to copy.", 0
 st_far:   .byte "Too far from the window.", 0
+st_find:  .byte "Find", 0
+st_nfound: .byte "Text not found.", 0
+st_repd:  .byte " replaced", 0
+st_cnt:   .res 16
+; "n replaced" (fr_n2) in a message
+dlg_count:
+        pha
+        mvw r0, fr_n2
+        ldx #0
+@d:     lda #0
+        sta v_u
+        ldy #16
+@l:     asl r0
+        rol r0+1
+        rol v_u
+        lda v_u
+        cmp #10
+        bcc @n
+        sbc #10
+        sta v_u
+        inc r0
+@n:     dey
+        bne @l
+        lda v_u
+        ora #'0'
+        pha
+        inx
+        lda r0
+        ora r0+1
+        bne @d
+        ldy #0
+@r:     pla
+        sta st_cnt,y
+        iny
+        dex
+        bne @r
+        ldx #0
+@c:     lda st_repd,x
+        sta st_cnt,y
+        beq @s
+        iny
+        inx
+        bne @c
+@s:     pla
+        jmp dlg_show
 dg_c0:  .byte 0
 dg_c1:  .byte 0
 dg_c:   .byte 0

@@ -6,7 +6,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
@@ -71,6 +71,7 @@ go2:    ldx #0
         .include "menu.s"
         .include "doc2.s"
         .include "dlg.s"
+        .include "find.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -341,8 +342,23 @@ init:   lda #<__BSS_RUN__               ; variables : zero
         sta $DF03
         lda #0
         sta $DF04
-        sta $DF06
         sta $DF0A
+        txa
+        pha
+        lsr                             ; overlay number = X / 5
+        lsr
+        lsr
+        ldy #0
+        txa
+@dv5:   cmp #5
+        bcc @dvd
+        sbc #5
+        iny
+        bne @dv5
+@dvd:   lda ovl_bank,y
+        sta $DF06
+        pla
+        tax
         lda ovt+2,x
         sta $DF05
         lda ovt+3,x
@@ -425,6 +441,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte REU_OVL+$60, <__OV_DOC2_SIZE__, >__OV_DOC2_SIZE__
         .word __OV_DLG_LOAD__
         .byte REU_OVL+$70, <__OV_DLG_SIZE__, >__OV_DLG_SIZE__
+        .word __OV_FIND_LOAD__
+        .byte $80, <__OV_FIND_SIZE__, >__OV_FIND_SIZE__
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
         .word FLEN

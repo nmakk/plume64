@@ -679,7 +679,15 @@ cm_edit:
         lda mn_t
         ocall OV_ED, edit_cmd
         rts
-@e8:    cmp #8                          ; delete forward, line start / end, tab, overwrite
+@e8:    cmp #6
+        bne @e7
+        ocall OV_FIND, find_dialog
+        rts
+@e7:    cmp #7
+        bne @e8b
+        ocall OV_FIND, find_next
+        rts
+@e8b:   cmp #8                          ; delete forward, line start / end, tab, overwrite
         bne @e9
         lda #$94
         bne @key
