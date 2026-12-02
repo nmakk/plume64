@@ -1,0 +1,335 @@
+; ======================================================================================
+; Dialogs (26d message) : a requester over the text with a title, two lines and OK, or Yes / No buttons.
+; The covered columns go to the REU (bank 0, $4000) and come back.
+; ======================================================================================
+DW      = 220                   ; size
+DH      = 64
+DX      = (2*FIXC-DW)/2 & $FFFE
+DY      = TOPB+60
+BW      = 64                    ; buttons
+BH      = 13
+        .segment "OV_DLG"
+.scope dlu
+        .include "uidraw.inc"
+.endscope
+
+; dm_t (title), dm_1, dm_2 (lines, 0 = none), dm_yn (0 : OK only) -> dm_res (1 : OK / Yes, 0 : No / cancelled)
+dlg_msg:
+        jsr ptr_hide
+        jsr cur_hide
+        lda #DX/2-2                     ; save the columns (with the shadow)
+        sta dg_c0
+        lda #(DX+DW)/2+2
+        sta dg_c1
+        lda #$90
+        jsr dg_cols
+        ldw r0, DX+3                    ; shadow, frame, face, title bar
+        ldw r1, DW
+        lda #DY+3
+        sta t1
+        lda #DH
+        sta t2
+        lda #C_DGRY
+        jsr dlu::box
+        ldw r0, DX
+        ldw r1, DW
+        lda #DY
+        sta t1
+        lda #DH
+        sta t2
+        lda #C_WHITE
+        sta t3
+        lda #0
+        jsr dlu::bevel
+        ldw r0, DX
+        ldw r1, DW
+        lda #DY
+        sta t1
+        lda #DH
+        sta t2
+        lda #C_BLACK
+        jsr dg_frame
+        ldw r0, DX+1
+        ldw r1, DW-2
+        lda #DY+1
+        sta t1
+        lda #11
+        sta t2
+        lda #C_ACT
+        sta t3
+        lda #0
+        jsr dlu::bevel
+        jsr dlu::use_ufont
+        lda #C_BLACK
+        jsr pen
+        lda #1
+        sta g_st
+        ldw g_x, DX+8
+        lda #DY+3
+        sta t1
+        mvw p0, dm_t
+        jsr dlu::utext
+        lda #0
+        sta g_st
+        ldw g_x, DX+10
+        lda #DY+18
+        sta t1
+        mvw p0, dm_1
+        lda p0+1
+        beq @l2
+        jsr dlu::utext
+@l2:    ldw g_x, DX+10
+        lda #DY+29
+        sta t1
+        mvw p0, dm_2
+        lda p0+1
+        beq @bt
+        jsr dlu::utext
+@bt:    lda #0                          ; buttons : OK / Yes at the left, No at the right
+        jsr dg_button
+        lda dm_yn
+        beq @lp
+        lda #1
+        jsr dg_button
+@lp:    jsr dlu::font_restore
+        jsr ptr_show
+        lda m_btn                       ; (a click that opened it : wait for the release)
+        sta dg_btn
+@l:     jsr ptr_refresh
+        jsr wait_frame
+        ldx kq_h
+        cpx kq_t
+        beq @ms
+        lda KEYQ,x
+        inx
+        pha
+        txa
+        and #15
+        sta kq_h
+        pla
+        cmp #1                          ; RETURN : OK / Yes
+        beq @yes
+        cmp #63                         ; RUN/STOP : No / cancelled
+        beq @no
+        cmp #13                         ; (Y / N keys)
+        beq @yes
+        cmp #39
+        beq @no
+        jmp @l
+@ms:    lda m_btn
+        cmp dg_btn
+        beq @l
+        sta dg_btn
+        cmp #0
+        beq @l
+        lda m_y                         ; a click on a button
+        cmp #DY+DH-BH-6
+        bcc @l
+        cmp #DY+DH-6
+        bcs @l
+        lda m_x+1
+        bne @r
+        lda m_x
+        cmp #<(DX+10)
+        bcc @l
+        cmp #<(DX+10+BW)
+        bcc @yes
+@r:     lda dm_yn
+        beq @l
+        lda m_x
+        sec
+        sbc #<(DX+DW-10-BW)
+        tax
+        lda m_x+1
+        sbc #>(DX+DW-10-BW)
+        bne @l
+        cpx #BW
+        bcs @l
+@no:    lda #0
+        beq @end
+@yes:   lda #1
+@end:   sta dm_res
+@rel:   jsr ptr_refresh                 ; the button released before the dialog goes
+        jsr wait_frame
+        lda m_btn
+        bne @rel
+        jsr ptr_hide
+        lda #$91
+        jsr dg_cols
+        jmp ptr_show
+
+; a black frame round r0 / r1 / t1 / t2
+dg_frame:
+        sta dg_fc
+        lda t2
+        pha
+        lda #1
+        sta t2
+        lda dg_fc
+        jsr dlu::box
+        pla
+        sta t2
+        lda t1
+        clc
+        adc t2
+        sec
+        sbc #1
+        sta t1
+        lda #1
+        sta t2
+        lda dg_fc
+        jmp dlu::box
+
+; button A (0 : OK / Yes, 1 : No)
+dg_button:
+        sta dg_b
+        tax
+        lda dg_bx,x
+        sta r0
+        lda dg_bxh,x
+        sta r0+1
+        ldw r1, BW
+        lda #DY+DH-BH-6
+        sta t1
+        lda #BH
+        sta t2
+        lda #C_ACT
+        sta t3
+        lda #0
+        jsr dlu::bevel
+        jsr dlu::use_ufont
+        lda #C_BLACK
+        jsr pen
+        lda #1
+        sta g_st
+        ldx dg_b                        ; the label
+        lda dm_yn
+        beq @ok
+        lda dg_lyn,x
+        sta p0
+        lda dg_lynh,x
+        sta p0+1
+        jmp @lb
+@ok:    ldw p0, s_dok
+@lb:    jsr dlu::utextw                 ; centred
+        ldx dg_b
+        lda dg_bx,x
+        clc
+        adc #BW/2
+        sta g_x
+        lda dg_bxh,x
+        adc #0
+        sta g_x+1
+        lsr r1+1
+        ror r1
+        lda g_x
+        sec
+        sbc r1
+        sta g_x
+        bcs @c
+        dec g_x+1
+@c:     lda #DY+DH-BH-3
+        sta t1
+        jsr dlu::utext
+        lda #0
+        sta g_st
+        rts
+dg_bx:  .byte <(DX+10), <(DX+DW-10-BW)
+dg_bxh: .byte >(DX+10), >(DX+DW-10-BW)
+dg_lyn: .byte <s_dyes, <s_dno
+dg_lynh: .byte >s_dyes, >s_dno
+s_dok:  .byte "OK", 0
+s_dyes: .byte "Yes", 0
+s_dno:  .byte "No", 0
+
+; save ($90) / restore ($91) the columns dg_c0 .. dg_c1
+dg_cols:
+        sta dg_cmd
+        lda dg_c0
+        sta dg_c
+@l:     ldx dg_c
+        lda #0
+        sta r0
+        lda COLHI,x
+        sta r0+1
+        lda #0
+        sta r1
+        sta t0
+        txa
+        sec
+        sbc dg_c0
+        clc
+        adc #$40
+        sta r1+1
+        ldw r2, 256
+        lda dg_cmd
+        jsr dma
+        lda dg_c
+        cmp dg_c1
+        beq @x
+        inc dg_c
+        bne @l
+@x:     rts
+
+; ---------------- the messages (26d texts) ----------------
+; X = message number -> dm_t, dm_1, dm_2, dm_yn
+dlg_show:
+        tax
+        lda dg_tab,x
+        sta dm_t
+        lda dg_tab+1,x
+        sta dm_t+1
+        lda dg_tab+2,x
+        sta dm_1
+        lda dg_tab+3,x
+        sta dm_1+1
+        lda dg_tab+4,x
+        sta dm_2
+        lda dg_tab+5,x
+        sta dm_2+1
+        lda dg_tab+6,x
+        sta dm_yn
+        jmp dlg_msg
+MSG_QUIT  = 0
+MSG_UNDO  = 7
+MSG_REDO  = 14
+MSG_ABOUT = 21
+MSG_FULL  = 28
+MSG_CLIP  = 35
+MSG_FAR   = 42
+dg_tab: .word st_quit, st_lose, 0
+        .byte 1
+        .word st_undo, st_nundo, 0
+        .byte 0
+        .word st_redo, st_nredo, 0
+        .byte 0
+        .word st_about, st_ab1, st_ab2
+        .byte 0
+        .word st_edit, st_full, 0
+        .byte 0
+        .word st_copy, st_cfull, 0
+        .byte 0
+        .word st_undo, st_far, 0
+        .byte 0
+st_quit:  .byte "Quit", 0
+st_lose:  .byte "Discard unsaved changes?", 0
+st_undo:  .byte "Undo", 0
+st_nundo: .byte "Nothing to undo.", 0
+st_redo:  .byte "Redo", 0
+st_nredo: .byte "Nothing to redo.", 0
+st_about: .byte "About PlumE", 0
+st_ab1:   .byte "PlumE 26e-U HU (Upic)", 0
+st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
+st_edit:  .byte "Edit", 0
+st_full:  .byte "Document full.", 0
+st_copy:  .byte "Copy", 0
+st_cfull: .byte "Too long to copy.", 0
+st_far:   .byte "Too far from the window.", 0
+dg_c0:  .byte 0
+dg_c1:  .byte 0
+dg_c:   .byte 0
+dg_cmd: .byte 0
+dg_b:   .byte 0
+dg_fc:  .byte 0
+dg_btn: .byte 0
+        .segment "CODE"

@@ -108,8 +108,13 @@ ms_title:
 @x:     rts
 ; Quit : back to BASIC (with unsaved changes : nothing yet, the dialog comes with the menus)
 quit:   lda dirty
-        bne @x
-        sei
+        beq @q
+        lda #MSG_QUIT                   ; unsaved changes : ask
+        ocall OV_DLG, dlg_show
+        lda dm_res
+        bne @q
+        rts
+@q:     sei
         lda #$37
         sta $01
         lda #$1B
@@ -118,7 +123,6 @@ quit:   lda dirty
         sta $D01A
         sta $D031
         jmp $FCE2
-@x:     rts
 msbit:  .byte 1, 2, 4, 8, 16, 32, 64, 128
 ms_release:
 @w:     jsr tick

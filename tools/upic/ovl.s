@@ -9,7 +9,8 @@ OV_MS   = 3                     ; mouse
 OV_STY  = 4                     ; styles, alignment, fonts, themes
 OV_MENU = 5                     ; menus
 OV_DOC2 = 6                     ; undo, redo, clipboard
-NOVL    = 7
+OV_DLG  = 7                     ; dialogs
+NOVL    = 8
 
 ; A = overlay number : make it resident in the window (r0..r2, t0 kept)
 ovl_use:
@@ -62,9 +63,9 @@ ovl_regs:
         lda ovl_szh,x
         sta r2+1
         rts
-ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40, REU_OVL+$50, REU_OVL+$60
-ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__, <__OV_MENU_SIZE__, <__OV_DOC2_SIZE__
-ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__, >__OV_MENU_SIZE__, >__OV_DOC2_SIZE__
+ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40, REU_OVL+$50, REU_OVL+$60, REU_OVL+$70
+ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__, <__OV_MENU_SIZE__, <__OV_DOC2_SIZE__, <__OV_DLG_SIZE__
+ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__, >__OV_MENU_SIZE__, >__OV_DOC2_SIZE__, >__OV_DLG_SIZE__
 
 ; call target X/Y in overlay oc_n with A passed through ; the current overlay comes back afterwards (A, X, Y, P kept)
 ovl_call:

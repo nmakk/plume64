@@ -731,7 +731,12 @@ cm_align:
         ocall OV_STY, set_align_a
         rts
 cm_help:
-        cmp #1
+        cmp #0
+        bne @h1
+        lda #MSG_ABOUT
+        ocall OV_DLG, dlg_show
+        rts
+@h1:    cmp #1
         bne @x
         lda hun_on
         eor #1

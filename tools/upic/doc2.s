@@ -358,7 +358,9 @@ u_full: lda #0
 undo:   lda jr_n                        ; empty records (erased typing) are skipped
         ora jr_n+1
         bne @h
-        rts                             ; (nothing to undo : the message comes with the dialogs)
+        lda #MSG_UNDO                   ; nothing to undo
+        ocall OV_DLG, dlg_show
+        rts
 @h:     ld24 jr_last
         jsr u_hdr
         lda udel
@@ -504,16 +506,21 @@ undo:   lda jr_n                        ; empty records (erased typing) are skip
         jsr reu_move
         incw redo_n
         jmp u_end
-u_far:  lda #0                          ; too far from the window (the message comes with the dialogs)
+u_far:  lda #0                          ; too far from the window
         sta quiet
         sta jr_off
         jsr layout_all
         jsr set_vmax
-        jmp draw_view
+        jsr draw_view
+        lda #MSG_FAR
+        ocall OV_DLG, dlg_show
+        rts
 
 redo:   lda redo_n
         ora redo_n+1
         bne @g
+        lda #MSG_REDO
+        ocall OV_DLG, dlg_show
         rts
 @g:     lda redo_n                      ; e = D[redo_n - 1]
         sec
@@ -681,7 +688,9 @@ copy_:  jsr has_selection
         cp24 c_cap
         beq @ok
         bcc @ok
-        clc                             ; (too long to copy : the message comes with the dialogs)
+        lda #MSG_CLIP                   ; too long to copy
+        ocall OV_DLG, dlg_show
+        clc
         rts
 @ok:    st24 cliplen
         ld24 cl_lo
