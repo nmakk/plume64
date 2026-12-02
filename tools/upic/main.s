@@ -36,7 +36,10 @@ loop:   jsr wait_frame
         lda #0
         sta idle
         jsr do_keys
-@nk:    lda m_btn                       ; mouse button pressed
+@nk:    lda nmi_hit                     ; RESTORE : undo ; Shift + RESTORE : redo
+        beq @nr
+        jsr e_restore
+@nr:    lda m_btn                       ; mouse button pressed
         beq @nb
         cmp m_last
         beq @nb
@@ -273,6 +276,12 @@ handle_pet:
         beq @al
         dex
         bpl @ka
+@fx:    lda key                         ; clipboard, undo, select all (26d quick_key / handle_key)
+        ldx #ed_n-1
+@ek:    cmp ed_keys,x
+        beq @ed
+        dex
+        bpl @ek
         lda key
         ldx #7                          ; CTRL + 1..8 : colours
 @kc:    cmp col_keys,x
@@ -301,13 +310,20 @@ handle_pet:
         jmp @al2
 @al:    lda key_m
         and #2
-        beq @k9
+        beq @fx
         txa
 @al2:   ocall OV_STY, set_align_a
         rts
 @col:   txa
         ora #$40
         bne @sty
+@ed:    cpx #ed_c                       ; CTRL+C : the code of RUN/STOP, CTRL from the matrix
+        bne @ed1
+        lda key_m
+        and #4
+        beq @k9
+@ed1:   lda ed_cmd,x
+        jmp edit_cmd
 @k9:    jsr translate
         beq @x
         jmp insert_char
@@ -385,6 +401,29 @@ hu_font:    .byte 132, 178, 170, 172, 139, 176, 174, 142, 168, '_'
             .byte 146, 179, 171, 173, 180, 177, 175, 155, 169, '_'
 ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 fkeys:  .byte $86, $87, $88
+ed_keys: .byte $1A, $19, $8B, $18, $89, $03, $8A, $16, $01   ; CTRL+Z Y, F6 CTRL+X, F2 CTRL+C, F4 CTRL+V, CTRL+A
+ed_n = * - ed_keys
+ed_c = 5
+ed_cmd: .byte 0, 1, 2, 2, 3, 3, 4, 4, 5
+restore_key:
+        lda #0
+        sta nmi_hit
+        sta idle
+        lda k_mods
+        and #1
+; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
+edit_cmd:
+        asl
+        tax
+        lda ed_tab,x
+        sta oc_a
+        lda ed_tab+1,x
+        tay
+        ldx oc_a
+        lda #OV_DOC2
+        sta oc_n
+        jmp ovl_call
+ed_tab: .word undo, redo, cut_, copy_, paste_, select_all_
 fbits:  .byte 1, 2, 4
 fmat:   .byte 4, 5, 6, 3
 col_keys: .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
@@ -668,6 +707,8 @@ replace:
         mvw rl_oe, rp_b
         mvw rl_ne, rp_e
         jsr relayout
+        lda quiet                       ; (undo, paste : drawn once at the end)
+        bne @fin
         lda rl_all                      ; refresh_after
         beq @part
         ldx rl_first

@@ -673,7 +673,13 @@ cm_file:
 cm_print:
         rts                             ; (files, printing : the classic PlumE, next)
 cm_edit:
-        cmp #8                          ; delete forward, line start / end, tab, overwrite
+        cmp #6
+        bcs @e8
+        sta mn_t
+        lda mn_t
+        ocall OV_ED, edit_cmd
+        rts
+@e8:    cmp #8                          ; delete forward, line start / end, tab, overwrite
         bne @e9
         lda #$94
         bne @key
