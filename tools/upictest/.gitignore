@@ -1,0 +1,12 @@
+*.o
+*.prg
+*.bin
+*.lbl
+*.map
+*.png
+*.log
+*.out
+*.bak
+__pycache__/
+ucore_backup_*.s
+!small.bin

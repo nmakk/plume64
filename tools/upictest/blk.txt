@@ -1,0 +1,162 @@
+
+; zp_gc = betu, zp_gx = x, zp_gr = glyph-sor, zp_gy = puffersor, zp_gcol/zp_gcs = szin ; zp_gx += szelesseg
+glyph_row:
+        lda zp_gc
+        sec
+        sbc #32
+        tax
+        lda _font_width,x
+        sta zp_gw
+        lda #0
+        sta zp_s+1
+        txa
+        asl
+        rol zp_s+1
+        asl
+        rol zp_s+1
+        asl
+        rol zp_s+1
+        clc
+        adc #<_font_bits
+        sta zp_s
+        lda zp_s+1
+        adc #>_font_bits
+        sta zp_s+1
+        ldy zp_gr
+        lda (zp_s),y
+        sta zp_gb
+        ldx zp_gw
+        beq @r
+@l:     asl zp_gb
+        bcc @sk
+        jsr putpix
+@sk:    inc zp_gx
+        bne @n
+        inc zp_gx+1
+@n:     dex
+        bne @l
+@r:     rts
+
+putpix: lda zp_gx+1
+        lsr
+        lda zp_gx
+        ror                             ; oszlop = x >> 1
+        tay
+        lda COLHI,y
+        sta zp_d+1
+        lda zp_gy
+        sta zp_d
+        ldy #0
+        lda zp_gx
+        and #1
+        bne @odd
+        lda (zp_d),y
+        and #$F0
+        ora zp_gcol
+        sta (zp_d),y
+        rts
+@odd:   lda (zp_d),y
+        and #$0F
+        ora zp_gcs
+        sta (zp_d),y
+        rts
+
+; A (lo) / X (hi) mod 208
+mod208:
+@m:     cpx #0
+        bne @s
+        cmp #RR
+        bcc @d
+@s:     sec
+        sbc #RR
+        bcs @m
+        dex
+        jmp @m
+@d:     rts
+
+; ---- gyors rajzolo : a zp_R .. zp_wx (kizaro) kozotti dokumentum-sorok a gyuruben, soronkent legfeljebb 8 sor egyszerre
+draw_range:
+@l:     lda zp_R
+        cmp zp_wx
+        bne @go
+        lda zp_R+1
+        cmp zp_wx+1
+        beq @e
+@go:    jsr draw_step
+        jmp @l
+@e:     rts
+
+; egy darab : a zp_R-tol legfeljebb a sor vegeig (8 sor), R-t lepteti
+draw_step:
+        lda zp_R
+        and #7
+        sta zp_gr
+        lda zp_R+1
+        sta zp_t
+        lda zp_R
+        lsr zp_t
+        ror
+        lsr zp_t
+        ror
+        lsr zp_t
+        ror
+        sta zp_L
+        lda #8
+        sec
+        sbc zp_gr
+        sta zp_gn
+        lda zp_wx                       ; maradek = veg - R
+        sec
+        sbc zp_R
+        sta zp_t
+        lda zp_wx+1
+        sbc zp_R+1
+        bne @ok
+        lda zp_t
+        cmp zp_gn
+        bcs @ok
+        sta zp_gn
+@ok:    lda zp_R
+        ldx zp_R+1
+        jsr mod208
+        clc
+        adc #16
+        sta zp_gy
+        jsr draw_rows
+        lda zp_R
+        clc
+        adc zp_gn
+        sta zp_R
+        bcc @r
+        inc zp_R+1
+@r:     rts
+
+
+; ugras mod a kepkeretben : a gyuru sorait kihagyjuk (sima papir), a rajzolasra felhasznaljuk az idot, a savok megmaradnak
+jump_work:
+        lda zp_ln
+        clc
+        adc #RR
+        sta zp_ln
+        lda zp_sr
+        clc
+        adc #RR
+        sta zp_sr
+@l:     lda $D011
+        bmi @e
+        lda $D012
+        cmp #250
+        bcs @e
+        lda zp_R
+        cmp zp_wx
+        bne @w
+        lda zp_R+1
+        cmp zp_wx+1
+        beq @fin
+@w:     jsr draw_step
+        jmp @l
+@fin:   lda #0
+        sta zp_jb
+@e:     rts
+
+; a zp_L sor szovege : zp_gr

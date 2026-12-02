@@ -1,0 +1,2 @@
+CLS_BANK0 = 8
+CLS_PAGES = 149

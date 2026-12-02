@@ -1,0 +1,92 @@
+
+        .segment "CODE"
+        .segment "TIMING"
+; (zp_s) -> TEXT + zp_cpo ; a (zp_ca:zp_cb) bajtszam = len - cpo + 1
+setup_mv:
+        lda zp_len
+        sec
+        sbc zp_cpo
+        sta zp_ca
+        lda zp_len+1
+        sbc zp_cpo+1
+        sta zp_cb
+        inc zp_ca
+        bne @a
+        inc zp_cb
+@a:     rts
+
+; a [cpo .. len] 1 bajttal feljebb (hatulrol), len-ig a lezaro 0 is
+shift_up:
+        jsr setup_mv
+        lda zp_len
+        sta zp_s
+        lda zp_len+1
+        clc
+        adc #>TEXT
+        sta zp_s+1
+@l:     ldy #0
+        lda (zp_s),y
+        iny
+        sta (zp_s),y
+        lda zp_s
+        bne @d
+        dec zp_s+1
+@d:     dec zp_s
+        lda zp_ca
+        bne @e
+        dec zp_cb
+@e:     dec zp_ca
+        lda zp_ca
+        ora zp_cb
+        bne @l
+        rts
+
+; a [cpo .. len] 1 bajttal lejjebb (elorol)
+shift_down:
+        jsr setup_mv
+        lda zp_cpo
+        sec
+        sbc #1
+        sta zp_s
+        lda zp_cpo+1
+        sbc #0
+        clc
+        adc #>TEXT
+        sta zp_s+1
+@l:     ldy #1
+        lda (zp_s),y
+        dey
+        sta (zp_s),y
+        inc zp_s
+        bne @d
+        inc zp_s+1
+@d:     lda zp_ca
+        bne @e
+        dec zp_cb
+@e:     dec zp_ca
+        lda zp_ca
+        ora zp_cb
+        bne @l
+        rts
+
+        .segment "CODE"
+colsel: .byte $FE, $FD, $FB, $F7, $EF, $DF, $BF, $7F
+kmask:  .byte $FF, $7F, $FF, $FF, $FF, $FF, $EF, $FF   ; a SHIFT-ek bitjei kimaradnak (PA1/PB7, PA6/PB4)
+
+; billentyu -> karakter (PETSCII-matrix szerint : oszlop * 8 + sor) ; nem nyomtathato : 0
+ktab:   .byte 0,0,0,0,0,0,0,0                                         ; PA0 : DEL RET CRSR F7 F1 F3 F5 CRSR
+        .byte '3','w','a','4','z','s','e',0                           ; PA1
+        .byte '5','r','d','6','c','f','t','x'                         ; PA2
+        .byte '7','y','g','8','b','h','u','v'                         ; PA3
+        .byte '9','i','j','0','m','k','o','n'                         ; PA4
+        .byte '+','p','l','-','.',':','@',','                         ; PA5
+        .byte '#','*',';',0,0,'=','^','/'                             ; PA6 (HOME, RSHIFT)
+        .byte '1','_',0,'2',' ',0,'q',0                               ; PA7
+        .byte 0,0,0,0,0,0,0,0                                         ; SHIFT
+        .byte '#','W','A','$','Z','S','E',0
+        .byte '%','R','D','&','C','F','T','X'
+        .byte 39,'Y','G','(','B','H','U','V'
+        .byte ')','I','J','0','M','K','O','N'
+        .byte '+','P','L','-','>','[','@','<'
+        .byte '#','*',']',0,0,'=','^','?'
+        .byte '!','_',0,'"',' ',0,'Q',0

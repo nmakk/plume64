@@ -8,6 +8,11 @@
         .setcpu "6502"
         .export _reu_detect, _reu_stash, _reu_fetch
         .export _reu_c64, _reu_addr, _reu_len
+        .ifdef CMDMODE
+        .export _reu_base, _cmd_leave, _cmd_reenter, _cmd_save_sp, _cmd_kinit
+        .import _cmd_run
+        .importzp sp
+        .endif
 
 REU_CMD  = $DF01
 REU_C64  = $DF02        ; +0 poids faible, +1 poids fort
@@ -23,6 +28,10 @@ _reu_c64:  .res 2
 _reu_addr: .res 3
 _reu_len:  .res 2
 probe:     .res 2
+        .ifdef CMDMODE
+_reu_base: .res 1               ; a REU-cim banktol valo eltolasa (a Upic az also bankokat tartja fenn)
+ssp:       .res 2
+        .endif
 
         .code
 setup:
@@ -35,6 +44,10 @@ setup:
         lda _reu_addr+1
         sta REU_ADDR+1
         lda _reu_addr+2
+        .ifdef CMDMODE
+        clc
+        adc _reu_base
+        .endif
         sta REU_ADDR+2
         lda _reu_len
         sta REU_LEN
@@ -307,3 +320,46 @@ ovl:    sta OVL_TMP
         rts
 ovl_end:
         .reloc
+
+; --- parancs-mod (-DCMDMODE) : a Upic-motor inditja a klasszikus kepet a $0100-as stubon at (tools/upictest/stub_inc.s) ---
+        .ifdef CMDMODE
+        .code
+; kilepes : a kovetkezo belepes a _cmd_reenter ; a stub elmenti a klasszikus kepet es visszaallitja az Upic RAM-ot
+_cmd_leave:
+        sei
+        jmp $0103
+; ujrabelepes (a stub $0106-rol) : I=1, a KERNAL-vektorok a RAM-ban szemet
+_cmd_reenter:
+        ldx #$FF
+        txs
+        lda #$36
+        sta $01
+        jsr _cmd_kinit
+        lda ssp
+        sta sp
+        lda ssp+1
+        sta sp+1
+        cli
+        jsr _cmd_run
+        jmp _cmd_leave
+; a KERNAL es a VIC alapallapota (a Upic-motor a sajat kepet hagyta ott) ; I=1 marad, a hivo engedelyezi
+_cmd_kinit:
+        jsr $FF84               ; IOINIT
+        jsr $FF8A               ; RESTOR (a vektorok a RAM-ban szemet : ez elott semmi mas KERNAL-hivas)
+        jsr $FFCC               ; CLRCHN
+        lda #4
+        sta $0288               ; a kepernyo lapja (RAMTAS-t nem hivunk : torolne a RAM-ot)
+        lda #0
+        sta $C6
+        jsr $FF81               ; CINT
+        lda #$36                ; az IOINIT $37-et allit : a program a BASIC ROM alatt fut ($A000-), ezert BASIC ki
+        sta $01
+        rts
+; a cc65 szoftveres verem mutatojanak mentese (az elso belepeskor)
+_cmd_save_sp:
+        lda sp
+        sta ssp
+        lda sp+1
+        sta ssp+1
+        rts
+        .endif

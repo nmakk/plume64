@@ -243,6 +243,11 @@ static void fmove(unsigned dst, unsigned src, unsigned n);      /* nagy blokk mo
 static unsigned char reu_on;
 static dpos win_base;                   /* position dans le document de text[0] */
 /* Sauvegarde rapide : journal des modifications (dans le REU) -> fichier .bck. Le code est dans l'overlay 3. */
+#ifdef CMDMODE
+static unsigned char cmd_yes;                   /* parancs-mod : a Upic mar megerositette a figyelmeztetest */
+#else
+#define cmd_yes 0
+#endif
 static unsigned char op_ok;                     /* le chargement / l'enregistrement qui vient de finir a reussi */
 static unsigned char jr_ok;                     /* un journal valide existe (le document a un fichier de base) */
 static dpos jr_len, jr_last;                    /* longueur du journal, debut du dernier enregistrement (valide si jr_n) */
@@ -277,6 +282,12 @@ unsigned char sd_time(void), sd_delete(void), sd_size(void), sd_loadreu(void), s
 #define SD_SIZE (*(unsigned long *)0xCB84)
 #define SD_ATT  (*(unsigned char *)0xCB88)
 #define SD_REU  (*(unsigned long *)0xCB8A)
+#ifdef CMDMODE
+#define REU_RB 0x40000UL                        /* a Upic az also 4 REU-bankot tartja fenn (betukeszlet, RAM-mentes, klasszikus kep, level) */
+extern unsigned char reu_base;
+#else
+#define REU_RB 0UL
+#endif
 #define SD_RLEN (*(unsigned long *)0xCB8E)
 #define SD_ENT  ((unsigned char *)0xC5FF)       /* entree de repertoire : attribut, nom (257 octets) */
 #define SD_SV   ((char *)0xCB92)                /* extension sauvee pendant que le nom est celui du .bck */
@@ -1970,6 +1981,10 @@ static void reu_probe_size_(void)
         if (got == 0x22) break;
     }
     suf_end = b ? (dpos)b << 16 : 0x1000000UL;          /* taille du REU */
+#ifdef CMDMODE
+    suf_end -= REU_RB;                                  /* a Upic fenntartott bankjai nem a dokumente */
+    reu_base = 4;
+#endif
     /* Zone d'annulation en haut du REU : bloc-notes (4 Ko), journal, octets supprimes, pile L, pile refaire.
        REU de 2 Mo ou plus : 256 Ko de journal ; plus petit : 32 Ko. */
     if (suf_end >= 0x200000UL) { u_cap = 0x40000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0xF0000UL; }
@@ -2991,7 +3006,7 @@ static void save_doc(void)
     if (r == 1) rtf_write(filename);
     else if (r == 3) {                          /* texte seul : la mise en forme se perd (avertissement), puis disparait de l'ecran */
         r = has_fmt();
-        if (r && !message(S_SAVETXT, S_TXTLOSS, S_TXTASK, 1)) return;
+        if (r && !cmd_yes && !message(S_SAVETXT, S_TXTLOSS, S_TXTASK, 1)) return;
         txt_write(filename);
         if (op_ok && r) txt_strip();
     }
@@ -4904,7 +4919,7 @@ static void load_rtf_a(void)
         sdk(sd_size());
         if (SD_SIZE + 8192UL > suf_end) { fc(); disk_busy(0); message(S_OPENRTF, S_FULL, 0, 0); return; }
         rlim = suf_end - SD_SIZE;
-        SD_REU = rlim;
+        SD_REU = rlim + REU_RB;
         SD_RLEN = SD_SIZE;
         memset(outbuf, 0xA5, 8);                /* jelzo a fajl veg elott : ha a betoltes utan is ott van, a fajl csonkan erkezett (az Ultimate FTP-mountjanak elavult gyorsitotara) */
         reu_move(0, outbuf, suf_end - 8, 8);
@@ -6392,7 +6407,7 @@ static unsigned char rc_read(void)
     rc_enter();
     if (!sd_open(1)) {
         if (!sd_size() && SD_SIZE >= 2 && SD_SIZE <= RC_SZ) {
-            SD_REU = suf_end;
+            SD_REU = suf_end + REU_RB;
             SD_RLEN = SD_SIZE;
             RC_H[2] = !sd_loadreu();
         }
@@ -6439,7 +6454,7 @@ static void rc_add_(void)
     RC_H[1] = cnt;
     reu_move(0, RC_H, RC_NEW, 2);
     rc_enter();
-    SD_REU = RC_NEW;
+    SD_REU = RC_NEW + REU_RB;
     SD_RLEN = 2 + (dpos)RC_REC * cnt;
     if (!sd_open(0x0A)) { sd_savereu(); sd_close(); }
     rc_leave();
@@ -7462,8 +7477,139 @@ static void sprites_init(void) { ovl_load(8); sprites_init_(); }
 #define sprites_init sprites_init_
 #endif
 
+
+#ifdef CMDMODE
+/* ------------------------------------------------------------------ */
+/* Parancs-mod : a Upic-motor (tools/upictest) a menubol indit egy parancsot ; ez a program (a klasszikus PlumE) a RAM-kepeben
+   az REU-ban marad a hivasok kozott. A levelezes az REU 3. bankjan (nyers cim, reu_base nelkul) :
+     +0 parancs, +1 eredmeny, +2/+3 a dokumentum hossza, +4 formatum (0 PLM, 1 RTF, 2 TXT), +5 SD, +8.. a fajlnev (128 bajt, nyers)
+     +0x1000 a dokumentum (legfeljebb MAXDOC bajt)
+   Parancsok: 1 mentes, 2 megnyitas. A kepernyon csak egy allapotkep latszik (angolul, a tema szineivel). */
+#define MB_A      0x030000UL
+#define MB_DOC    0x031000UL
+#define C_SAVE    1
+#define C_OPEN    2
+extern void cmd_save_sp(void), cmd_leave(void), cmd_kinit(void), cmd_reenter(void);
+static unsigned char mb[8];                     /* fejlec ; a fajlnev (+8, 128 bajt) kozvetlenul az SD_NAME-be erkezik */
+static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n)
+{
+    reu_base = 0;
+    reu_move(fetch, mem, ra, n);
+    reu_base = 4;
+}
+static unsigned cmd_t0;
+static unsigned jiffies(void) { return (unsigned)(PEEK(0xA1) << 8 | PEEK(0xA2)); }
+static void st_line(unsigned char row, const char *s, unsigned char st)
+{
+    clear_cells(row, 24, 272);
+    put_text(32, row, s, st);
+}
+/* az allapotkep : a tema szinei, fejlec, panel, a lablec a (meglevo) folyamatjelzo helye */
+static void st_open(const char *what, const char *name)
+{
+    unsigned char r;
+    gfx_init();
+    POKE(0xD015, 0);                                    /* nincs egermutato / kurzor-sprite az allapotkepen */
+    set_theme();
+    clear_cells(0, 0, 320);
+    page_colors(1);
+    for (r = 2; r < FOOT_ROW; ++r) color_cells(r, 0, 40, COL_PAGE);
+    put_text(8, 0, "Working", BOLD);
+    put_text(304 - text_width("Plum", BOLD), 0, "Plum", BOLD);
+    put_text(304, 0, "E", BOLD);
+    panel(5, 13, 40, 240);
+    put_text(56, 6, what, BOLD);
+    if (name && name[0]) put_text(56, 8, name, 0);
+    put_text(56, 10, "Please wait...", 0);
+    cmd_t0 = jiffies();
+}
+static void st_done(unsigned char ok, const char *what)
+{
+    unsigned t = cmd_t0;
+    asm("cli");                                         /* a jiffy-ora az IRQ-n jar : a fajlmuveletek utan is engedelyezve legyen */
+    st_open(what, 0);                                   /* a tolto kod a kepernyot felulirhatta : az allapotkep ujra */
+    cmd_t0 = t;
+    st_line(14, ok ? "Done." : "Failed.", BOLD);
+    while ((unsigned)(jiffies() - cmd_t0) < 60) ;       /* az allapotkep legalabb ~1,2 mp-ig latszik */
+}
+static void cmd_import(void)
+{
+    unsigned n = mb[2] | (mb[3] << 8);
+    new_doc();
+    if (n > MAXDOC) n = MAXDOC;
+    mb_raw(1, text, MB_DOC, n);
+    doclen = n;
+    layout_all();
+}
+static void cmd_export(unsigned char ok)
+{
+    mb[1] = ok;
+    mb[4] = doc_fmt;                                    /* a Upic ezt tartja a kovetkezo mentesig */
+    mb[5] = sd_on;
+    mb[2] = (unsigned char)doclen;
+    mb[3] = (unsigned char)(doclen >> 8);
+    mb_raw(0, mb, MB_A, 8);
+    { unsigned ra = (unsigned)cmd_reenter; mb_raw(0, &ra, MB_A + 0x106, 2); }     /* a kovetkezo belepes : a stub ezt tolti a $0106-ra */
+    if (ok) mb_raw(0, text, MB_DOC, doclen);
+}
+static void cmd_path(void)                      /* a levelben teljes utvonal : "/mappa/nev" -> az SD-modul munkamappaja es a nev */
+{
+    char *p = strrchr(SD_NAME, '/');
+    if (!p) return;
+    *p = 0;
+    strcpy(sd_tmp, SD_NAME[0] ? SD_NAME : "/");
+    strcpy(SD_NAME, p + 1);
+    io_hide();
+    strcpy(LPATH, sd_tmp);
+    io_show();
+    lp_sync();
+}
+static void cmd_name(void)
+{
+    cmd_path();
+    ovl_load(7);                                        /* az sd_conv az 7. overlay-ben van */
+    sd_conv(filename, (const unsigned char *)SD_NAME, 16);
+    sd_conv(sd_title, (unsigned char *)SD_NAME, 26);
+    petscii_to_text(sd_title, sd_title);
+    sd_on = mb[5] != 0;
+    doc_fmt = mb[4];
+}
+void cmd_run(void)
+{
+    unsigned char c, ok = 0;
+    mb_raw(1, mb, MB_A, sizeof mb);
+    mb_raw(1, SD_NAME, MB_A + 8, 128);
+    SD_NAME[127] = 0;
+    c = mb[0];
+    st_open(c == C_SAVE ? "Saving document" : "Opening document", 0);
+    cmd_yes = 1;
+    if (c == C_SAVE) {
+        cmd_import();
+        cmd_name();
+        op_ok = 0;
+        save_doc();
+        ok = op_ok;
+    } else if (c == C_OPEN) {
+        new_doc();
+        cmd_name();
+        op_ok = 0;
+        load_any();
+        ok = op_ok;
+        if (ok && (win_base || suf_len || doclen > 1400)) {      /* a Upic ablaka egyelore 1400 bajt */
+            ok = 0;
+            message(S_FULL, 0, 0, 0);
+        }
+    }
+    st_done(ok, c == C_SAVE ? "Saving document" : "Opening document");
+    cmd_export(ok);
+}
+#endif
+
 void main(void)
 {
+#ifdef CMDMODE
+    cmd_kinit();                                        /* a Upic-motor allapota utan a KERNAL / VIC alapallapota */
+#endif
     POKE(0x0291, 0x80);
     findtext[0] = 0;
 #ifdef REU
@@ -7540,6 +7686,11 @@ void main(void)
     sd_ok = sd_probe() && !sd_getpath();                /* Ultimate present ET sa cible DOS repond (ancien firmware : pas de SD) */
     SD_PATH[0] = 0;                                     /* le repertoire de depart se choisit au premier usage */
     lp(0);
+#endif
+#ifdef CMDMODE
+    cmd_save_sp();
+    cmd_run();
+    cmd_leave();
 #endif
     /* repere pour les outils de test : adresses du texte et de sa longueur */
     *(unsigned *)0x02AB = (unsigned)text;

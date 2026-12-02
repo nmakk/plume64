@@ -4,7 +4,7 @@
 #   alapertelmezett kep:  /SD/documents/semmi-egyben.d81
 #   alapertelmezett mappa: ./c64u-ki
 # Kornyezeti valtozo: C64U=192.168.0.158
-IP="${C64U:-192.168.0.158}"
+IP="${C64U:-192.168.0.156}"
 REMOTE="${1:-/SD/documents/semmi-egyben.d81}"
 OUT="${2:-c64u-ki}"
 set -e

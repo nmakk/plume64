@@ -9,7 +9,11 @@ CMD   = $DF1D
 RESP  = $DF1E
 STATD = $DF1F
 
+        .ifndef V_ADDR
 V       = $CB00
+        .else
+V       = V_ADDR
+        .endif
 p_path  = V             ; 64  : a konyvtar utvonala (nullaval zarva, legfeljebb 63 karakter)
 ; p_name : 128 bajt, a BSSB teruleten (lent) : fajlnev (nyers bajtok, UTF-8, legfeljebb 126 bajt) ; V+64..V+127 szabad
 p_ptr   = V+128         ; 2   : adatcim (olvasas / iras)
