@@ -89,6 +89,7 @@ pa_x:   .res 2
 act:    .res 1
 hun_on: .res 1
 overwrite: .res 1
+menu_kbd: .res 1
 ; chrome
 menu_x: .res 8
 menu_xh: .res 8

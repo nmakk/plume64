@@ -629,6 +629,34 @@ th_map: .res 16
 th_old: .res 11
 th_o:   .byte 0
 th_t:   .byte 0
+; ---------------- Style -> Small font (26d set_small) ----------------
+font_toggle:
+        lda d_small
+        eor #1
+        sta d_small
+        jsr font_load
+        lda #$FF
+        sta g_pen
+        sta f2_fg
+        jsr layout_all
+        mvw r0, cursor                  ; the cursor's line near the top (3 lines above it)
+        jsr line_of
+        txa
+        sec
+        sbc #3
+        bcs @t
+        lda #0
+@t:     jsr mul10
+        mvw vt, v_t
+        jsr set_vmax
+        mvw vp, vt
+        jsr set_r0
+        jsr draw_view
+        jsr cursor_moved
+        lda #UI_STAT|UI_TOOLS|UI_THUMB
+        ora ui_dirty
+        sta ui_dirty
+        rts
 al_code: .byte 0, AL_C, AL_R, AL_J
 al_c:   .byte 0
 al_cur: .byte 0

@@ -32,7 +32,21 @@ ms_click:
         lda m_y
         cmp #11
         bcs @nm
-        rts                             ; menu bar : (menus)
+        ldx #0                          ; menu bar : which title
+@mt:    lda m_x
+        cmp menu_x+1,x
+        lda m_x+1
+        sbc menu_xh+1,x
+        bcc @mf
+        inx
+        cpx #MENUS
+        bne @mt
+        rts
+@mf:    lda #0
+        sta menu_kbd
+        txa
+        ocall OV_MENU, menu_run
+        rts
 @nm:    cmp #TOPB
         bcs @nt
         jmp ms_title

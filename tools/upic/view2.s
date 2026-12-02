@@ -1097,6 +1097,22 @@ cur_show:
         sta cur_on
 @x:     rts
         .segment "CODEV"
+has_selection:                          ; C = 1 if a non-empty selection
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @n
+        lda anchor
+        cmp cursor
+        bne @y
+        lda anchor+1
+        cmp cursor+1
+        bne @y
+@n:     clc
+        rts
+@y:     sec
+        rts
+
 ; blink : every 20 frames
 cur_blink:
         dec cur_bl

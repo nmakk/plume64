@@ -6,7 +6,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
@@ -68,6 +68,7 @@ go2:    ldx #0
         .include "doc.s"
         .include "ms.s"
         .include "sty.s"
+        .include "menu.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -416,6 +417,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte REU_OVL+$30, <__OV_MS_SIZE__, >__OV_MS_SIZE__
         .word __OV_STY_LOAD__
         .byte REU_OVL+$40, <__OV_STY_SIZE__, >__OV_STY_SIZE__
+        .word __OV_MENU_LOAD__
+        .byte REU_OVL+$50, <__OV_MENU_SIZE__, >__OV_MENU_SIZE__
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
         .word FLEN

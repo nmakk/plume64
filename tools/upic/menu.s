@@ -1,0 +1,773 @@
+; ======================================================================================
+; Menus (26d run_menu / do_menu) : drop-down panels, mouse and keyboard, key names, '*' marks.
+; The columns under the panel are saved to the REU (bank 0, $4000) and put back on closing.
+; ======================================================================================
+M_FILE  = 0
+M_EDIT  = 1
+M_STYLE = 2
+M_COLOR = 3
+M_ALIGN = 4
+M_PRINT = 5
+M_HELP  = 6
+MN_ROW  = 10
+MN_Y0   = 11
+        .segment "OV_MENU"
+.scope mnu
+        .include "uidraw.inc"
+.endscope
+
+; A = menu, X = 1 : opened from the keyboard. Returns after the chosen command was done.
+menu_run:
+        sta mn_m
+        lda menu_kbd
+        sta mn_kb
+@again: jsr mn_open
+        jsr mn_loop
+        jsr mn_close
+        lda mn_next                     ; left / right : the next menu
+        beq @go
+        sec
+        sbc #1
+        sta mn_m
+        lda #0
+        sta mn_next
+        lda #1
+        sta mn_kb
+        jmp @again
+@go:    lda mn_ch
+        bmi @x
+        jmp do_menu
+@x:     rts
+
+; ---------------- geometry, save, draw ----------------
+mn_open:
+        jsr ptr_hide
+        lda mn_m                        ; the item list
+        asl
+        tax
+        lda mn_lists,x
+        sta mn_l
+        lda mn_lists+1,x
+        sta mn_l+1
+        lda #0                          ; count and width : text + key + 30
+        sta mn_n
+        sta mn_w
+        sta mn_w+1
+        mvw p1, mn_l
+@cnt:   ldy #0
+        lda (p1),y
+        cmp #$FF
+        beq @cd
+        mvw p0, p1
+        jsr mnu::use_ufont
+        lda #0
+        sta g_st
+        jsr mnu::utextw
+        mvw mn_t, r1
+        jsr mn_skip                     ; to the key string
+        mvw p0, p1
+        jsr mnu::utextw
+        lda r1
+        clc
+        adc mn_t
+        sta r1
+        lda r1+1
+        adc mn_t+1
+        sta r1+1
+        lda r1
+        clc
+        adc #30
+        sta r1
+        bcc @c1
+        inc r1+1
+@c1:    lda r1
+        cmp mn_w
+        lda r1+1
+        sbc mn_w+1
+        bcc @c2
+        mvw mn_w, r1
+@c2:    jsr mn_skip                     ; to the next item
+        inc mn_n
+        jmp @cnt
+@cd:    lda mn_w
+        and #$FE
+        sta mn_w
+        ldx mn_m                        ; x0 = title x - 4, inside the screen
+        lda menu_x,x
+        sec
+        sbc #4
+        sta mn_x
+        lda menu_xh,x
+        sbc #0
+        sta mn_x+1
+        lda mn_x                        ; x0 + w + 2 <= 2*FIXC
+        clc
+        adc mn_w
+        sta mn_t
+        lda mn_x+1
+        adc mn_w+1
+        sta mn_t+1
+        lda mn_t
+        cmp #<(2*FIXC-2)
+        lda mn_t+1
+        sbc #>(2*FIXC-2)
+        bcc @xo
+        lda #<(2*FIXC-2)
+        sec
+        sbc mn_w
+        sta mn_x
+        lda #>(2*FIXC-2)
+        sbc mn_w+1
+        sta mn_x+1
+@xo:    lda mn_n                        ; height = n * 10 + 4
+        asl
+        sta mn_h
+        asl
+        asl
+        clc
+        adc mn_h
+        adc #4
+        sta mn_h
+        lda mn_x+1                      ; columns to save : x0 - 4 .. x0 + w + 2 (title and shadow)
+        lsr
+        lda mn_x
+        ror
+        sec
+        sbc #4
+        bcs @s0
+        lda #0
+@s0:    sta mn_c0
+        lda mn_x
+        clc
+        adc mn_w
+        sta mn_t
+        lda mn_x+1
+        adc mn_w+1
+        lsr
+        lda mn_t
+        ror
+        clc
+        adc #2
+        cmp #FIXC
+        bcc @s1
+        lda #FIXC-1
+@s1:    sta mn_c1
+        lda #$90
+        jsr mn_cols
+        jsr mn_title                    ; the title : white on black
+        ldw r0, 0                       ; the panel : shadow, black frame, white face
+        lda mn_x
+        clc
+        adc #2
+        sta r0
+        lda mn_x+1
+        adc #0
+        sta r0+1
+        mvw r1, mn_w
+        lda #MN_Y0+2
+        sta t1
+        lda mn_h
+        sta t2
+        lda #C_DGRY
+        jsr mnu::box
+        mvw r0, mn_x
+        mvw r1, mn_w
+        lda #MN_Y0
+        sta t1
+        lda mn_h
+        sta t2
+        lda #C_BLACK
+        jsr mnu::box
+        jsr mn_inner
+        lda #C_WHITE
+        jsr mnu::box
+        lda #$FF                        ; the items (none lit yet)
+        sta mn_hv
+        lda #0
+        sta mn_i
+@it:    lda mn_i
+        cmp mn_n
+        beq @dn
+        jsr mn_item
+        inc mn_i
+        bne @it
+@dn:    lda #$FF
+        sta mn_hv
+        lda #0
+        sta mn_dragged
+        lda mn_kb
+        beq @x
+        lda #0                          ; keyboard : the first item lit
+        jsr mn_hover
+@x:     jsr mnu::font_restore
+        jmp ptr_show
+
+mn_inner:                               ; r0..t2 = the face inside the frame
+        lda mn_x
+        clc
+        adc #1
+        sta r0
+        lda mn_x+1
+        adc #0
+        sta r0+1
+        lda mn_w
+        sec
+        sbc #2
+        sta r1
+        lda mn_w+1
+        sbc #0
+        sta r1+1
+        lda #MN_Y0+1
+        sta t1
+        lda mn_h
+        sec
+        sbc #2
+        sta t2
+        rts
+
+; the title of menu mn_m, highlighted
+mn_title:
+        ldx mn_m
+        lda menu_x,x
+        sec
+        sbc #4
+        sta r0
+        lda menu_xh,x
+        sbc #0
+        sta r0+1
+        lda menu_x+1,x
+        sec
+        sbc #8
+        sec
+        sbc r0
+        sta r1
+        lda #0
+        sta r1+1
+        lda #0
+        sta t1
+        lda #10
+        sta t2
+        lda #C_BLACK
+        jsr mnu::box
+        jsr mnu::use_ufont
+        lda #C_WHITE
+        jsr pen
+        ldx mn_m
+        lda menu_x,x
+        sta g_x
+        lda menu_xh,x
+        sta g_x+1
+        lda #1
+        sta t1
+        lda #0
+        sta g_st
+        txa
+        asl
+        tax
+        lda mn_names,x
+        sta p0
+        lda mn_names+1,x
+        sta p0+1
+        jmp mnu::utext
+mn_names: .word mt1, mt2, mt3, mt4, mt5, mt6, mt7
+mt1:    .byte "File", 0
+mt2:    .byte "Edit", 0
+mt3:    .byte "Style", 0
+mt4:    .byte "Color", 0
+mt5:    .byte "Align", 0
+mt6:    .byte "Print", 0
+mt7:    .byte "?", 0
+
+; item mn_i : background (white, or the theme colour when lit), mark, text, key name
+mn_item:
+        jsr mn_iy                       ; t1 = row top
+        lda #MN_ROW
+        sta t2
+        lda mn_x
+        clc
+        adc #2
+        sta r0
+        lda mn_x+1
+        adc #0
+        sta r0+1
+        lda mn_w
+        sec
+        sbc #4
+        sta r1
+        lda mn_w+1
+        sbc #0
+        sta r1+1
+        lda #C_WHITE
+        ldx mn_i
+        cpx mn_hv
+        bne @bg
+        lda #C_ACT
+@bg:    jsr mnu::box
+        jsr mnu::use_ufont
+        lda #C_BLACK
+        jsr pen
+        lda #0
+        sta g_st
+        jsr mn_iy
+        inc t1
+        lda mn_i                        ; the item's strings
+        jsr mn_find
+        jsr mn_mark                     ; '*' : the state
+        bcc @nm
+        lda mn_x
+        clc
+        adc #5
+        sta g_x
+        lda mn_x+1
+        adc #0
+        sta g_x+1
+        ldw p0, s_mstar
+        jsr mnu::utext
+@nm:    lda mn_x
+        clc
+        adc #12
+        sta g_x
+        lda mn_x+1
+        adc #0
+        sta g_x+1
+        mvw p0, p1
+        jsr mnu::utext
+        jsr mn_skip
+        mvw p0, p1                      ; the key name, grey, right aligned
+        jsr mnu::utextw
+        lda mn_x
+        clc
+        adc mn_w
+        sta g_x
+        lda mn_x+1
+        adc mn_w+1
+        sta g_x+1
+        lda g_x
+        sec
+        sbc #6
+        sta g_x
+        bcs @k1
+        dec g_x+1
+@k1:    lda g_x
+        sec
+        sbc r1
+        sta g_x
+        lda g_x+1
+        sbc r1+1
+        sta g_x+1
+        lda #C_MGRY
+        jsr pen
+        jmp mnu::utext
+mn_iy:  lda mn_i                        ; t1 = MN_Y0 + 2 + i*10
+        asl
+        sta t1
+        asl
+        asl
+        clc
+        adc t1
+        adc #MN_Y0+2
+        sta t1
+        rts
+; p1 = strings of item A
+mn_find:
+        sta mn_t
+        mvw p1, mn_l
+@l:     lda mn_t
+        beq @x
+        jsr mn_skip
+        jsr mn_skip
+        dec mn_t
+        jmp @l
+@x:     rts
+; p1 past the current 0-terminated string
+mn_skip:
+        ldy #0
+@l:     lda (p1),y
+        iny
+        cmp #0
+        bne @l
+        tya
+        clc
+        adc p1
+        sta p1
+        bcc @x
+        inc p1+1
+@x:     rts
+; C = 1 : item mn_i of mn_m has a '*' (26d run_menu marks)
+mn_mark:
+        lda mn_m
+        cmp #M_STYLE
+        bne @c
+        lda mn_i
+        cmp #4
+        bcs @s7
+        jsr has_selection
+        bcc *+5
+        jmp @n
+        lda mn_i
+        bne @s1
+        lda style                       ; Plain : no style
+        and #7
+        beq @y
+        bne @n
+@s1:    tax
+        lda style
+        and mn_bit-1,x
+        bne @y
+        beq @n
+@s7:    cmp #7
+        bne @n
+        lda d_small
+        bne @y
+        beq @n
+@c:     cmp #M_COLOR
+        bne @a
+        jsr has_selection
+        bcs @n
+        lda style
+        and #$40
+        beq @c0
+        lda style
+        lsr
+        lsr
+        lsr
+        and #7
+        jmp @cc
+@c0:    lda #0
+@cc:    cmp mn_i
+        beq @y
+        bne @n
+@a:     cmp #M_ALIGN
+        bne @e
+        mvw r0, cursor
+        jsr line_of
+        jsr line_geom
+        lda ln_al
+        cmp mn_i
+        beq @y
+        bne @n
+@e:     cmp #M_EDIT
+        bne @h
+        lda mn_i
+        cmp #11
+        bne @n
+        lda overwrite
+        bne @y
+        beq @n
+@h:     cmp #M_HELP
+        bne @n
+        lda mn_i
+        cmp #3                          ; Menu on/off : always on
+        beq @y
+        cmp #1
+        bne @n
+        lda hun_on
+        bne @y
+@n:     clc
+        rts
+@y:     sec
+        rts
+mn_bit: .byte 1, 2, 4
+
+; hover A (or $FF) : the old and the new row redrawn
+mn_hover:
+        cmp mn_hv
+        beq @x
+        pha
+        jsr ptr_hide
+        lda mn_hv
+        sta mn_i
+        pla
+        sta mn_hv
+        lda mn_i
+        bmi @n
+        jsr mn_item
+@n:     lda mn_hv
+        bmi @d
+        sta mn_i
+        jsr mn_item
+@d:     jsr mnu::font_restore
+        jsr ptr_show
+@x:     rts
+
+; save ($90) / restore ($91) the columns mn_c0 .. mn_c1 (REU bank 0, $4000 + i * 256)
+mn_cols:
+        sta mn_cmd
+        lda mn_c0
+        sta mn_c
+@l:     ldx mn_c
+        lda #0
+        sta r0
+        lda COLHI,x
+        sta r0+1
+        lda #0
+        sta r1
+        sta t0
+        txa
+        sec
+        sbc mn_c0
+        clc
+        adc #$40
+        sta r1+1
+        ldw r2, 256
+        lda mn_cmd
+        jsr dma
+        lda mn_c
+        cmp mn_c1
+        beq @x
+        inc mn_c
+        bne @l
+@x:     rts
+
+mn_close:
+        jsr ptr_hide
+        lda #$91
+        jsr mn_cols
+        jmp ptr_show
+
+; ---------------- the modal loop ----------------
+mn_loop:
+        lda #$FF
+        sta mn_ch
+        lda m_btn                       ; opened by a click : wait for the release first
+        sta mn_btn
+@l:     jsr ptr_refresh
+        jsr wait_frame
+        ldx kq_h                        ; keys (matrix index, modifiers)
+        cpx kq_t
+        bne *+5
+        jmp @mouse
+        lda KEYQ,x
+        sta mn_k
+        lda KEYQ+16,x
+        sta mn_km
+        inx
+        txa
+        and #15
+        sta kq_h
+        lda mn_k
+        cmp #63                         ; RUN/STOP : closed
+        bne @k1
+        rts
+@k1:    cmp #7                          ; CRSR down (Shift : up)
+        bne @k2
+        lda #1
+        sta mn_kb
+        lda mn_km
+        and #1
+        bne @up
+        lda mn_hv
+        clc
+        adc #1
+        cmp mn_n
+        bcc @hv
+        lda #0
+        jmp @hv
+@up:    lda mn_hv
+        beq @last
+        bmi @last
+        sec
+        sbc #1
+        jmp @hv
+@last:  lda mn_n
+        sec
+        sbc #1
+@hv:    jsr mn_hover
+        jmp @l
+@k2:    cmp #2                          ; CRSR right (Shift : left) : the next menu
+        bne @k3
+        lda mn_km
+        and #1
+        bne @lt
+        lda mn_m
+        clc
+        adc #1
+        cmp #MENUS
+        bcc @nx
+        lda #0
+        beq @nx
+@lt:    lda mn_m
+        bne @lt1
+        lda #MENUS
+@lt1:   sec
+        sbc #1
+@nx:    clc
+        adc #1
+        sta mn_next
+        rts
+@k3:    cmp #1                          ; RETURN / SPACE : the lit item
+        beq @ch
+        cmp #60
+        beq *+5
+        jmp @l
+@ch:    lda mn_hv
+        bpl *+5
+        jmp @l
+        sta mn_ch
+        rts
+@mouse: lda m_y                         ; over the panel : that row
+        sec
+        sbc #MN_Y0+2
+        bcc @out
+        ldx #0
+@dv:    cmp #MN_ROW
+        bcc @dd
+        sbc #MN_ROW
+        inx
+        bne @dv
+@dd:    cpx mn_n
+        bcs @out
+        lda m_x
+        sec
+        sbc mn_x
+        tay
+        lda m_x+1
+        sbc mn_x+1
+        bne @out
+        cpy mn_w
+        bcs @out
+        txa
+        jmp @in
+@out:   lda mn_kb                       ; (keyboard mode keeps its row)
+        bne @btn
+        lda #$FF
+@in:    ldx mn_kb
+        bne @btn
+        jsr mn_hover
+@btn:   lda m_btn                       ; a click : the item, or outside : closed
+        cmp mn_btn
+        beq @lj
+        sta mn_btn
+        cmp #0
+        beq @rel
+        lda mn_hv                       ; a new press : the lit item ($FF : closed)
+        sta mn_ch
+        rts
+@rel:   lda mn_dragged                  ; released over an item after dragging from the title
+        beq @lj
+        lda mn_hv
+        bmi @lj
+        sta mn_ch
+        rts
+@lj:    lda m_btn
+        beq @lj2
+        lda mn_hv
+        bmi @lj2
+        lda #1
+        sta mn_dragged
+@lj2:   jmp @l
+
+; ---------------- the commands (26d do_menu) ----------------
+do_menu:
+        lda mn_m
+        asl
+        tax
+        lda mn_cmds,x
+        sta mn_j
+        lda mn_cmds+1,x
+        sta mn_j+1
+        lda mn_ch
+        jmp (mn_j)
+mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_help
+cm_file:
+cm_print:
+        rts                             ; (files, printing : the classic PlumE, next)
+cm_edit:
+        cmp #8                          ; delete forward, line start / end, tab, overwrite
+        bne @e9
+        lda #$94
+        bne @key
+@e9:    cmp #9
+        bne @e10
+        lda #$13
+        bne @key
+@e10:   cmp #10
+        bne @e11
+        lda #$09
+        bne @key
+@e11:   cmp #11
+        bne @x
+        lda #$FB
+@key:   sta key
+        lda #0
+        sta key_m
+        ocall OV_ED, handle_pet
+@x:     rts
+cm_style:
+        cmp #4
+        bcs @s4
+        tax                             ; plain, bold, italic, underline
+        lda st_bits,x
+        jmp @ap
+@s4:    cmp #4
+        bne @s5
+        lda #$80
+        bne @ap
+@s5:    cmp #5
+        bne @s6
+        lda #$20
+@ap:    ocall OV_STY, apply_style_a
+        rts
+@s6:    cmp #6
+        bne @s7
+        ocall OV_STY, theme_next
+        rts
+@s7:    cmp #7
+        bne @x
+        ocall OV_STY, font_toggle
+@x:     rts
+st_bits: .byte 0, 1, 2, 4
+cm_color:
+        ora #$40
+        ocall OV_STY, apply_style_a
+        rts
+cm_align:
+        ocall OV_STY, set_align_a
+        rts
+cm_help:
+        cmp #1
+        bne @x
+        lda hun_on
+        eor #1
+        sta hun_on
+        uidirty UI_STAT
+@x:     rts
+
+; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
+mn_lists: .word ml_file, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_help
+ml_file:  .byte "New", 0, "CTRL+N", 0, "Open...", 0, "CTRL+O", 0, "Reload file", 0, 0, "Restore from .bck", 0, 0
+          .byte "Quick save", 0, "F1", 0, "Save", 0, "CTRL+S", 0, "Save as...", 0, 0, $FF
+ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
+          .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
+          .byte "Delete forward", 0, "SHIFT+HOME", 0, "Line start / end", 0, "HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
+          .byte "Overwrite", 0, "SHIFT+DEL", 0, $FF
+ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underline", 0, "F7", 0, "RVS on", 0, "CTRL+9", 0
+          .byte "RVS off", 0, "CTRL+0", 0, "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, $FF
+ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
+          .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
+ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
+ml_print: .byte "Graphics (best)", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, $FF
+ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, $FF
+s_mstar:  .byte "*", 0
+mn_m:   .byte 0
+mn_kb:  .byte 0
+mn_next: .byte 0
+mn_ch:  .byte 0
+mn_n:   .byte 0
+mn_i:   .byte 0
+mn_hv:  .byte 0
+mn_w:   .word 0
+mn_h:   .byte 0
+mn_x:   .word 0
+mn_t:   .word 0
+mn_l:   .word 0
+mn_c0:  .byte 0
+mn_c1:  .byte 0
+mn_c:   .byte 0
+mn_cmd: .byte 0
+mn_k:   .byte 0
+mn_km:  .byte 0
+mn_btn: .byte 0
+mn_dragged: .byte 0
+mn_j:   .word 0
+        .segment "CODE"

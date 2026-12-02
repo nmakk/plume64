@@ -170,9 +170,9 @@ do_wheel:
 handle_key:
         jsr decode
         sta key
-        bne @dk
+        bne handle_pet
         rts
-@dk:
+handle_pet:
         lda key_m                       ; C= + cursor : selection
         and #2
         beq @nsel
@@ -235,7 +235,17 @@ handle_key:
         jsr clear_selection
         jsr home_end
         jmp cursor_moved
-@k8:    cmp #$FA                        ; C= + Space : HUN / C64 keys
+@k8:    cmp #3                          ; RUN/STOP (not CTRL+C) : the menu bar, File first
+        bne @k8a
+        lda key_m
+        and #4
+        bne @k8a
+        lda #1
+        sta menu_kbd
+        lda #0
+        ocall OV_MENU, menu_run
+        rts
+@k8a:   cmp #$FA                        ; C= + Space : HUN / C64 keys
         bne @kw
         lda hun_on
         eor #1
@@ -572,22 +582,6 @@ sm_oc:  .word 0
 sm_nc:  .word 0
 sm_la = sl_a
 sm_lb = sl_b
-
-has_selection:                          ; C = 1 if a non-empty selection
-        lda anchor
-        and anchor+1
-        cmp #$FF
-        beq @n
-        lda anchor
-        cmp cursor
-        bne @y
-        lda anchor+1
-        cmp cursor+1
-        bne @y
-@n:     clc
-        rts
-@y:     sec
-        rts
 
 ; ---------------- editing (26d) ----------------
         .segment "CODE"
