@@ -163,7 +163,9 @@ draw_chrome:
 frame_list:
         dbox 0, SW, 0, 10, C_WHITE              ; screen bar
         dbox 0, SW, 10, 1, C_BLACK
-        dbox 0, SW, 11, 245, C_ACT              ; window
+        dbox 0, SW, 11, 13, C_ACT               ; window : the bars and the right border (not the text area)
+        dbox 0, SW, BOT0, 12, C_ACT
+        dbox 2*FIXC, 16, 24, RR, C_ACT
         dbox 0, SW-1, 11, 1, C_WHITE            ; outer highlight : top (the right edge stays black)
         dbox 0, 1, 11, 245, C_WHITE             ; left (to the bottom : the black does not cut it)
         dbox SW-1, 1, 11, 245, C_BLACK          ; outer shadow : right, bottom
@@ -508,14 +510,6 @@ numstr: .res 10
 
 ; ---------------- scroller knob ----------------
 draw_thumb:
-        ldw r0, KN_X                    ; clear the track inside
-        ldw r1, KN_W
-        lda #SB_Y0+1
-        sta t1
-        lda #SB_H-2
-        sta t2
-        lda #C_ACT
-        jsr box
         lda win_base                    ; all in the window : by lines (exact), otherwise by bytes (26d)
         ora win_base+1
         ora win_base+2
@@ -654,7 +648,29 @@ draw_thumb:
         bcc @y1
 @ym:    lda kn_r
 @y1:    sta kn_y
-@draw:  lda #SB_Y0+1
+        lda suf_len                     ; the end of the document in view : the knob at the bottom
+        ora suf_len+1
+        ora suf_len+2
+        bne @draw
+        lda vt
+        cmp vmax
+        lda vt+1
+        sbc vmax+1
+        bcc @draw
+        lda kn_r
+        sta kn_y
+@draw:
+; the knob at kn_y (height kn_h), the track cleared
+draw_knob:
+        ldw r0, KN_X
+        ldw r1, KN_W
+        lda #SB_Y0+1
+        sta t1
+        lda #SB_H-2
+        sta t2
+        lda #C_ACT
+        jsr box
+        lda #SB_Y0+1
         clc
         adc kn_y
         sta t1

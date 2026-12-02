@@ -116,9 +116,9 @@ do_keys:
         jsr e_handle_key
         jsr cur_wake
         jsr need_slide
-        bcc do_keys
-        jsr d_maybe_slide
-        jmp do_keys
+        bcc @x
+        jmp d_maybe_slide
+@x:     rts                             ; one key per frame : the view and the pointer keep up
 ; the conditions of 26d maybe_slide, resident (the document overlay only when needed) : C = 1 if a slide
         .segment "CODED"
 need_slide:
@@ -338,16 +338,8 @@ cbm_keys:   .byte $B1, $B2, $A3, $B0, $AB, $BC, $B8, $B7, $B9, $A2, $A1, $B6, $A
 cbm_accent: .byte 132, 133, 134, 128, 129, 131, 140, 141, 138, 136, 137, 135, 156
 
 cycle_theme:
-        lda theme
-        clc
-        adc #1
-        and #3
-        sta theme
-        jsr set_theme
-        lda #$FF
-        sta g_pen
-        ocall OV_UI, draw_chrome
-        jmp draw_view
+        ocall OV_STY, theme_next
+        rts
 
 move_right:
         mvw r0, cursor

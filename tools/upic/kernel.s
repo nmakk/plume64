@@ -236,8 +236,11 @@ input:  jsr mouse_read
         bne @enq
 @rep:   dec k_rpt
         bne @x
-        lda #2                          ; then every 2 frames
+        lda #2                          ; then every 2 frames, and only when the queue is empty (KERNAL-like)
         sta k_rpt
+        lda kq_t
+        cmp kq_h
+        bne @x
 @enq:   ldx kq_t
         lda k_held
         sta KEYQ,x

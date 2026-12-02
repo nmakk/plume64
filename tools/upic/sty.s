@@ -502,6 +502,132 @@ al_shift:
         rts
 @ad:    decw anchor
 @x:     rts
+; ---------------- next colour theme (CTRL + <-) : the colours of the text area are remapped in place ----------------
+TMAP    = PSAVE                 ; 256-byte byte map (the pointer is hidden meanwhile)
+theme_next:
+        ldx #15                         ; map : identity
+@id:    txa
+        sta th_map,x
+        dex
+        bpl @id
+        lda theme                       ; old colours by role (low priority first : the later wins)
+        asl
+        asl
+        asl
+        sta th_o
+        ldx #7
+@oc:    txa
+        ora th_o
+        tay
+        lda inkc,y
+        sta th_old,x
+        dex
+        bpl @oc
+        lda selc
+        sta th_old+8
+        lda ink
+        sta th_old+9
+        lda paper
+        sta th_old+10
+        lda theme
+        clc
+        adc #1
+        and #3
+        sta theme
+        jsr set_theme
+        asl
+        lda theme
+        asl
+        asl
+        asl
+        sta th_o
+        ldx #0                          ; map[old role colour] = new role colour
+@nm:    txa
+        cmp #8
+        bcs @s
+        ora th_o
+        tay
+        lda inkc,y
+        jmp @st
+@s:     cpx #8
+        bne @s9
+        lda selc
+        jmp @st
+@s9:    cpx #9
+        bne @s10
+        lda ink
+        jmp @st
+@s10:   lda paper
+@st:    ldy th_old,x
+        sta th_map,y
+        inx
+        cpx #11
+        bne @nm
+        ldx #0                          ; the byte map : both nibbles
+@bm:    txa
+        and #15
+        tay
+        lda th_map,y
+        sta th_t
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda th_map,y
+        asl
+        asl
+        asl
+        asl
+        ora th_t
+        sta TMAP,x
+        inx
+        bne @bm
+        ldx #2                          ; the text area : ring rows of the columns 2 .. FIXC-1
+@col:   lda COLHI,x
+        sta g_p+1
+        lda #0
+        sta g_p
+        ldy #RING0
+@row:   lda (g_p),y
+        sta @ix+1
+@ix:    lda TMAP
+        sta (g_p),y
+        iny
+        cpy #RING0+RR
+        bne @row
+        inx
+        cpx #FIXC
+        bne @col
+        lda COLHI                       ; the left border : white | window colour, window colour | black
+        sta g_p+1
+        lda act
+        asl
+        asl
+        asl
+        asl
+        ora #C_WHITE
+        jsr @bd
+        lda COLHI+1
+        sta g_p+1
+        lda act
+        jsr @bd
+        lda #$FF
+        sta g_pen
+        sta f2_fg
+        ocall OV_UI, draw_chrome
+        rts
+@bd:    ldy #RING0
+@b1:    sta (g_p),y
+        iny
+        cpy #RING0+RR
+        bne @b1
+        rts
+th_map: .res 16
+th_old: .res 11
+th_o:   .byte 0
+th_t:   .byte 0
 al_code: .byte 0, AL_C, AL_R, AL_J
 al_c:   .byte 0
 al_cur: .byte 0

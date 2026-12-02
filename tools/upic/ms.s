@@ -485,10 +485,13 @@ sb_dn:  .byte 0
 sb_wt:  .byte 0
 sb_c:   .byte 0
 
-; knob drag : by lines (all in the window) the view follows directly ; by bytes the window jumps when the mouse rests
+; knob drag (26d sbar_drag) : the knob follows the mouse at once, the text jumps when the mouse rests 6 frames
+; or at the release
 sb_drag:
         lda #$FF
         sta sb_shown
+        lda #0
+        sta sb_todo
 @l:     lda m_y                         ; y = my - track top - off (0 .. track - h)
         sec
         sbc #SB_Y0+1
@@ -509,13 +512,27 @@ sb_drag:
         cmp sb_shown
         beq @same
         sta sb_shown
+        sta kn_y                        ; the knob there now
+        ocall OV_UI, draw_knob
+        lda #6
+        sta sb_todo
+        bne @t
+@same:  lda sb_todo                     ; resting : the jump
+        beq @t
+        dec sb_todo
+        bne @t
         jsr sb_goto
-@same:  jsr tick
+@t:     jsr tick
         lda m_btn
         bne @l
+        lda sb_todo
+        beq @x
+        jsr sb_goto
+@x:     uidirty UI_THUMB
         rts
 sb_y:   .byte 0
 sb_shown: .byte 0
+sb_todo: .byte 0
 
 ; the view to knob position sb_y
 sb_goto:
@@ -547,9 +564,7 @@ sb_goto:
         lda r0+1
         sta vt+1
         jsr clamp_vt
-        jsr msp::cur_view
-        uidirty UI_THUMB
-        rts
+        jmp msp::cur_view
 @bytes: ld24 win_base                   ; g = total * y / (track - h)
         lda doclen
         ldy doclen+1
@@ -583,7 +598,7 @@ sb_goto:
         dex
         bne @up
 @g:     jsr gotopos
-        uidirty UI_THUMB|UI_STAT
+        uidirty UI_STAT
 @x:     rts
 sb_sh:  .byte 0
 
