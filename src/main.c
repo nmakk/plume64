@@ -7613,6 +7613,8 @@ static void cmd_export(void)
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 void cmd_run(void)
 {
+    static dpos wb0, sl0;
+    static unsigned dl0;
     VSNAP(0);
     CMDMARK(7);
     mb_raw(1, &cr, MB_A, sizeof cr);
@@ -7626,8 +7628,13 @@ void cmd_run(void)
     mouse_hide();
     mouse_show();
     VSNAP(6);
+    wb0 = win_base; sl0 = suf_len; dl0 = doclen;
+    op_ok = 0;
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
     else { CMDMARK(8); do_menu(cr.m, cr.item); }
+    /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
+    if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))
+        cmd_new = 1;
     CMDMARK(9);
     mouse_hide();
     cmd_export();
