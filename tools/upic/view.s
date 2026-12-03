@@ -753,7 +753,7 @@ line_geom:
         ora r0+1                        ; (26d win_align, kept in win_al)
         bne @n0
         jsr wa_res
-        .byte $2C
+        bne @al                         ; (A = 0 : the same as no alignment)
 @n0:    lda #0
 @al:    sta ln_al
         bne @go

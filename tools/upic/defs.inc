@@ -57,11 +57,11 @@ FWID    = FONT
 FBITS   = FONT+FNG
 COPYR   = $F900                 ; generated zero-page copy routine
 TEXT    = $D000                 ; document window (RAM under I/O, main code runs with $01 = $34)
-MAXDOC  = 2304
-LSL     = $D900                 ; line starts (low, high), style at the line start
-LSH     = $DA00
-LSTY    = $DB00
-MAXL    = 250
+MAXDOC  = $A20                  ; 2592 (the window must hold a screen of text and a paragraph)
+LSL     = $DA20                 ; line starts (low, high), style at the line start : 160 entries each
+LSH     = $DAC0
+LSTY    = $DB60
+MAXL    = 158
 OVL     = $C000                 ; overlay window (4 KB)
 CODEB   = $B800                 ; second resident code area (freed pages $B8-$BF)
 REU_OVL = $80                   ; REU bank 0 : overlay n at $8000 + n * $1000

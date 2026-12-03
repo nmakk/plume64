@@ -3,8 +3,8 @@
 ; suf_end ; the journal (quick save, undo), the window slides. REU addresses are document addresses
 ; (lib24 reu_move adds the 4 Upic banks), so the classic PlumE (CMDMODE, REU_RB) sees the same layout.
 ; ======================================================================================
-ROOM    = 400                   ; free room kept in the window
-FILL    = MAXDOC-ROOM-200       ; fill after a slide
+ROOM    = 200                   ; free room kept in the window
+FILL    = MAXDOC-ROOM-100       ; fill after a slide
 BKLIM   = MAXDOC-ROOM-8         ; slide_back : the fill limit with such a piece
 BKCH    = 512                   ; slide_back : the piece of a too long paragraph
 STEP    = 384                   ; minimum chunk that leaves the window
@@ -79,6 +79,181 @@ dc_n:   .res 2
 
 ; ---------------- reading the document ----------------
         .include "dread.inc"
+; the first line start at or after bk_s0 when the paragraph is laid out from tl_p0 (the same next_line, run on
+; pieces of the REU text copied to the end of the window buffer) : C = 1 and bk_s0 = that start (< win_base)
+SCRN    = 160
+SCR     = MAXDOC-SCRN
+tl_walk:
+        lda win_base                    ; the paragraph start must be real (para_start looks back 8 KB)
+        sec
+        sbc tl_p0
+        lda win_base+1
+        sbc tl_p0+1
+        tax
+        lda win_base+2
+        sbc tl_p0+2
+        beq *+5
+        jmp @no
+        cpx #$1F
+        bcc *+5
+        jmp @no
+        ldx #2                          ; the table of this paragraph's line starts (once per paragraph,
+@ck:    lda tl_p0,x                     ; again after an edit : the journal length, or another font)
+        cmp tl_cp,x
+        bne @bld
+        lda jr_len,x
+        cmp tl_cj,x
+        bne @bld
+        dex
+        bpl @ck
+        lda d_small
+        cmp tl_cf
+        bne @bld
+        lda tl_n
+        bne @look
+@bld:   jsr tl_build
+@look:  lda bk_s0                       ; T - p0 (16 bits)
+        sec
+        sbc tl_p0
+        sta r1
+        lda bk_s0+1
+        sbc tl_p0+1
+        sta r1+1
+        lda win_base                    ; win_base - p0
+        sec
+        sbc tl_p0
+        sta r3
+        lda win_base+1
+        sbc tl_p0+1
+        sta r3+1
+        ldx #0                          ; the first start >= T ; it must be < win_base (else the one before)
+@f:     cpx tl_n
+        bcs @last
+        lda tl_lo,x
+        cmp r1
+        lda tl_hi,x
+        sbc r1+1
+        bcs @got
+        inx
+        bne @f
+@last:  dex                             ; (none >= T in the table : its last start)
+        bmi @no
+@got:   lda tl_lo,x                     ; >= win_base : the one before
+        cmp r3
+        lda tl_hi,x
+        sbc r3+1
+        bcc @ok
+        dex
+        bmi @no
+@ok:    txa                             ; (0 : the paragraph start itself, only if the piece reaches it)
+        bne @set
+        lda r1
+        ora r1+1
+        bne @no
+@set:   lda tl_p0
+        clc
+        adc tl_lo,x
+        sta bk_s0
+        lda tl_p0+1
+        adc tl_hi,x
+        sta bk_s0+1
+        lda tl_p0+2
+        adc #0
+        sta bk_s0+2
+        sec
+        rts
+@no:    clc
+        rts
+
+; the line starts of the paragraph at tl_p0 up to win_base (at most TLN) -> tl_lo / tl_hi (offsets), tl_n
+TLN     = 128
+tl_build:
+        lda d_small
+        sta tl_cf
+        ldx #2
+@c:     lda jr_len,x
+        sta tl_cj,x
+        lda tl_p0,x
+        sta tl_cp,x
+        sta tl_q,x
+        sta a24,x
+        dex
+        bpl @c
+        lda #0
+        sta tl_n
+        jsr style_at
+        sta tl_st
+@l:     lda tl_q                        ; q - p0 -> the table
+        sec
+        sbc tl_p0
+        ldx tl_n
+        sta tl_lo,x
+        lda tl_q+1
+        sbc tl_p0+1
+        sta tl_hi,x
+        inc tl_n
+        lda tl_n
+        cmp #TLN
+        bcc *+5
+        jmp @x
+        lda tl_q                        ; q >= win_base : done
+        cmp win_base
+        lda tl_q+1
+        sbc win_base+1
+        lda tl_q+2
+        sbc win_base+2
+        bcs @x
+        ldx #2
+@ca:    lda tl_q,x
+        sta a24,x
+        dex
+        bpl @ca
+        ldw r0, TEXT+SCR
+        ldw r2, SCRN
+        jsr dread
+        mvw tl_dl, doclen
+        ldw doclen, SCR+SCRN
+        ldw nl_pos, SCR
+        lda tl_st
+        sta nl_st
+        jsr next_line
+        sec
+        sbc #<SCR
+        sta r0
+        txa
+        sbc #>SCR
+        sta r0+1
+        mvw doclen, tl_dl
+        lda nl_st
+        sta tl_st
+        lda r0
+        ora r0+1
+        bne @ad
+        lda #SCRN
+        sta r0
+@ad:    lda tl_q
+        clc
+        adc r0
+        sta tl_q
+        lda tl_q+1
+        adc r0+1
+        sta tl_q+1
+        bcs *+5
+        jmp @l
+        inc tl_q+2
+        jmp @l
+@x:     rts
+tl_p0:  .res 3
+tl_q:   .res 3
+tl_cp:  .byte $FF, $FF, $FF            ; the paragraph of the table
+tl_n:   .byte 0
+tl_cj:  .res 3
+tl_cf:  .byte 0
+tl_lo:  .res TLN
+tl_hi:  .res TLN
+tl_st:  .byte 0
+tl_dl:  .word 0
+
 ; win_al : the alignment code at the start of the paragraph the window starts inside (26d win_align_)
 wa_calc:
         lda #0
@@ -600,6 +775,12 @@ slide_back:
         beq *+5
         jmp @x
         inc bk_lp
+        lda bk_s0                       ; (the paragraph start, for the true line starts)
+        sta tl_p0
+        lda bk_s0+1
+        sta tl_p0+1
+        lda bk_s0+2
+        sta tl_p0+2
         ldw bk_lim, BKLIM+1
         jsr view_top                    ; room = FILL - lstart[top + VISIBLE + 2] (the cut stays below the screen)
         clc
@@ -644,7 +825,12 @@ slide_back:
         lda a24
         ora a24+1
         ora a24+2
-        beq @fz
+        bne *+5
+        jmp @fz
+        jsr tl_walk                     ; a true line start of the paragraph (no reflow when its start comes in)
+        bcc *+5
+        jmp @fz
+        ld24 bk_s0
         ldw r0, FBUF
         ldw r2, 64
         jsr dread
@@ -787,11 +973,7 @@ slide_back:
         dex
 @d0:    ldy bk_np
         iny
-        lda bk_lp                       ; a piece of a long paragraph : the paragraph flowed again, all of the view
-        beq @dl
-        ldx #0
-        ldy nlines
-@dl:    jsr draw_lines
+        jsr draw_lines
         jmp trim_lines
 @x:     rts
 bk_len: .word 0

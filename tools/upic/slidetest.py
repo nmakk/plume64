@@ -28,9 +28,9 @@ def state(tag):
     ok_win = win == doc[wb:wb + dl] and wb + dl + sl == len(doc)
     call(L['ptr_hide']); call(L['cur_hide'])
     a = e.indices().copy()
-    n0 = ram[L['nlines']]; t0 = [list(ram[0xD900 + k * 256:0xD900 + k * 256 + n0 + 1]) for k in range(3)]
+    n0 = ram[L['nlines']]; t0 = [list(ram[(0xDA20, 0xDAC0, 0xDB60)[k]:(0xDA20, 0xDAC0, 0xDB60)[k] + n0 + 1]) for k in range(3)]
     call(L['e_layout_all'])
-    same = n0 == ram[L['nlines']] and all(t0[k] == list(ram[0xD900 + k * 256:0xD900 + k * 256 + n0 + 1]) for k in range(3))
+    same = n0 == ram[L['nlines']] and all(t0[k] == list(ram[(0xDA20, 0xDAC0, 0xDB60)[k]:(0xDA20, 0xDAC0, 0xDB60)[k] + n0 + 1]) for k in range(3))
     call(L['draw_view'])
     d = int((a != e.indices()).sum())
     good = ok_win and same and d == 0
