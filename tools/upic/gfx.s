@@ -586,6 +586,10 @@ PTRH    = 13
 ptr_refresh:
         jsr ptr_hide
 ptr_show:
+        lda g_pkh                       ; hidden by a key : until the mouse moves
+        beq *+5
+        jmp ps_chk
+ptr_show2:
         lda #$FF
         sta g_plo
         lda #0
@@ -754,3 +758,16 @@ ptr_hide:
 ; outline (k) and fill (r) bits, 8 pixels per row
 ptr_k:  .byte %10000000, %11000000, %10100000, %10010000, %10001000, %10000100, %10000010, %10001111, %10101000, %11010100, %10010100, %00001010, %00001100
 ptr_r:  .byte %00000000, %00000000, %01000000, %01100000, %01110000, %01111000, %01111100, %01110000, %01010000, %00001000, %00001000, %00000100, %00000000
+
+        .segment "CODED"
+ps_chk: lda m_x
+        cmp g_kx
+        bne @un
+        lda m_y
+        cmp g_ky
+        beq @x
+@un:    lda #0
+        sta g_pkh
+        jmp ptr_show2
+@x:     rts
+        .segment "CODE"

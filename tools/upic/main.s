@@ -174,7 +174,15 @@ dec_tr: jsr decode                      ; (the find window : a key's character)
         sta key
         jmp translate
 handle_key:
-        jsr decode
+        lda g_pkh                       ; a key hides the pointer (it comes back when the mouse moves)
+        bne @hk
+        jsr ptr_hide
+        inc g_pkh
+        lda m_x
+        sta g_kx
+        lda m_y
+        sta g_ky
+@hk:    jsr decode
         sta key
         bne handle_pet
         rts

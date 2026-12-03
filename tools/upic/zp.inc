@@ -94,6 +94,10 @@ a24:     .res 3
 as_rd:   .res 2
 as_q:    .res 2
 as_end:  .res 2
-        .segment "V24"
+        
+g_pkh:   .res 1                 ; the pointer hidden by a key (until the mouse moves)
+g_kx:    .res 1
+g_ky:    .res 1
+.segment "V24"
 V24:                                    ; base of the 24-bit variables (lib24)
         .segment "CODE"
