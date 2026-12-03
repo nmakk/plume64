@@ -252,14 +252,13 @@ dg_cols:
         sta r0
         lda COLHI,x
         sta r0+1
-        lda #0
+        lda #0                          ; REU bank 1 from $0000 (bank 0 from $4000 ran into the overlays at $8000)
         sta r1
+        lda #1
         sta t0
         txa
         sec
         sbc dg_c0
-        clc
-        adc #$40
         sta r1+1
         ldw r2, 256
         lda dg_cmd

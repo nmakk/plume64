@@ -300,12 +300,26 @@ mn_item:
         lda #C_WHITE
         ldx mn_i
         cpx mn_hv
-        bne @bg
+        bne @bg0
         lda #C_ACT
-@bg:    jsr mnu::box
+        bne @bg
+@bg0:   ldy mn_m                        ; the Color menu : white and yellow names on dark grey
+        cpy #3
+        bne @bg
+        cpx #1
+        beq @dk
+        cpx #7
+        bne @bg
+@dk:    lda #C_DGRY
+@bg:    sta kc_bg
+        jsr mnu::box
         jsr mnu::use_ufont
-        lda #C_BLACK
-        jsr pen
+        lda #C_BLACK                    ; the Color menu : each name in its colour
+        ldx mn_m
+        cpx #3
+        bne @pn
+        lda mn_i
+@pn:    jsr pen
         lda #0
         sta g_st
         jsr mn_iy
@@ -447,10 +461,16 @@ kc_draw:
         sta r1
         lda #0
         sta r1+1
+        lda #C_DGRY                     ; (black on a dark row)
+        ldx kc_bg
+        cpx #C_DGRY
+        bne @cc
+        lda #C_BLACK
+@cc:    sta kc_cc
         inc t1
         lda #5
         sta t2
-        lda #C_DGRY
+        lda kc_cc
         jsr mnu::box
         dec t1
         incw r0
@@ -458,13 +478,13 @@ kc_draw:
         dec r1
         lda #1
         sta t2
-        lda #C_DGRY
+        lda kc_cc
         jsr mnu::box
         lda t1
         clc
         adc #6
         sta t1
-        lda #C_DGRY
+        lda kc_cc
         jsr mnu::box
         lda t1
         sec
@@ -596,6 +616,8 @@ kg_bits: .word $2BED, $3923, $6B6E, $79A7, $79A4, $5BED, $7497, $4927, $5FED, $2
         .word $2C97, $62A7, $628E, $5BC9, $798E, $39AA, $7292, $2AAA, $2ACE, $0E38, $6B6D, $12A4, $7B6F
 kc_arr: .byte $20, $40, $F8, $40, $20   ; (rows 0-4 of the arrow, 5 bits from the left)
 kc_in:  .byte 0
+kc_bg:  .byte 0
+kc_cc:  .byte 0
 kc_i:   .byte 0
 kc_c:   .byte 0
 kc_wd:  .byte 0
@@ -747,14 +769,13 @@ mn_cols:
         sta r0
         lda COLHI,x
         sta r0+1
-        lda #0
+        lda #0                          ; REU bank 1 from $0000 (bank 0 from $4000 ran into the overlays at $8000)
         sta r1
+        lda #1
         sta t0
         txa
         sec
         sbc mn_c0
-        clc
-        adc #$40
         sta r1+1
         ldw r2, 256
         lda mn_cmd

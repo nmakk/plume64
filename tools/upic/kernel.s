@@ -48,11 +48,6 @@ irq:    pha
 nmi_rti:
         rti
 
-nmi:    pha                             ; RESTORE : a flag for the main loop (Undo)
-        lda #1
-        sta nmi_hit
-        pla
-        rti
 
 render:
 @f1:    lda $D011

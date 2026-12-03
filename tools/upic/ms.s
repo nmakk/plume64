@@ -263,6 +263,9 @@ d_maybe_slide_c:
 
 ; 26d set_selection : sl_na = new anchor, sl_nc = new cursor ; the lines of the old and new extent are redrawn
 set_selection:
+        mvw ss_oc, cursor               ; (the old cursor : a drag redraws only between it and the new one)
+        lda #0
+        sta ss_same
         jsr sel_range                   ; old extent
         mvw ss_lo, dl_lo
         mvw ss_hi, dl_hi
@@ -275,7 +278,9 @@ set_selection:
         bne @g
         lda sl_na+1
         cmp anchor+1
-        beq @a
+        bne @g
+        inc ss_same
+        jmp @a
 @g:     mvw anchor, sl_na
         jsr set_agl
 @a:     mvw anchor, sl_na
@@ -301,7 +306,18 @@ set_selection:
         bne @r
         mvw ss_lo, cursor
         mvw ss_hi, cursor
-@r:     mvw r0, ss_lo
+@r:     lda ss_same                     ; the same anchor : the lines between the old and the new cursor
+        beq @u
+        mvw ss_lo, ss_oc
+        mvw ss_hi, cursor
+        lda ss_lo
+        cmp ss_hi
+        lda ss_lo+1
+        sbc ss_hi+1
+        bcc @u
+        mvw ss_lo, cursor
+        mvw ss_hi, ss_oc
+@u:     mvw r0, ss_lo
         jsr line_of
         stx ss_la
         mvw r0, ss_hi
@@ -316,6 +332,8 @@ set_selection:
 ss_lo:  .word 0
 ss_hi:  .word 0
 ss_la:  .byte 0
+ss_oc:  .word 0
+ss_same: .byte 0
 
 ; double click : the word, triple click : the sentence (26d select_unit)
 select_unit:

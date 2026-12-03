@@ -576,3 +576,11 @@ copyp:  ldy #0
         .segment "DOC0"
         .incbin "doc0.bin"
         .segment "CODE"
+
+        .segment "TIMING"
+nmi:    pha                             ; RESTORE : a flag for the main loop (Undo)
+        lda #1
+        sta nmi_hit
+        pla
+        rti
+        .segment "CODE"
