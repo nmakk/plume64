@@ -749,7 +749,12 @@ line_geom:
         jsr tget
         jsr is_al
         bcs @al
-@none:  lda #0                          ; (window start inside a paragraph : win_align, later)
+@none:  lda r0                          ; window line 0 inside a paragraph begun before the window : its alignment
+        ora r0+1                        ; (26d win_align, kept in win_al)
+        bne @n0
+        jsr wa_res
+        .byte $2C
+@n0:    lda #0
 @al:    sta ln_al
         bne @go
         rts
@@ -923,3 +928,13 @@ st_ink: sta v_t
         rts
 @d:     lda ink
         rts
+
+        .segment "CODEF"
+; the alignment of the paragraph the window starts inside (0 : none ; computed once per window start)
+wa_res: lda win_al_ok
+        bne @k
+        lda #0
+        ocall OV_DOC, wa_calc
+@k:     lda win_al
+        rts
+        .segment "CODE"

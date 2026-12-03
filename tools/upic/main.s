@@ -580,14 +580,7 @@ home_end:
 ; C= + cursor (26d selmove)
 selmove:
         mvw sm_oc, cursor
-        lda anchor
-        and anchor+1
-        cmp #$FF
-        bne @have
-        jsr sel_lines                   ; (empty : the cursor line)
-        jmp @mv
-@have:  jsr sel_lines
-@mv:    lda key
+        lda key
         cmp #$1D
         bne @l
         jsr move_right
@@ -649,22 +642,21 @@ selmove:
         ldy anchor+1
         jsr add24w
         st24 agl
-        jsr sel_lines                   ; redraw old and new extent
-        lda sl_a
-        cmp sm_la
-        bcc @n1
-        lda sm_la
-        sta sl_a
-@n1:    lda sl_b
-        cmp sm_lb
-        bcs @n2
-        lda sm_lb
-        sta sl_b
+        mvw r0, sm_oc                   ; only the lines between the old and the new cursor change
+        jsr line_of                     ; (the anchor moves only when the cursor crosses it)
+        stx sl_a
+        stx sl_b
+        mvw r0, sm_nc
+        jsr line_of
+        cpx sl_a
+        bcs @n1
+        stx sl_a
+@n1:    cpx sl_b
+        bcc @n2
+        stx sl_b
 @n2:    jmp redraw_sel
 sm_oc:  .word 0
 sm_nc:  .word 0
-sm_la = sl_a
-sm_lb = sl_b
 
 ; ---------------- editing (26d) ----------------
         .segment "CODE"

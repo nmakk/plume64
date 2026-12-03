@@ -79,6 +79,29 @@ dc_n:   .res 2
 
 ; ---------------- reading the document ----------------
         .include "dread.inc"
+; win_al : the alignment code at the start of the paragraph the window starts inside (26d win_align_)
+wa_calc:
+        lda #0
+        sta win_al
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        beq @x
+        ld24 win_base
+        jsr para_start
+        cp24 win_base
+        bcs @x                          ; the window starts the paragraph
+        ldw r0, FBUF
+        ldw r2, 1
+        jsr dread
+        lda FBUF
+        jsr is_al
+        bcc @x
+        sta win_al
+@x:     lda #1
+        sta win_al_ok
+        rts
+
 ; start of the paragraph containing a24 (26d para_start : back to a CR, at most 8 KB) -> a24
 para_start:
         st24 ps_p
