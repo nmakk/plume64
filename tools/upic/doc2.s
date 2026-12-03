@@ -826,6 +826,13 @@ paste_: lda cliplen
         lda cliplen+2
         sbc #0
         sta pa_left+2
+        lda pa_left+2                   ; 2 KB and more : straight into the REU (pa_block)
+        bne @blk
+        lda pa_left+1
+        cmp #8
+        bcc @pl
+@blk:   jsr pa_block
+        jmp @pd
 @pl:    lda pa_left+2
         bne @pb
         lda pa_left+1
@@ -880,6 +887,112 @@ paste_: lda cliplen
         sta jr_blk
         sta jr_off
         jmp u_end
+
+
+; a big paste : the window splits at ugp (prefix up to it, the rest to the suffix), the clipboard pieces go
+; straight to the end of the prefix (REU to REU through the window buffer), then a window round the end.
+; No journal for it (the undo history goes, as with a big Replace all).
+pa_block:
+        ld24 win_base                   ; room : total + left <= suf_end
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        lda a24
+        clc
+        adc pa_left
+        sta a24
+        lda a24+1
+        adc pa_left+1
+        sta a24+1
+        lda a24+2
+        adc pa_left+2
+        sta a24+2
+        cp24 suf_end
+        bcc @ok
+        beq @ok
+        lda #MSG_FULL
+        ocall OV_DLG, dlg_show
+        rts
+@ok:    lda #1
+        sta jr_off
+        ld24 ugp                        ; the window from ugp, then empty (its text to the suffix)
+        ocall OV_DOC, relocate
+        lda doclen
+        ora doclen+1
+        beq @e0
+        ld24 suf_end
+        sb24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr sub24w
+        ldw r0, TEXT
+        mvw r2, doclen
+        lda #$90
+        jsr reu_move
+        ld24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        st24 suf_len
+        lda #0
+        sta doclen
+        sta doclen+1
+@e0:
+@cl:    lda pa_left                     ; the pieces : clipboard -> TEXT -> the prefix end
+        ora pa_left+1
+        ora pa_left+2
+        bne *+5
+        jmp @dn
+        ldw r2, MAXDOC
+        lda pa_left+2
+        bne @cm
+        lda pa_left
+        cmp #<MAXDOC
+        lda pa_left+1
+        sbc #>MAXDOC
+        bcs @cm
+        mvw r2, pa_left
+@cm:    ld24 ura
+        ldw r0, TEXT
+        lda #$91
+        jsr reu_move
+        ld24 win_base
+        lda #$90
+        jsr reu_move
+        ld24 win_base
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 win_base
+        ld24 ura
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 ura
+        ld24 ugp
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 ugp
+        lda pa_left
+        sec
+        sbc r2
+        sta pa_left
+        lda pa_left+1
+        sbc r2+1
+        sta pa_left+1
+        lda pa_left+2
+        sbc #0
+        sta pa_left+2
+        jmp @cl
+@dn:    ld24 ugp                        ; a window round the end of the paste
+        jsr back400
+        ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+        lda #0
+        sta jr_off
+        jmp jr_clear
 
 ; the whole document selected (26d select_all_)
 select_all_:

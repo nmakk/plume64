@@ -303,22 +303,21 @@ mn_item:
         bne @bg0
         lda #C_ACT
         bne @bg
-@bg0:   ldy mn_m                        ; the Color menu : white and yellow names on dark grey
-        cpy #3
-        bne @bg
-        cpx #1
-        beq @dk
-        cpx #7
-        bne @bg
-@dk:    lda #C_DGRY
+@bg0:
 @bg:    sta kc_bg
         jsr mnu::box
         jsr mnu::use_ufont
-        lda #C_BLACK                    ; the Color menu : each name in its colour
+        lda #C_BLACK                    ; the Color menu : each name as that colour shows in the text (theme)
         ldx mn_m
         cpx #3
         bne @pn
-        lda mn_i
+        lda theme
+        asl
+        asl
+        asl
+        ora mn_i
+        tax
+        lda inkc,x
 @pn:    jsr pen
         lda #0
         sta g_st

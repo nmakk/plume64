@@ -578,9 +578,28 @@ copyp:  ldy #0
         .segment "CODE"
 
         .segment "TIMING"
-nmi:    pha                             ; RESTORE : a flag for the main loop (Undo)
-        lda #1
-        sta nmi_hit
-        pla
-        rti
+lines_left:
+        io_on
+        lda $D011
+        bmi @hi
+        lda $D012
+        tax
+        io_off
+        txa
+        cmp #IRQL
+        bcs @z
+        eor #$FF                        ; IRQL - r
+        sec
+        adc #IRQL
+        rts
+@z:     lda #0                          ; inside the picture (should not happen in main code)
+        rts
+@hi:    lda $D012                       ; r = 256 + A : 312 - r + IRQL = 56 + IRQL - A
+        tax
+        io_off
+        txa
+        eor #$FF
+        sec
+        adc #56+IRQL
+        rts
         .segment "CODE"

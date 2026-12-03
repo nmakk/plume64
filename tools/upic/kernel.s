@@ -49,6 +49,12 @@ nmi_rti:
         rti
 
 
+nmi:    pha                             ; RESTORE : a flag for the main loop (Undo)
+        lda #1
+        sta nmi_hit
+        pla
+        rti
+
 render:
 @f1:    lda $D011
         bmi @f1
@@ -336,30 +342,6 @@ wait_frame:
         rts
 
 ; A = raster lines left before the next picture (0..53)
-lines_left:
-        io_on
-        lda $D011
-        bmi @hi
-        lda $D012
-        tax
-        io_off
-        txa
-        cmp #IRQL
-        bcs @z
-        eor #$FF                        ; IRQL - r
-        sec
-        adc #IRQL
-        rts
-@z:     lda #0                          ; inside the picture (should not happen in main code)
-        rts
-@hi:    lda $D012                       ; r = 256 + A : 312 - r + IRQL = 56 + IRQL - A
-        tax
-        io_off
-        txa
-        eor #$FF
-        sec
-        adc #56+IRQL
-        rts
 
 ; REU DMA : r0 = C64 address, r1 (+t0 bank) = REU address, r2 = length (0 < len <= 65535), A = $90 stash / $91 fetch.
 ; The transfer is cut into 2 KB pieces, each started only when it ends before the next picture, and
@@ -399,7 +381,18 @@ dma:    and #$01
         jsr lines_left
         cmp dm_l
         bcs @ok
-        jsr wait_frame
+        sec                             ; not enough : a smaller piece that fits ((lines - 3) / 2 pages), else wait
+        sbc #3
+        bcc @wf
+        lsr
+        beq @wf
+        cmp dm_n+1
+        bcs @wf
+        sta dm_n+1
+        lda #0
+        sta dm_n
+        beq @ok
+@wf:    jsr wait_frame
 @ok:    io_on
         lda r0
         sta $DF02
