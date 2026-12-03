@@ -275,6 +275,10 @@ hw_init:
         lda #$FF
         sta $D019
         sta k_held
+        lda #$FF                        ; CIA1 : port A out, port B in (the classic left port B as an output : all 0)
+        sta $DC02
+        lda #0
+        sta $DC03
         lda #$7F
         sta $DC00
         lda $D419                       ; the mouse : no jump
