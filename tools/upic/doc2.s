@@ -12,6 +12,9 @@ cl_lo:  .res 3
 cl_hi:  .res 3
 cl_g:   .res 3
         .segment "OV_DOC2"
+.scope d2r                              ; (a copy of the document reader : the copy goes without overlay calls)
+        .include "dread.inc"
+.endscope
 ; ---------------- undo ----------------
 ; header of the record at jr_base + a24 -> ug, udel, uf, uins
 u_hdr:  ad24 jr_base
@@ -714,11 +717,11 @@ copy_:  jsr has_selection
         sta r2
         lda #0
         sta r2+1
-        ocall OV_DOC, k_min
+        jsr d2r::k_min
         mvw cp_m, r2
         ld24 cl_g
         ldw r0, UBUF
-        ocall OV_DOC, dread
+        jsr d2r::dread
         lda dc_l
         bne @nf
         inc dc_l
@@ -813,14 +816,42 @@ paste_: lda cliplen
         ldy #0
         jsr add24w
         st24 ura
-        lda cliplen
+        lda cliplen                     ; left = cliplen - skip (24 bits) ; u_put in pieces of up to $F000
         sec
         sbc pa_skip
-        sta ud_n
+        sta pa_left
         lda cliplen+1
         sbc #0
-        sta ud_n+1                      ; (pastes up to 64 KB at a time)
+        sta pa_left+1
+        lda cliplen+2
+        sbc #0
+        sta pa_left+2
+@pl:    lda pa_left+2
+        bne @pb
+        lda pa_left+1
+        cmp #$F0
+        bcs @pb
+        mvw ud_n, pa_left
+        lda #0
+        sta pa_left
+        sta pa_left+1
+        beq @pp
+@pb:    ldw ud_n, $F000
+        lda pa_left+1
+        sec
+        sbc #$F0
+        sta pa_left+1
+        bcs @pp
+        dec pa_left+2
+@pp:    lda ud_n
+        ora ud_n+1
+        beq @pd
         jsr u_put
+        lda pa_left
+        ora pa_left+1
+        ora pa_left+2
+        bne @pl
+@pd:
         ld24 ugp                        ; back to the style here after it
         sb24 win_base
         mvw ua, a24
@@ -916,6 +947,7 @@ u_cont: .byte 0
 cp_m:   .word 0
 pa_here: .byte 0
 pa_skip: .byte 0
+pa_left: .res 3
 pa_pre: .byte 0
 pa_t:   .byte 0
         .segment "CODE"
