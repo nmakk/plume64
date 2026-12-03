@@ -62,7 +62,7 @@ fr_draw:
         sta t1
         lda #BOT0-FY0
         sta t2
-        lda #C_WHITE
+        lda #C_LGRY                     ; a grey face : the bevel shows
         sta t3
         lda #0
         jsr fdu::bevel

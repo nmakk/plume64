@@ -246,7 +246,6 @@ static dpos win_base;                   /* position dans le document de text[0] 
 #ifdef CMDMODE
 static unsigned char cmd_yes;                   /* parancs-mod : a Upic mar megerositette a figyelmeztetest */
 #define CMDMARK(n) POKE(0x02FF, n)              /* (nyomkovetes : a belepes szakasza) */
-#define VSNAP(k) (POKE(0x02D0 + (k), PEEK(0x0314)), POKE(0x02D1 + (k), PEEK(0x0315)))
 static unsigned char cmd_on;                    /* parancs-mod : a klasszikus kepernyon nincs dokumentum */
 static unsigned char cmd_new;                   /* a parancs uj dokumentumot hozott (new_doc futott) */
 #else
@@ -1981,6 +1980,11 @@ static unsigned char cmd_banks;                 /* parancs-mod : a REU merete (6
 #endif
 static void reu_probe_size_(void)
 {
+#ifdef CMDMODE
+    static dpos rsv;
+#else
+#define rsv 0UL
+#endif
 #ifndef CMDMODE
     static unsigned char probe, got;
 #endif
@@ -2004,18 +2008,25 @@ static void reu_probe_size_(void)
 #endif
     /* Zone d'annulation en haut du REU : bloc-notes (4 Ko), journal, octets supprimes, pile L, pile refaire.
        REU de 2 Mo ou plus : 256 Ko de journal ; plus petit : 32 Ko. */
-    if (suf_end >= 0x200000UL) { u_cap = 0x40000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0xF0000UL; }
+#ifdef CMDMODE
+    /* 26e-U : >= 4 MB, a 2 MB clipboard (the Upic reserves the same) */
+    rsv = suf_end >= 0x400000UL ? 0x1C0000UL : 0;
+#endif
+    if (suf_end >= 0x200000UL) { u_cap = 0x40000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0xF0000UL + rsv; }
     else { u_cap = 0x4000UL; l_max = 2500u; d_max = 256u; suf_end -= 0x20000UL; }
-    c_cap = u_cap;
+    c_cap = u_cap + rsv;
     jr_base = suf_end + 0x1000UL;
     r_base = jr_base + u_cap;
     l_base = r_base + u_cap;
     d_base = l_base + 3UL * l_max;
     c_base = d_base + d_max;                    /* presse-papiers */
     ix_base = c_base + c_cap;                   /* sorszam-index (a fenntartott resz vegen) */
-    ix_max = suf_end >= 0x200000UL && u_cap > 0x4000UL ? (unsigned)((suf_end + 0xF0000UL - ix_base) >> 3) : 0;
+    ix_max = suf_end >= 0x200000UL && u_cap > 0x4000UL ? (unsigned)((suf_end + 0xF0000UL + rsv - ix_base) >> 3) : 0;
     if (!ix_max) ix_go = 0;
     CMDMARK(0x45);
+#ifndef CMDMODE
+#undef rsv
+#endif
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
@@ -7615,19 +7626,19 @@ void cmd_run(void)
 {
     static dpos wb0, sl0;
     static unsigned dl0;
-    VSNAP(0);
+   
     CMDMARK(7);
     mb_raw(1, &cr, MB_A, sizeof cr);
     cmd_import();
     cmd_new = 0;
     cmd_on = 1;
-    VSNAP(2);
+   
     st_open(cr.m < 6 && cmd_what[cr.m] ? cmd_what[cr.m] : (const char *)"Working");
-    VSNAP(4);
+   
     sprites_init();                             /* a KERNAL-inditas a sprite-okat is torolte */
     mouse_hide();
     mouse_show();
-    VSNAP(6);
+   
     wb0 = win_base; sl0 = suf_len; dl0 = doclen;
     op_ok = 0;
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
@@ -7648,7 +7659,7 @@ void main(void)
     mb_raw(1, &cr, MB_A, sizeof cr);                    /* (a REU merete a reu_probe_size elott) */
     cmd_banks = cr.banks;
 #endif
-    CMDMARK(1); VSNAP(8);
+    CMDMARK(1);
     POKE(0x0291, 0x80);
     findtext[0] = 0;
 #ifdef REU
@@ -7657,29 +7668,29 @@ void main(void)
 #ifdef KBD_HU
     hu_last = 0xFF;                     /* aucune touche de la couche vue */
 #endif                            /* tampon cassette : pas remis a zero */
-    CMDMARK(2); VSNAP(10);
+    CMDMARK(2);
     gfx_init();
 #ifdef REU
     fsmall = 1;                                 /* alapertelmezett a kis betukeszlet */
     font_load(1);
 #endif
-    CMDMARK(3); VSNAP(12);
+    CMDMARK(3);
     sprites_init();
     set_theme();
     mouse_install(&mouse_def_callbacks, mouse_static_stddrv);
-    CMDMARK(4); VSNAP(14);
+    CMDMARK(4);
     mouse_show();
-    CMDMARK(0x41); VSNAP(16);
+    CMDMARK(0x41);
 #ifdef REU
     reu_on = reu_detect();
-    CMDMARK(0x42); VSNAP(18);
+    CMDMARK(0x42);
     if (reu_on) {
         reu_probe_size();
         CMDMARK(0x43);
         if (suf_end < 0x20000UL) reu_on = 0;        /* il faut au moins 256 Ko */
     }
 #endif
-    CMDMARK(5); VSNAP(20);
+    CMDMARK(5);
     new_doc();
 #ifdef REUTEST
     {   /* TESTPARAS paragraphes de 45 octets, "pNNNNNN wNN wNN ... " : verifiable sur l'hote */
@@ -7734,7 +7745,7 @@ void main(void)
     lp(0);
 #endif
 #ifdef CMDMODE
-    CMDMARK(6); VSNAP(22);
+    CMDMARK(6);
     cmd_save_sp();
     cmd_run();
     cmd_leave();

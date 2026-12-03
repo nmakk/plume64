@@ -122,6 +122,16 @@ reu_probe:
         sec
         sbc #$0F
         sta a24+2                       ; - $F0000
+        lda #0                          ; >= 4 MB : a 2 MB clipboard ($1C0000 more reserved)
+        sta rp_v
+        lda suf_end+2
+        cmp #$40
+        bcc @set
+        inc rp_v
+        lda a24+2
+        sec
+        sbc #$1C
+        sta a24+2
         jmp @set
 @small: z24 u_cap
         lda #$40
@@ -136,7 +146,12 @@ reu_probe:
 @set:   st24 suf_end
         ld24 u_cap
         st24 c_cap
-        ld24 suf_end                    ; jr_base = suf_end + $1000
+        lda rp_v
+        beq @cc
+        z24 c_cap
+        lda #$20
+        sta c_cap+2
+@cc:    ld24 suf_end                    ; jr_base = suf_end + $1000
         lda #0
         ldy #$10
         jsr add24w

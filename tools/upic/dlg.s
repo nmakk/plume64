@@ -37,7 +37,7 @@ dlg_msg:
         sta t1
         lda #DH
         sta t2
-        lda #C_WHITE
+        lda #C_LGRY                     ; a grey face : the bevel shows
         sta t3
         lda #0
         jsr dlu::bevel
