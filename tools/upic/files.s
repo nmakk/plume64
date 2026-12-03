@@ -60,7 +60,7 @@ file_cmd:
         sta $D01A
         lda #$FF
         sta $D019
-        lda $02DF                       ; the speed the machine had at start (the user's setting)
+        lda #$8F                        ; the classic at 64 MHz too
         sta $D031
         lda #$80
         sta $DE00

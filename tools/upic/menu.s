@@ -66,7 +66,7 @@ mn_open:
         mvw mn_t, r1
         jsr mn_skip                     ; to the key string
         mvw p0, p1
-        jsr mnu::utextw
+        jsr kc_w
         lda r1
         clc
         adc mn_t
@@ -333,8 +333,8 @@ mn_item:
         mvw p0, p1
         jsr mnu::utext
         jsr mn_skip
-        mvw p0, p1                      ; the key name, grey, right aligned
-        jsr mnu::utextw
+        mvw p0, p1                      ; the key : 26d key caps, right aligned
+        jsr kc_w
         lda mn_x
         clc
         adc mn_w
@@ -355,9 +355,256 @@ mn_item:
         lda g_x+1
         sbc r1+1
         sta g_x+1
-        lda #C_MGRY
-        jsr pen
-        jmp mnu::utext
+        jmp kc_draw
+
+; ---------------- key caps (26d kwid / kdraw) : rounded caps, a 3x5 font inside, '+' between them ----------------
+; the width of the key string p0 -> r1
+kc_w:   ldy #0
+        sty r1
+        sty r1+1
+        sty kc_in
+@l:     lda (p0),y
+        beq @x
+        iny
+        cmp #'+'
+        bne @c
+        lda #6
+        jsr kc_add
+        lda #0
+        sta kc_in
+        beq @l
+@c:     ldx kc_in
+        bne @c2
+        inc kc_in
+        pha
+        lda #3
+        jsr kc_add
+        pla
+@c2:    cmp #181                        ; (the left arrow : 5 pixels)
+        bne @c3
+        lda #6
+        .byte $2C
+@c3:    lda #4
+        jsr kc_add
+        jmp @l
+@x:     rts
+kc_add: clc
+        adc r1
+        sta r1
+        bcc @x
+        inc r1+1
+@x:     rts
+
+; the key string p0 at g_x, t1 (the cap's top)
+kc_draw:
+        lda #0
+        sta kc_i
+@seg:   ldy kc_i
+        lda (p0),y
+        bne @s1
+        rts
+@s1:    cmp #'+'
+        bne @cap
+        lda #C_MGRY                     ; + : 3 x 3
+        sta kc_c
+        ldx #1
+        ldy #3
+        jsr kc_px
+        ldx #2
+        jsr kc_px
+        ldx #3
+        jsr kc_px
+        ldx #2
+        ldy #2
+        jsr kc_px
+        ldy #4
+        jsr kc_px
+        inc kc_i
+        lda #6
+        jmp @adv
+@cap:   ldy kc_i                        ; the cap's width : 3 + 4 per char (6 for the arrow)
+        lda #3
+        sta kc_wd
+@cw:    lda (p0),y
+        beq @cwe
+        cmp #'+'
+        beq @cwe
+        ldx #4
+        cmp #181
+        bne @cw1
+        ldx #6
+@cw1:   txa
+        clc
+        adc kc_wd
+        sta kc_wd
+        iny
+        bne @cw
+@cwe:   lda g_x                         ; the cap : rows 1-5 full, rows 0 and 6 without the corners
+        sta r0
+        lda g_x+1
+        sta r0+1
+        lda kc_wd
+        sta r1
+        lda #0
+        sta r1+1
+        inc t1
+        lda #5
+        sta t2
+        lda #C_DGRY
+        jsr mnu::box
+        dec t1
+        incw r0
+        dec r1
+        dec r1
+        lda #1
+        sta t2
+        lda #C_DGRY
+        jsr mnu::box
+        lda t1
+        clc
+        adc #6
+        sta t1
+        lda #C_DGRY
+        jsr mnu::box
+        lda t1
+        sec
+        sbc #6
+        sta t1
+        lda #2                          ; the glyphs (white) from x + 2
+        sta kc_gx
+        lda #C_WHITE
+        sta kc_c
+@gl:    ldy kc_i
+        lda (p0),y
+        bne *+5
+        jmp @ge
+        cmp #'+'
+        bne *+5
+        jmp @ge
+        inc kc_i
+        cmp #181
+        bne @g3
+        lda #0                          ; the arrow : 5 x 5
+        sta kc_r
+@ar:    ldx kc_r
+        lda kc_arr,x
+        sta kc_b
+        lda #0
+        sta kc_cx
+@ab:    asl kc_b
+        bcc @an
+        lda kc_gx
+        clc
+        adc kc_cx
+        tax
+        ldy kc_r
+        iny
+        jsr kc_px
+@an:    inc kc_cx
+        lda kc_cx
+        cmp #5
+        bne @ab
+        inc kc_r
+        lda kc_r
+        cmp #5
+        bne @ar
+        lda #6
+        bne @gn
+@g3:    ldx #0                          ; a 3 x 5 glyph : 15 bits, row 0 first
+@gf:    cmp kg_ch,x
+        beq @gg
+        inx
+        cpx #kg_n
+        bne @gf
+        lda #4                          ; (not in the font : a gap)
+        bne @gn
+@gg:    txa
+        asl
+        tax
+        lda kg_bits,x
+        sta kc_b
+        lda kg_bits+1,x
+        sta kc_b+1
+        asl kc_b                        ; the top bit (15) is not used
+        rol kc_b+1
+        lda #1
+        sta kc_r
+@gr:    lda #0
+        sta kc_cx
+@gc:    asl kc_b
+        rol kc_b+1
+        bcc @gz
+        lda kc_gx
+        clc
+        adc kc_cx
+        tax
+        ldy kc_r
+        jsr kc_px
+@gz:    inc kc_cx
+        lda kc_cx
+        cmp #3
+        bne @gc
+        inc kc_r
+        lda kc_r
+        cmp #6
+        bne @gr
+        lda #4
+@gn:    clc
+        adc kc_gx
+        sta kc_gx
+        jmp @gl
+@ge:    lda kc_wd
+@adv:   clc
+        adc g_x
+        sta g_x
+        bcc @a2
+        inc g_x+1
+@a2:    jmp @seg
+; a pixel : g_x + X, t1 + Y, colour kc_c
+kc_px:  stx kc_t
+        sty kc_t+1
+        txa
+        clc
+        adc g_x
+        sta r0
+        lda g_x+1
+        adc #0
+        sta r0+1
+        lda kc_t+1
+        clc
+        adc t1
+        pha
+        lda t1
+        sta kc_t1
+        pla
+        sta t1
+        lda #1
+        sta r1
+        sta t2
+        lda #0
+        sta r1+1
+        lda kc_c
+        jsr mnu::box
+        lda kc_t1
+        sta t1
+        ldx kc_t
+        ldy kc_t+1
+        rts
+kg_ch:  .byte "ACDEFHILMOPRSTU123456789=N/0"
+kg_n = * - kg_ch
+kg_bits: .word $2BED, $3923, $6B6E, $79A7, $79A4, $5BED, $7497, $4927, $5FED, $2B6A, $6BA4, $6BAD, $388E, $7492, $5B6F
+        .word $2C97, $62A7, $628E, $5BC9, $798E, $39AA, $7292, $2AAA, $2ACE, $0E38, $6B6D, $12A4, $7B6F
+kc_arr: .byte $20, $40, $F8, $40, $20   ; (rows 0-4 of the arrow, 5 bits from the left)
+kc_in:  .byte 0
+kc_i:   .byte 0
+kc_c:   .byte 0
+kc_wd:  .byte 0
+kc_gx:  .byte 0
+kc_cx:  .byte 0
+kc_r:   .byte 0
+kc_b:   .word 0
+kc_t:   .word 0
+kc_t1:  .byte 0
 mn_iy:  lda mn_i                        ; t1 = MN_Y0 + 2 + i*10
         asl
         sta t1
