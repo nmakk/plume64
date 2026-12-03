@@ -21,15 +21,6 @@
 @nx:    .word 0
 start:  sei
         cld
-        .ifdef CRT                      ; the classic's KERNAL state : the real $0002-$03FF the cartridge start-up left
-        ldx #8                          ; (IOINIT, RAMTAS, RESTOR, CINT have run), into its image before anything changes it
-@ks:    lda kst_row,x
-        sta $DF02,x
-        dex
-        bpl @ks
-        lda #$90
-        sta $DF01
-        .endif
         ldx #$FF
         txs
         lda #$7F
@@ -48,9 +39,6 @@ start:  sei
         sta $01
         jmp init
 
-        .ifdef CRT
-kst_row: .byte $02, $00, $02, $00, 2, $FE, $03, 0, 0
-        .endif
 ; after INIT : clear the picture buffer (INIT itself lives in it), then the main program
 go2:    ldx #0
 @c:     lda COLHI,x
@@ -292,6 +280,7 @@ cl_rows: .byte $00, $01, $00, $01, 2, <(stub_end-swap_top), 0, 0, 0, $90
 cl_trap: .byte $4C, $D0, $02
 cl_tv:  .word $02D0
 cl_pg:  .byte 0
+kst_row: .byte $02, $00, $02, $00, 2, $FE, $03, 0, 0
         .endif
 ; the demo document to the end of the suffix (26d load_big) : suf_len = n, window empty
 load_doc0:
@@ -354,7 +343,17 @@ load_doc0:
         ldw fill_lim, FILL
         rts
 .endscope
-init:   lda $D031                       ; the machine's own speed (the classic runs at it)
+init:
+        .ifdef CRT                      ; the classic's KERNAL state : the real $0002-$03FF the cartridge start-up left
+        ldx #8                          ; (IOINIT, RAMTAS, RESTOR, CINT have run), into its image before anything changes it
+@ks:    lda ini::kst_row,x
+        sta $DF02,x
+        dex
+        bpl @ks
+        lda #$90
+        sta $DF01
+        .endif
+        lda $D031                       ; the machine's own speed (the classic runs at it)
         sta $02DF
         lda #<__BSS_RUN__               ; variables : zero
         sta p0
