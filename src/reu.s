@@ -352,8 +352,24 @@ _cmd_kinit:
         lda $0315
         sta irqs+1
 @k:     jsr $FF84               ; IOINIT
+        lda #$36                ; (az IOINIT $37-et allit : a BASIC ROM eltakarna a valtozoinkat, igy az irqs-t is)
+        sta $01
         jsr $FF8A               ; RESTOR (a vektorok a RAM-ban szemet : ez elott semmi mas KERNAL-hivas)
-        lda irqs                ; a cc65 lanca vissza : IRQInd -> a KERNAL IRQ-ja, a $0314 -> IRQStub (egerkezelo, _inp_irq)
+        jsr _nmi_off            ; RESTORE : a PlumE NMI-je
+        jsr $FFCC               ; CLRCHN
+        lda #4
+        sta $0288               ; a kepernyo lapja (RAMTAS-t nem hivunk : torolne a RAM-ot)
+        lda #0
+        sta $C6
+        jsr $FF81               ; CINT
+        sei                     ; (a lanc a vegen : a gep KERNAL-ja a CINT-ben is visszaallithatja a vektorokat)
+        lda $0314               ; (mar a csonkra mutat : nincs teendo)
+        cmp irqs
+        bne @pt
+        lda $0315
+        cmp irqs+1
+        beq @nq
+@pt:    lda irqs                ; a cc65 lanca vissza : IRQInd -> a KERNAL IRQ-ja, a $0314 -> IRQStub (egerkezelo, _inp_irq)
         sta $FB
         lda irqs+1
         sta $FC
@@ -382,13 +398,7 @@ _cmd_kinit:
         sta $0314
         lda irqs+1
         sta $0315
-@nq:    jsr _nmi_off            ; RESTORE : a PlumE NMI-je
-        jsr $FFCC               ; CLRCHN
-        lda #4
-        sta $0288               ; a kepernyo lapja (RAMTAS-t nem hivunk : torolne a RAM-ot)
-        lda #0
-        sta $C6
-        jsr $FF81               ; CINT
+@nq:    cli
         lda #$36                ; az IOINIT $37-et allit : a program a BASIC ROM alatt fut ($A000-), ezert BASIC ki
         sta $01
         rts

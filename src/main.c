@@ -246,6 +246,7 @@ static dpos win_base;                   /* position dans le document de text[0] 
 #ifdef CMDMODE
 static unsigned char cmd_yes;                   /* parancs-mod : a Upic mar megerositette a figyelmeztetest */
 #define CMDMARK(n) POKE(0x02FF, n)              /* (nyomkovetes : a belepes szakasza) */
+#define VSNAP(k) (POKE(0x02D0 + (k), PEEK(0x0314)), POKE(0x02D1 + (k), PEEK(0x0315)))
 static unsigned char cmd_on;                    /* parancs-mod : a klasszikus kepernyon nincs dokumentum */
 static unsigned char cmd_new;                   /* a parancs uj dokumentumot hozott (new_doc futott) */
 #else
@@ -7612,15 +7613,19 @@ static void cmd_export(void)
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 void cmd_run(void)
 {
+    VSNAP(0);
     CMDMARK(7);
     mb_raw(1, &cr, MB_A, sizeof cr);
     cmd_import();
     cmd_new = 0;
     cmd_on = 1;
+    VSNAP(2);
     st_open(cr.m < 6 && cmd_what[cr.m] ? cmd_what[cr.m] : (const char *)"Working");
+    VSNAP(4);
     sprites_init();                             /* a KERNAL-inditas a sprite-okat is torolte */
     mouse_hide();
     mouse_show();
+    VSNAP(6);
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
     else { CMDMARK(8); do_menu(cr.m, cr.item); }
     CMDMARK(9);
@@ -7636,7 +7641,7 @@ void main(void)
     mb_raw(1, &cr, MB_A, sizeof cr);                    /* (a REU merete a reu_probe_size elott) */
     cmd_banks = cr.banks;
 #endif
-    CMDMARK(1);
+    CMDMARK(1); VSNAP(8);
     POKE(0x0291, 0x80);
     findtext[0] = 0;
 #ifdef REU
@@ -7645,29 +7650,29 @@ void main(void)
 #ifdef KBD_HU
     hu_last = 0xFF;                     /* aucune touche de la couche vue */
 #endif                            /* tampon cassette : pas remis a zero */
-    CMDMARK(2);
+    CMDMARK(2); VSNAP(10);
     gfx_init();
 #ifdef REU
     fsmall = 1;                                 /* alapertelmezett a kis betukeszlet */
     font_load(1);
 #endif
-    CMDMARK(3);
+    CMDMARK(3); VSNAP(12);
     sprites_init();
     set_theme();
     mouse_install(&mouse_def_callbacks, mouse_static_stddrv);
-    CMDMARK(4);
+    CMDMARK(4); VSNAP(14);
     mouse_show();
-    CMDMARK(0x41);
+    CMDMARK(0x41); VSNAP(16);
 #ifdef REU
     reu_on = reu_detect();
-    CMDMARK(0x42);
+    CMDMARK(0x42); VSNAP(18);
     if (reu_on) {
         reu_probe_size();
         CMDMARK(0x43);
         if (suf_end < 0x20000UL) reu_on = 0;        /* il faut au moins 256 Ko */
     }
 #endif
-    CMDMARK(5);
+    CMDMARK(5); VSNAP(20);
     new_doc();
 #ifdef REUTEST
     {   /* TESTPARAS paragraphes de 45 octets, "pNNNNNN wNN wNN ... " : verifiable sur l'hote */
@@ -7722,7 +7727,7 @@ void main(void)
     lp(0);
 #endif
 #ifdef CMDMODE
-    CMDMARK(6);
+    CMDMARK(6); VSNAP(22);
     cmd_save_sp();
     cmd_run();
     cmd_leave();
