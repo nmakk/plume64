@@ -245,10 +245,12 @@ static dpos win_base;                   /* position dans le document de text[0] 
 /* Sauvegarde rapide : journal des modifications (dans le REU) -> fichier .bck. Le code est dans l'overlay 3. */
 #ifdef CMDMODE
 static unsigned char cmd_yes;                   /* parancs-mod : a Upic mar megerositette a figyelmeztetest */
+#define CMDMARK(n) POKE(0x02FF, n)              /* (nyomkovetes : a belepes szakasza) */
 static unsigned char cmd_on;                    /* parancs-mod : a klasszikus kepernyon nincs dokumentum */
 static unsigned char cmd_new;                   /* a parancs uj dokumentumot hozott (new_doc futott) */
 #else
 #define cmd_yes 0
+#define CMDMARK(n)
 #endif
 static unsigned char op_ok;                     /* le chargement / l'enregistrement qui vient de finir a reussi */
 static unsigned char jr_ok;                     /* un journal valide existe (le document a un fichier de base) */
@@ -1978,12 +1980,13 @@ static unsigned char cmd_banks;                 /* parancs-mod : a REU merete (6
 #endif
 static void reu_probe_size_(void)
 {
+#ifndef CMDMODE
     static unsigned char probe, got;
+#endif
     unsigned char b;
 #ifdef CMDMODE
-    b = cmd_banks;                              /* a probalgatas a kozos dokumentumba irna */
-    goto known;
-#endif
+    b = cmd_banks;                              /* a probalgatas a kozos dokumentumba irna : a meret a Upic levelebol */
+#else
     probe = 0x11;
     reu_move(0, &probe, 0UL, 1);
     for (b = 1; b; b <<= 1) {
@@ -1992,8 +1995,6 @@ static void reu_probe_size_(void)
         reu_move(1, &got, 0UL, 1);
         if (got == 0x22) break;
     }
-#ifdef CMDMODE
-known:
 #endif
     suf_end = b ? (dpos)b << 16 : 0x1000000UL;          /* taille du REU */
 #ifdef CMDMODE
@@ -2013,10 +2014,11 @@ known:
     ix_base = c_base + c_cap;                   /* sorszam-index (a fenntartott resz vegen) */
     ix_max = suf_end >= 0x200000UL && u_cap > 0x4000UL ? (unsigned)((suf_end + 0xF0000UL - ix_base) >> 3) : 0;
     if (!ix_max) ix_go = 0;
+    CMDMARK(0x45);
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static void reu_probe_size(void) { ovl_load(9); reu_probe_size_(); }
+static void reu_probe_size(void) { ovl_load(9); CMDMARK(0x44); reu_probe_size_(); }
 
 /* Entrees-sorties de fichier (canal 2 du disque, ou la SD) : sd_on choisit. */
 static unsigned char sdk(unsigned char e) { if (e) sd_bad = e; return e; }
@@ -7610,6 +7612,7 @@ static void cmd_export(void)
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 void cmd_run(void)
 {
+    CMDMARK(7);
     mb_raw(1, &cr, MB_A, sizeof cr);
     cmd_import();
     cmd_new = 0;
@@ -7619,7 +7622,8 @@ void cmd_run(void)
     mouse_hide();
     mouse_show();
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
-    else do_menu(cr.m, cr.item);
+    else { CMDMARK(8); do_menu(cr.m, cr.item); }
+    CMDMARK(9);
     mouse_hide();
     cmd_export();
 }
@@ -7632,6 +7636,7 @@ void main(void)
     mb_raw(1, &cr, MB_A, sizeof cr);                    /* (a REU merete a reu_probe_size elott) */
     cmd_banks = cr.banks;
 #endif
+    CMDMARK(1);
     POKE(0x0291, 0x80);
     findtext[0] = 0;
 #ifdef REU
@@ -7640,22 +7645,29 @@ void main(void)
 #ifdef KBD_HU
     hu_last = 0xFF;                     /* aucune touche de la couche vue */
 #endif                            /* tampon cassette : pas remis a zero */
+    CMDMARK(2);
     gfx_init();
 #ifdef REU
     fsmall = 1;                                 /* alapertelmezett a kis betukeszlet */
     font_load(1);
 #endif
+    CMDMARK(3);
     sprites_init();
     set_theme();
     mouse_install(&mouse_def_callbacks, mouse_static_stddrv);
+    CMDMARK(4);
     mouse_show();
+    CMDMARK(0x41);
 #ifdef REU
     reu_on = reu_detect();
+    CMDMARK(0x42);
     if (reu_on) {
         reu_probe_size();
+        CMDMARK(0x43);
         if (suf_end < 0x20000UL) reu_on = 0;        /* il faut au moins 256 Ko */
     }
 #endif
+    CMDMARK(5);
     new_doc();
 #ifdef REUTEST
     {   /* TESTPARAS paragraphes de 45 octets, "pNNNNNN wNN wNN ... " : verifiable sur l'hote */
@@ -7710,6 +7722,7 @@ void main(void)
     lp(0);
 #endif
 #ifdef CMDMODE
+    CMDMARK(6);
     cmd_save_sp();
     cmd_run();
     cmd_leave();

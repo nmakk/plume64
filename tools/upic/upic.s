@@ -21,6 +21,15 @@
 @nx:    .word 0
 start:  sei
         cld
+        .ifdef CRT                      ; the classic's KERNAL state : the real $0002-$03FF the cartridge start-up left
+        ldx #8                          ; (IOINIT, RAMTAS, RESTOR, CINT have run), into its image before anything changes it
+@ks:    lda kst_row,x
+        sta $DF02,x
+        dex
+        bpl @ks
+        lda #$90
+        sta $DF01
+        .endif
         ldx #$FF
         txs
         lda #$7F
@@ -39,6 +48,9 @@ start:  sei
         sta $01
         jmp init
 
+        .ifdef CRT
+kst_row: .byte $02, $00, $02, $00, 2, $FE, $03, 0, 0
+        .endif
 ; after INIT : clear the picture buffer (INIT itself lives in it), then the main program
 go2:    ldx #0
 @c:     lda COLHI,x
@@ -226,7 +238,34 @@ classic:
         rol
         sta has_cls
         beq @x
-        ldx #0                          ; bank 2 $0002-$07FF : zero (the Ultimate REU keeps the last session), the stub, the entry
+        lda #0                          ; bank 2 $0400-$07FF (the screen) : zero from a cleared page
+        tax
+@zp:    sta $0400,x
+        inx
+        bne @zp
+        lda #4
+        sta cl_pg
+@zl:    lda #0
+        sta $DF02
+        sta $DF04
+        sta $DF07
+        sta $DF09
+        sta $DF0A
+        lda #4
+        sta $DF03
+        lda cl_pg
+        sta $DF05
+        lda #2
+        sta $DF06
+        lda #1
+        sta $DF08
+        lda #$90
+        sta $DF01
+        inc cl_pg
+        lda cl_pg
+        cmp #8
+        bne @zl
+        ldx #0                          ; then the stub, the entry
 @r:     ldy #0
 @c:     lda cl_rows,x
         sta $DF02,y
@@ -237,13 +276,22 @@ classic:
         lda cl_rows,x
         sta $DF01
         inx
-        cpx #30
+        .ifdef BRKTRAP
+        cpx #40
+        .else
+        cpx #20
+        .endif
         bne @r
 @x:     rts
-cl_rows: .byte <cl_zb, >cl_zb, $02, $00, 2, $FE, $07, 0, $80, $90   ; (fixed C64 address : one zero byte)
-        .byte $00, $01, $00, $01, 2, <(stub_end-swap_top), 0, 0, 0, $90
+cl_rows: .byte $00, $01, $00, $01, 2, <(stub_end-swap_top), 0, 0, 0, $90
         .byte $06, $01, $06, $01, 3, 2, 0, 0, 0, $90
-cl_zb:  .byte 0
+        .ifdef BRKTRAP
+        .byte <cl_trap, >cl_trap, $D0, $02, 2, 3, 0, 0, 0, $90        ; (debug : BRK -> a loop at $02D0)
+        .byte <cl_tv, >cl_tv, $16, $03, 2, 2, 0, 0, 0, $90
+        .endif
+cl_trap: .byte $4C, $D0, $02
+cl_tv:  .word $02D0
+cl_pg:  .byte 0
         .endif
 ; the demo document to the end of the suffix (26d load_big) : suf_len = n, window empty
 load_doc0:
@@ -306,7 +354,9 @@ load_doc0:
         ldw fill_lim, FILL
         rts
 .endscope
-init:   lda #<__BSS_RUN__               ; variables : zero
+init:   lda $D031                       ; the machine's own speed (the classic runs at it)
+        sta $02DF
+        lda #<__BSS_RUN__               ; variables : zero
         sta p0
         lda #>__BSS_RUN__
         sta p0+1

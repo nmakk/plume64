@@ -1,9 +1,9 @@
 ; The swap stub at $0100 (bottom of the stack page), the same bytes in both RAM images : a transfer over it writes what is
 ; already there. It keeps no state but sp_sv, which travels with the Upic image.
-; $0100 swap_out  : Upic RAM ($0000-$FFFF) -> REU bank 1 ; the classic image ($0002-$FFFF) <- REU bank 2 ; its entry <- mailbox +$0106
+; $0100 swap_out  : Upic RAM ($0000-$CFFF, $E000-$FFFF) -> REU bank 1 ; the classic image ($0002-$CFFF) <- REU bank 2 ; its entry <- mailbox +$0106
 ; $0103 swap_back : the classic image -> REU bank 2 ; the Upic RAM <- bank 1 (its stack and sp_sv too) ; rts to the swap_out caller
 ; $0106 ent       : the classic entry (the first one : the cc65 start-up ; then cmd_reenter, set by the classic)
-; Each transfer is triggered through $FF00 with $01 = $34 : all 64 KB of RAM, the RAM under I/O and the ROMs included.
+; The Upic RAM under I/O ($D000-$DFFF) is saved and restored by files.s with its own DMA ($FF00 trigger).
 swap_top:
         jmp swap_out            ; $0100
         jmp swap_back           ; $0103
@@ -36,13 +36,7 @@ swrun:
         lda #0
         sta $DF09
         sta $DF0A
-        sty $DF01
-        lda #$34
-        sta $01
-        lda $FF00
-        sta $FF00
-        lda #$35
-        sta $01
+        sty $DF01               ; (immediate : I/O visible, $D000-$DFFF is not swapped)
         txa
         clc
         adc #6
@@ -60,14 +54,16 @@ swrun:
         rts
 swtab:
 rows_back:
-        .byte $80, $02,$00, $FE,$FF, 2          ; classic $0002-$FFFF -> bank 2
-        .byte $81, $00,$00, $00,$00, 1          ; Upic $0000-$FFFF <- bank 1 (length 0 : 64 KB)
+        .byte $90, $02,$00, $FE,$CF, 2          ; classic $0002-$CFFF -> bank 2
+        .byte $91, $00,$00, $00,$D0, 1          ; Upic $0000-$CFFF <- bank 1
+        .byte $91, $00,$E0, $00,$20, 1          ; Upic $E000-$FFFF <- bank 1
 rows_back_end:
         .byte 0
 rows_out:
-        .byte $80, $00,$00, $00,$00, 1
-        .byte $81, $02,$00, $FE,$FF, 2
-        .byte $81, $06,$01, $02,$00, 3          ; ent <- mailbox +$0106
+        .byte $90, $00,$00, $00,$D0, 1
+        .byte $90, $00,$E0, $00,$20, 1
+        .byte $91, $02,$00, $FE,$CF, 2
+        .byte $91, $06,$01, $02,$00, 3          ; ent <- mailbox +$0106
         .byte 0
 sp_sv:  .byte 0
 stub_end:

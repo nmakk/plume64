@@ -49,25 +49,39 @@ file_cmd:
         ldw CRB+48, UMAX
         lda #0                          ; the variables -> the record
         jsr fc_copy
-        ldx #mb_put-mb_rows             ; record and text -> the mailbox
+        ldx #mb_put-mb_rows             ; record and text -> the mailbox ; the RAM under I/O -> bank 1 $D000
         jsr fc_dma
         jsr cur_hide
         jsr ptr_hide
-        sei                             ; the classic : 1 MHz, no Upic interrupt, the cartridge off, I/O visible
+        sei                             ; the classic : I/O visible (first !), 1 MHz, no Upic interrupt, the cartridge off
+        lda #$35
+        sta $01
         lda #0
         sta $D01A
         lda #$FF
         sta $D019
-        lda #0
+        lda $02DF                       ; the speed the machine had at start (the user's setting)
         sta $D031
         lda #$80
         sta $DE00
         lda #$35
         sta $01
+        lda #$7F                        ; both CIAs : no interrupt, timers stopped (a running CIA2 timer gave an NMI storm)
+        sta $DC0D
+        sta $DD0D
+        lda #0
+        sta $DC0E
+        sta $DC0F
+        sta $DD0E
+        sta $DD0F
+        lda $DC0D
+        lda $DD0D
         jsr $0100
         jsr hw_init                     ; back : the Upic hardware state again (I = 1, $01 = $35)
         io_off
         cli
+        ldx #mb_dio-mb_rows             ; the RAM under I/O back (the classic may have used it)
+        jsr fc_dma
         ldx #mb_get-mb_rows             ; the record <- the mailbox
         jsr fc_dma
         lda #1                          ; the record -> the variables
@@ -195,9 +209,14 @@ fc_dma:
         sta r1
         lda mb_rows+4,x
         sta r1+1
-        lda #3
+        lda #3                          ; (commands $80 / $81 : bank 1, as $90 / $91)
         sta t0
-        lda mb_rows+5,x
+        lda fc_c
+        and #$10
+        bne @b3
+        lda #1
+        sta t0
+@b3:    lda mb_rows+5,x
         sta r2
         lda mb_rows+6,x
         sta r2+1
@@ -222,6 +241,11 @@ mb_put: .byte $90
         .word CRB, $0000, CR_LEN
         .byte $90
         .word TEXT, $1000, 0
+        .byte $80
+        .word $D000, $D000, $1000       ; (bank 1 : see fc_dma)
+        .byte 0
+mb_dio: .byte $81
+        .word $D000, $D000, $1000
         .byte 0
 mb_get: .byte $91
         .word CRB, $0000, CR_LEN

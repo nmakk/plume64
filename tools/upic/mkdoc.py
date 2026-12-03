@@ -38,7 +38,7 @@ t("Árvíztűrő tükörfúrógép, ÁRVÍZTŰRŐ TÜKÖRFÚRÓGÉP: accented le
   "except on the last line of the paragraph, which stays flush left as it should.\n\n")
 out.append(RIG); t("Right aligned line\n")
 out.append(CEN); t("Centred line\n\n")
-for k in range(1, 80):
+for k in range(1, 76):
     t("Line %d of the scrolling test. The quick brown fox jumps over the lazy dog.\n" % k)
     if k % 25 == 0:
         m(B); t("Section %d" % (k // 25)); m(0); t("\n")

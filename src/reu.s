@@ -357,6 +357,14 @@ _cmd_kinit:
         sta $FB
         lda irqs+1
         sta $FC
+        ldy #0                  ; (csak ha az tenyleg az IRQStub : cld / jsr / jmp)
+        lda ($FB),y
+        cmp #$D8
+        bne @nq
+        ldy #4
+        lda ($FB),y
+        cmp #$4C
+        bne @nq
         ldy #5
         lda ($FB),y
         tax
@@ -374,7 +382,7 @@ _cmd_kinit:
         sta $0314
         lda irqs+1
         sta $0315
-        jsr _nmi_off            ; RESTORE : a PlumE NMI-je
+@nq:    jsr _nmi_off            ; RESTORE : a PlumE NMI-je
         jsr $FFCC               ; CLRCHN
         lda #4
         sta $0288               ; a kepernyo lapja (RAMTAS-t nem hivunk : torolne a RAM-ot)

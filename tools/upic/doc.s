@@ -5,6 +5,8 @@
 ; ======================================================================================
 ROOM    = 400                   ; free room kept in the window
 FILL    = MAXDOC-ROOM-200       ; fill after a slide
+BKLIM   = MAXDOC-ROOM-8         ; slide_back : the fill limit with such a piece
+BKCH    = 512                   ; slide_back : the piece of a too long paragraph
 STEP    = 384                   ; minimum chunk that leaves the window
 VISIBLE = NSLOT
 FBUF    = NEWBUF                ; read buffer, 192 bytes (relayout's buffer : not used at the same time)
@@ -541,6 +543,9 @@ sf_l:   .byte 0
 
 ; towards the start : the paragraph before the window comes back, the bottom leaves if needed
 slide_back:
+        lda #0
+        sta bk_lp
+        ldw bk_lim, FILL+1              ; the cut limit (+1) : FILL, or BKLIM for a piece of a long paragraph
         lda win_base
         ora win_base+1
         ora win_base+2
@@ -557,7 +562,7 @@ slide_back:
         jsr sub24
         lda a24+2
         beq *+5
-        jmp @x
+        jmp @long
         lda a24
         ora a24+1
         bne *+5
@@ -566,9 +571,78 @@ slide_back:
         cmp #<(FILL+1)
         lda a24+1
         sbc #>(FILL+1)
-        bcc *+5
+        bcs *+5
+        jmp @ok0
+@long:  lda bk_lp                       ; a paragraph too long for the room : a piece that fits under the screen
+        beq *+5
         jmp @x
-        mvw bk_len, a24
+        inc bk_lp
+        ldw bk_lim, BKLIM+1
+        jsr view_top                    ; room = FILL - lstart[top + VISIBLE + 2] (the cut stays below the screen)
+        clc
+        adc #VISIBLE+2
+        tax
+        cpx nlines
+        bcc @rm
+        ldx nlines
+@rm:    lda #<(BKLIM-32)               ; (here the cut may leave the window fuller than FILL)
+        sec
+        sbc LSL,x
+        sta bk_len
+        lda #>(BKLIM-32)
+        sbc LSH,x
+        sta bk_len+1
+        bcs *+5
+        jmp @x
+        lda bk_len+1                    ; piece = min(BKCH, room)
+        cmp #>BKCH
+        bcc @pc
+        ldw bk_len, BKCH
+@pc:    lda bk_len+1
+        bne @p2
+        lda bk_len
+        cmp #32
+        bcs *+5
+        jmp @x
+@p2:    lda win_base+2                  ; (win_base < piece : from 0)
+        bne @p4
+        lda win_base
+        cmp bk_len
+        lda win_base+1
+        sbc bk_len+1
+        bcs @p4
+        z24 a24
+        jmp @p3
+@p4:    ld24 win_base
+        lda bk_len
+        ldy bk_len+1
+        jsr sub24w
+@p3:    st24 bk_s0
+        lda a24
+        ora a24+1
+        ora a24+2
+        beq @fz
+        ldw r0, FBUF
+        ldw r2, 64
+        jsr dread
+        ldy #0
+@sp:    lda FBUF,y
+        cmp #' '
+        beq @fs
+        iny
+        cpy #64
+        bne @sp
+        ldy #$FF
+@fs:    iny
+        ld24 bk_s0
+        tya
+        ldy #0
+        jsr add24w
+        st24 bk_s0
+@fz:    ld24 win_base
+        ldx #(bk_s0-V24)
+        jsr sub24
+@ok0:   mvw bk_len, a24
         ldx #(bk_s0-V24)
         jsr l24
         jsr style_at
@@ -579,8 +653,8 @@ slide_back:
         tax
         lda doclen+1
         adc bk_len+1
-        cpx #<(FILL+1)
-        sbc #>(FILL+1)
+        cpx bk_lim
+        sbc bk_lim+1
         bcc @room
         ldx nlines
 @ct:    txa
@@ -591,8 +665,8 @@ slide_back:
         tay
         lda LSH,x
         adc bk_len+1
-        cpy #<(FILL+1)
-        sbc #>(FILL+1)
+        cpy bk_lim
+        sbc bk_lim+1
         bcc @ctd
         dex
         jmp @ct
@@ -603,7 +677,7 @@ slide_back:
         cmp bk_t
         beq @ok
         bcc *+5
-        jmp @x
+        jmp @long
 @ok:    ldx bk_t
         jsr cut_tail
 @room:  lda bk_len                      ; the window moves up by len
@@ -690,12 +764,18 @@ slide_back:
         dex
 @d0:    ldy bk_np
         iny
-        jsr draw_lines
+        lda bk_lp                       ; a piece of a long paragraph : the paragraph flowed again, all of the view
+        beq @dl
+        ldx #0
+        ldy nlines
+@dl:    jsr draw_lines
         jmp trim_lines
 @x:     rts
 bk_len: .word 0
 bk_st:  .byte 0
 bk_t:   .byte 0
+bk_lp:  .byte 0
+bk_lim: .word 0
 bk_np:  .byte 0
 ; lbase += A / -= A (mod NSLOT)
 lb_add: jsr mod22
