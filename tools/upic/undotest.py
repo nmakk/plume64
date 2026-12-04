@@ -85,4 +85,13 @@ for k in range(1, len(states)):                   # and redo
         if ram[L['ovl_cur']] == 7: key('RET'); break
         if doc() == states[k]: break
     check('redo to state %d (%d steps)' % (k, t + 1), states[k])
+if BIG:                                          # the window slid by scrolling : xxx near its end, undone (redraw)
+    e.keys = {K['DOWN']}
+    for _ in range(40): e.run_frames(25)
+    e.keys = set(); settle(200); key('RIGHT', n=6)
+    d0 = doc()
+    for ch in 'xxx': e.press([K['x']]); e.run_frames(3)
+    settle(60); check('xxx after a long scroll', doc())
+    for k in range(3): key('z', 'CTRL'); check('ctrl+z %d after the scroll' % k, doc())
+    check('xxx undone', d0)
 print('failures:', fails)

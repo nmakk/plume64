@@ -213,6 +213,9 @@ u_end:  lda #0
         jsr clamp_vt
         mvw vp, vt
         jsr set_r0
+        ocall OV_DOC, maybe_slide       ; the window round the new view first : then all of it drawn once
+        mvw vp, vt
+        jsr set_r0
         jsr draw_view
         jsr cursor_moved
         uidirty UI_STAT|UI_THUMB
