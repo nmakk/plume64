@@ -4,7 +4,9 @@
 # needs the scratchpad venv with py65 : PY=... or the default below
 set -u
 cd "$(dirname "$0")"
-PY=${PY:-/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad/emu/bin/python}
+S=/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad
+[ -x $S/pypyenv/bin/python ] && DEFPY=$S/pypyenv/bin/python || DEFPY=$S/emu/bin/python     # PyPy when there (2-3x faster)
+PY=${PY:-$DEFPY}
 OUT=${TMPDIR:-/tmp}/upic-regress
 rm -rf "$OUT"; mkdir -p "$OUT"
 ./build.sh >/dev/null 2>"$OUT/build.err" || { cat "$OUT/build.err"; echo "BUILD FAILED"; exit 1; }

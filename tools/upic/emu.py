@@ -133,21 +133,23 @@ class Emu:
         self.keys = set(keys); self.run_frames(hold)
         self.keys = set(); self.run_frames(idle)
     def indices(self):
+        """the picture as colour indices (256 x 384), built in a bytearray (fast in CPython and PyPy alike)"""
         import numpy as np
         ram = self.mem.ram
         s16 = ram[0xF3]
         colhi = ram[0x200:0x200 + COLS]
-        a = np.full((256, 384), 11, dtype=np.uint8)
+        buf = bytearray(b'\x0b' * (256 * 384))
+        fixed = [colhi[c] * 256 for c in range(COLS)]
         for sy in range(256):
             if sy < TOPB or sy >= BOT0: br = sy
             else:
                 br = s16 + (sy - TOPB)
                 if br >= RING0 + RR: br -= RR
+            o = sy * 384 + OFF
             for c in range(COLS):
-                row = sy if c >= FIXC else br
-                b = ram[colhi[c] * 256 + row]
-                a[sy, OFF + 2 * c] = b & 15; a[sy, OFF + 2 * c + 1] = b >> 4
-        return a
+                b = ram[fixed[c] + (sy if c >= FIXC else br)]
+                buf[o] = b & 15; buf[o + 1] = b >> 4; o += 2
+        return np.frombuffer(bytes(buf), dtype=np.uint8).reshape(256, 384).copy()
     def snapshot(self, name, scale=2):
         a = self.indices()
         im = Image.new('RGB', (384, 256))

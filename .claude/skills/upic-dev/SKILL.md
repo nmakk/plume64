@@ -16,7 +16,7 @@ Talk to the user in Hungarian; commits and docs in English.
 2. **Reproduce first** in the emulator: a small script built on `menutest.py` / `aligntest.py` (they load a
    document through the simulated classic). Put scratch scripts in the scratchpad `dbg/` folder, not in the repo.
 3. **Fix**, then `./build.sh` (prints the segment map; check that nothing overflows).
-4. **Regression**: `tools/upic/regress.sh` (all tests in parallel, about 10 min; `quick` skips the long REU ones).
+4. **Regression**: `tools/upic/regress.sh` (all tests in parallel, about 1 min with PyPy; `quick` skips the long REU ones).
    Every line must say `ok`. A new feature gets a test script in the repo and a line in `regress.sh`.
 5. **Hardware**: `tools/upic/hwload.sh` builds the CRT, runs `filetest.py`, resets the machine and starts it.
    Screenshots: `grab.py` (VIC stream) ; keys: write `$02E0 = matrix index + 1, $02E1 = modifiers` over REST
@@ -25,7 +25,10 @@ Talk to the user in Hungarian; commits and docs in English.
 
 ## Tools
 
-- Python with py65: the scratchpad venv `.../scratchpad/emu/bin/python` (system python3 has no py65).
+- Python with py65: PyPy venv `.../scratchpad/pypyenv/bin/python` (brew pypy3.11; the scripts pick it), CPython venv
+  `.../scratchpad/emu/bin/python` as fallback (system python3 has no py65).
+- The emulator starts with junk RAM (as the machine after a reset; `UEMU_CLEAN=1` for zeroes, `UEMU_SEED=n`) and
+  fast-forwards `wait_frame` to the raster IRQ.
 - `emu.py`: the emulator (`e.press`, `e.run_frames`, `e.indices()`, `e.snapshot`), labels in `emu.lbl`.
 - Tests: `edtest.py`, `slidetest.py`, `menutest.py N [sel]`, `bdeltest.py SIZE`, `aligntest.py SIZE`,
   `ixtest.py SIZE`, `filetest.py` (after `mkcart.sh`).
