@@ -15,7 +15,7 @@ prg = open(prg_path, "rb").read()
 if prg[:2] != b"\x01\x08":
     sys.exit("le programme doit se charger en $0801")
 body = prg[2:]
-if 0x0801 + len(body) > 0xC000:
+if 0x0801 + len(body) > 0xD000:             # (the loader copies under the ROMs ; I/O from $D000)
     sys.exit("programme trop grand")
 
 # type materiel 32 = EasyFlash (EXROM 1, GAME 0) ; 19 = Magic Desk (EXROM 0, GAME 1)

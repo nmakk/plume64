@@ -7,8 +7,10 @@ ULT=${ULT:-192.168.0.158}
 PY=${PY:-/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad/emu/bin/python}
 CRT=../../build/plume-upic-hu.crt
 if [ "${1:-}" != nobuild ]; then
-    ./mkcart.sh | tail -1
-    timeout 900 "$PY" filetest.py | tail -1
+    ./mkcart.sh >/tmp/upic-mkcart.log 2>&1 || { tail -5 /tmp/upic-mkcart.log; echo "MKCART FAILED"; exit 1; }
+    tail -1 /tmp/upic-mkcart.log
+    timeout 900 "$PY" filetest.py >/tmp/upic-filetest.log 2>&1 || { tail -5 /tmp/upic-filetest.log; echo "FILETEST FAILED"; exit 1; }
+    tail -1 /tmp/upic-filetest.log
 fi
 curl -s -m 5 -X PUT "http://$ULT/v1/machine:reset" >/dev/null
 sleep 3
