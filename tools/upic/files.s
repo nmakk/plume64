@@ -118,9 +118,12 @@ file_cmd:
         cmp #4
         bcc @nd
 @kp:    jmp fc_keep
-@nd:    jsr jr_clear                    ; a new document : an empty journal (26d new_doc : jr_ok = 0, jr_clear)
-        lda #0
+@nd:    lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
+        pha                             ; load : 1, the file is the base ; New : 0) - quick save and .bck need it
+        jsr jr_clear
+        pla
         sta jr_ok
+        lda #0
         sta jr_blk
         sta jr_off
         lda #0                          ; the line count : from the start ; the line index again
