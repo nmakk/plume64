@@ -5752,7 +5752,7 @@ static void rq_sizes_(void)                    /* a LATHATO SD-fajlok merete (az
         info_i = 0;
         return;
     }
-    strcpy(sd_tmp, SD_NAME);                    /* a dokumentum sajat neve */
+    SD_NAME[127] = 0; strcpy(sd_tmp, SD_NAME);                    /* a dokumentum sajat neve */
     pc = PEEK(0xCB00);
     POKE(0xCB00, 0);                             /* a konyvtar mar be van allitva : nincs ujabb chdir */
     for (r = 0; r < nfiles; ++r) if (!fsize[r]) size_one(r);
@@ -5764,7 +5764,7 @@ static void info_step_(void)                   /* az FTP-lista kovetkezo sora : 
 {
     unsigned char r = info_i++, pc;
     if (fsize[r] != 0xFFFC) return;
-    strcpy(sd_tmp, SD_NAME);
+    SD_NAME[127] = 0; strcpy(sd_tmp, SD_NAME);
     pc = PEEK(0xCB00);
     POKE(0xCB00, 0);
     size_one(r);
@@ -5788,7 +5788,7 @@ static void rq_bck_(void)                      /* melyik listabeli fajlnak van .
     memset(fbck, 0, MAXFILES);
     if (!pk_btn) return;
     ftp = sd_pk && lp_ftp();
-    if (sd_pk) strcpy(sd_tmp, SD_NAME);           /* a dokumentum neve: a vegen visszaall (FTP-nel az rq_sizes_ nem mentette el, a regi sd_tmp tartalom - a nev-atalakito puffer - irta felul az SD_NAME-et, es a Save azt a fajlt irta) */
+    if (sd_pk) { SD_NAME[127] = 0; strcpy(sd_tmp, SD_NAME); }    /* (lezarva : nem lezart SD_NAME eseten a masolas tulirta az sbuf-ot, a visszamasolas a modul kodjat $C700-tol) a dokumentum neve: a vegen visszaall (FTP-nel az rq_sizes_ nem mentette el, a regi sd_tmp tartalom - a nev-atalakito puffer - irta felul az SD_NAME-et, es a Save azt a fajlt irta) */
     if (sd_pk) POKE(0xCB00, 0);                 /* a konyvtar mar be van allitva : nincs ujabb chdir */
     for (i = 0; i < nfiles; ++i) {
         if (sd_pk && fsize[i] >= 0xFFFD) continue;

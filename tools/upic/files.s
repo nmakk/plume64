@@ -35,7 +35,8 @@ file_cmd:
         lda dm_res
         bne @go
         rts
-@go:    ldx #CR_LEN-1                   ; the record
+@go:    ocall OV_IX, led_stop           ; a LED command half done on the UCI : aborted (the classic reads directories there)
+        ldx #CR_LEN-1                   ; the record
         lda #0
 @z:     sta CRB,x
         dex

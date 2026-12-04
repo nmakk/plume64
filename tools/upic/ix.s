@@ -495,6 +495,18 @@ UCI_ST  = $DF1C                         ; status (read) / control (write)
 UCI_CMD = $DF1D                         ; command bytes (write) ; $C9 read : an Ultimate
 UCI_RSP = $DF1E
 UCI_STD = $DF1F
+led_stop:                               ; before the classic : no LED command left on the UCI (done again later)
+        lda le_st
+        beq @x
+        io_on
+        lda #4                          ; abort
+        sta UCI_ST
+        io_off
+        lda #0
+        sta le_st
+        lda #1
+        sta led_go
+@x:     rts
 led_tick:
         lda le_dead
         beq @a
