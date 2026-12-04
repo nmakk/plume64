@@ -469,8 +469,7 @@ ms_sbar:
 @pw:    jsr need_slide                  ; the window keeps up with the glide
         bcc @pt
         jsr d_maybe_slide_c
-@pt:    jsr sb_ui
-        jsr tick
+@pt:    jsr tick
         lda m_btn
         beq @x
         lda vp
@@ -479,7 +478,11 @@ ms_sbar:
         lda vp+1
         cmp vt+1
         bne @pw
-        dec sb_c
+        lda sb_c                        ; arrived : the knob and the line number once (at the end of the slow-down)
+        cmp sb_wt
+        bne @pa
+        jsr sb_uin
+@pa:    dec sb_c
         bne @pw
         lda #4
         sta sb_wt
@@ -523,10 +526,10 @@ ms_sbar:
 ; every 16th frame : the knob and the line number (only what changed ; no font loads)
 sb_ui:  lda zr_frm
         and #15
-        bne @x
-        uidirty UI_STAT
+        bne sb_x
+sb_uin: uidirty UI_STAT                 ; (now)
         ocall OV_UI, ui_thumbs
-@x:     rts
+sb_x:   rts
 sb_off: .byte 0
 sb_dn:  .byte 0
 sb_wt:  .byte 0

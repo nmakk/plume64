@@ -21,6 +21,7 @@ RING0, BOT0 = TOPB, TOPB + RR
 OFF = (384 - 2 * COLS) // 2
 CPL = 4064                      # cycles per raster line at 64 MHz
 FIRST = 28; IRQL = FIRST - 3
+WF_LOOP = lbl['wait_frame'] + 2   # its cmp zr_frm / beq loop
 PAL = [(0,0,0),(255,255,255),(136,57,50),(103,182,189),(139,63,150),(85,160,73),(64,49,141),(191,206,114),
        (139,84,41),(87,66,0),(184,105,98),(80,80,80),(120,120,120),(148,224,137),(120,105,196),(159,159,159)]
 
@@ -30,12 +31,15 @@ class Mem:
     def _io(self, a):
         return 0xD000 <= a <= 0xDFFF and (self.ram[1] & 3) != 0 and (self.ram[1] & 4)
     def __getitem__(self, a):
-        if isinstance(a, slice): return [self[i] for i in range(*a.indices(65536))]
+        try:
+            if a < 0xD000 or a >= 0xE000: return self.ram[a]          # (the fast way : plain RAM)
+        except TypeError:
+            return [self[i] for i in range(*a.indices(65536))]
         if self._io(a): return self.e.io_read(a)
         return self.ram[a]
     def __setitem__(self, a, v):
         v &= 255
-        if self._io(a): self.e.io_write(a, v); return
+        if 0xD000 <= a < 0xE000 and self._io(a): self.e.io_write(a, v); return
         self.ram[a] = v
         if a == 0xFF00 and self.e.reu_armed: self.e.reu_go()
 
@@ -56,6 +60,7 @@ class Emu:
         self.dc00 = 0xFF; self.irq_pending = False; self.last_line = 0
         self.mem.ram[1] = 0x37
         self.mpu.pc = lbl['start']; self.mpu.sp = 0xFF
+        self.nirq = IRQL * CPL                   # the cycle count where the next raster IRQ line starts
         self.frames = 0
     # raster from the cycle counter
     def line(self): return (self.mpu.processorCycles // CPL) % 312
@@ -87,6 +92,11 @@ class Emu:
         g = lambda i: self.mem.io[0xF00 + i]
         cmd = g(1); c64 = g(2) | g(3) << 8; ra = g(4) | g(5) << 8 | g(6) << 16; n = g(7) | g(8) << 8 or 65536
         fix = g(0xA) & 0x80
+        io_vis = (self.mem.ram[1] & 3) != 0 and (self.mem.ram[1] & 4)
+        if not fix and c64 + n <= 0x10000 and ra + n <= 0x1000000 and (not io_vis or c64 + n <= 0xD000 or c64 >= 0xE000):
+            if cmd & 3 == 0: self.reu[ra:ra + n] = self.mem.ram[c64:c64 + n]          # (plain RAM : a slice)
+            elif cmd & 3 == 1: self.mem.ram[c64:c64 + n] = self.reu[ra:ra + n]
+            return
         for i in range(n):
             ca = c64 if fix else (c64 + i) & 0xFFFF
             if cmd & 3 == 0: self.reu[(ra + i) & 0xFFFFFF] = self.mem[ca]
@@ -98,10 +108,13 @@ class Emu:
             m.pc = (m.memory[m.sp + 0x101] | m.memory[m.sp + 0x102] << 8) + 1
             m.sp = (m.sp + 2) & 255
             return
-        ln = self.line()
-        if ln == IRQL and self.last_line != IRQL and (self.mem.io[0x1A] & 1):
-            self.irq_pending = True
-        self.last_line = ln
+        if m.pc == WF_LOOP and m.a == self.mem.ram[0xF5] and not (m.p & m.INTERRUPT) and (self.mem.io[0x1A] & 1):
+            # wait_frame's loop (cmp zr_frm / beq) : straight to the raster IRQ line, the timing as if it had looped
+            if m.processorCycles < self.nirq: m.processorCycles = self.nirq
+        if m.processorCycles >= self.nirq:      # the start of the IRQ line passed (the edge, as before by line)
+            if self.mem.io[0x1A] & 1: self.irq_pending = True
+            fr = 312 * CPL
+            self.nirq += fr * ((m.processorCycles - self.nirq) // fr + 1)
         if self.irq_pending and not (m.p & m.INTERRUPT):
             self.irq_pending = False
             m.irq(); return
