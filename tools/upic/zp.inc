@@ -83,6 +83,7 @@ fm_s:    .res 1                 ; its scale (shifts), the bar length, the part s
 fm_t8:   .res 1
 fm_rm:   .res 1
 fm_dn:   .res 1
+fm_vec:  .res 2
 led_go:  .res 1                 ; the case LEDs : something may be to set (theme, unsaved changes, start)
 led_th:  .res 1                 ;   the theme they show ($FF : none yet)
 led_kb:  .res 1                 ;   the keyboard light : 1 on (unsaved changes), $FF : not set yet

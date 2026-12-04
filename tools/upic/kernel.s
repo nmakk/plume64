@@ -35,7 +35,7 @@ irq:    pha
         .endif
         lda dm_fast
         beq @rn
-        jsr fm_bar
+        jsr fm_cl
         jmp @in
 @rn:    jsr render
 @in:    jsr input
@@ -52,6 +52,8 @@ irq:    pha
 nmi_rti:
         rti
 
+
+fm_cl:  jmp (fm_vec)
 
 nmi:    pha                             ; RESTORE : a flag for the main loop (Undo)
         lda #1

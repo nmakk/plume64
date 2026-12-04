@@ -21,6 +21,9 @@ FBH     = 13
 .scope fdr
         .include "dread.inc"
 .endscope
+.scope fmb
+        .include "fmbar.inc"
+.endscope
 
 ; Edit -> Find... (CTRL+F) : the window until Cancel / RUN/STOP ; the buttons act and the window comes back
 find_dialog:
@@ -515,7 +518,7 @@ fr_back400:
 
 ; search [fr_from, fr_to) in pieces of FBN bytes with an overlap of FBN/2 -> fms, fme (C = 1 found)
 FPC     = 192                   ; a step ; the piece read is 2 * FPC capped at 256 (the find text fits the overlap)
-FRBUF   = $CE00                 ; (above the overlay's code, not part of its image)
+FRBUF   = $CF00                 ; (above the overlay's code, not part of its image)
 find_range:
         ld24 win_base                   ; to = min(to, total)
         lda doclen
@@ -539,12 +542,19 @@ find_range:
         sta fr_f1
 @f:     ld24 fr_from                    ; g = from
         st24 fr_g
+        ld24 fr_to                      ; over 100 KB to search : the fast way with the bar
+        sb24 fr_from
+        jsr fmb::fm_ta
 @l:     ld24 fr_g                       ; g < to ?
         cp24 fr_to
         bcc @rd
+        jsr fr_fe
         clc
         rts
-@rd:    ld24 fr_tot                     ; n = min(2 * FPC, tot - g)
+@rd:    ld24 fr_to
+        sb24 fr_g
+        jsr fmb::fm_sa
+        ld24 fr_tot                     ; n = min(2 * FPC, tot - g)
         sb24 fr_g
         lda #255                        ; (an 8-bit index)
         sta r2
@@ -612,6 +622,7 @@ find_range:
         ldy #0
         jsr add24w
         st24 fme
+        jsr fr_fe
         sec
         rts
 @ni:    ldx fr_i
@@ -623,6 +634,9 @@ find_range:
         jsr add24w
         st24 fr_g
         jmp @l
+fr_fe:  lda #0                          ; (the fast way off : the picture back)
+        sta dm_fast
+        rts
 fr_f0:  .byte 0
 fr_f1:  .byte 0
 fr_ct:  .byte 0
