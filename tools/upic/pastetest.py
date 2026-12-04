@@ -22,4 +22,12 @@ for _ in range(400):
     e.run_frames(10)
     if ram[L['quiet']] == 0 and ram[L['ovl_cur']] != 10: break
 settle(80); check('redo (twice)', body + body)
+key('z', 'CTRL')                                 # back once more, then once too many : Nothing to undo
+for _ in range(400):
+    e.run_frames(10)
+    if ram[L['quiet']] == 0 and ram[L['ovl_cur']] != 10: break
+settle(80); check('undo again (once)', body)
+key('z', 'CTRL')
+if ram[L['ovl_cur']] == 7: e.press([K['RET']]); settle(60); e.run_frames(40)
+check('after nothing to undo', body)
 print('failures:', fails)
