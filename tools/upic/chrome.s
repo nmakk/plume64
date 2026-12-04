@@ -131,12 +131,17 @@ ch_t:   .byte 0
 ui_thumbs:
         lda ui_dirty
         and #UI_THUMB
-        beq @x
+        beq @s
         jsr draw_thumb
-        lda ui_dirty
-        and #$FF-UI_THUMB
+@s:     lda ui_dirty                    ; and the line number (drawn only if it changed)
+        and #UI_STAT
+        beq @c
+        jsr draw_status
+        jsr font_restore
+@c:     lda ui_dirty
+        and #$FF-UI_THUMB-UI_STAT
         sta ui_dirty
-@x:     rts
+        rts
 ; requested parts of the chrome (ui_dirty)
 ui_refresh:
         lda ui_dirty
@@ -168,6 +173,8 @@ draw_chrome:
         lda #$FF                        ; (all of them, whatever was shown)
         sta tb_shown
         jsr draw_tools
+        lda #1                          ; (all the fields, with their frames)
+        sta st_force
         jsr draw_status
         jsr font_restore
         jmp draw_thumb
@@ -456,50 +463,129 @@ tool_state:
 
 ; ---------------- status fields (26d draw_status) ----------------
 draw_status:
-        ldw r0, 4                       ; Line [~]n[/total]
+        mvw r0, cursor                  ; Line [~]n[/total] : only when it changed, only the number (no flicker)
+        jsr line_of
+        inx
+        stx a24
+        lda #0
+        sta a24+1
+        sta a24+2
+        ad24 lines_before
+        ldx #2
+@c1:    lda a24,x
+        sta sv_new,x
+        lda ix_tot,x
+        sta sv_new+4,x
+        dex
+        bpl @c1
+        lda lines_exact
+        sta sv_new+3
+        lda st_force
+        bne @f1
+        ldx #6
+@k1:    lda sv_new,x
+        cmp sv_line,x
+        bne @f1
+        dex
+        bpl @k1
+        jmp @s2
+@f1:    ldx #6
+@p1:    lda sv_new,x
+        sta sv_line,x
+        dex
+        bpl @p1
+        lda st_force
+        beq @n1
+        ldw r0, 4                       ; the field and its label (only with the frame)
         ldw r1, 110
         jsr st_field
         ldw p0, s_line
         jsr utext
-        lda lines_exact
+        mvw st_nx, g_x
+        jmp @d1
+@n1:    mvw r0, st_nx                   ; the number area only
+        lda #<113
+        sec
+        sbc st_nx
+        sta r1
+        lda #>113
+        sbc st_nx+1
+        sta r1+1
+        jsr st_clear
+@d1:    lda sv_line+3
         bne @ex
         ldw p0, s_tilde
         jsr utext
-@ex:    mvw r0, cursor
-        jsr line_of
-        inx
-        txa
-        ldy #0
-        sty a24+2
-        sta a24
-        sty a24+1
-        ad24 lines_before
+@ex:    ldx #2
+@l1:    lda sv_line,x
+        sta a24,x
+        dex
+        bpl @l1
         jsr putnum24
-        lda ix_tot                      ; the total, once the line index has got to the end
-        ora ix_tot+1
-        ora ix_tot+2
-        beq @nt
+        lda sv_line+4                   ; the total, once the line index has got to the end
+        ora sv_line+5
+        ora sv_line+6
+        beq @s2
         ldw p0, s_slash
         jsr utext
-        lda ix_tot
-        sta a24
-        lda ix_tot+1
-        sta a24+1
-        lda ix_tot+2
-        sta a24+2
+        ldx #2
+@l2:    lda sv_line+4,x
+        sta a24,x
+        dex
+        bpl @l2
         jsr putnum24
-@nt:    ldw r0, 116                     ; total characters (markers included, as 26d)
-        ldw r1, 72
-        jsr st_field
-        ld24 win_base
+@s2:    ld24 win_base                   ; total characters (markers included, as 26d) : the same way
         lda doclen
         ldy doclen+1
         jsr add24w
         ad24 suf_len
+        lda st_force
+        bne @f2
+        ldx #2
+@k2:    lda a24,x
+        cmp sv_chr,x
+        bne @f2
+        dex
+        bpl @k2
+        jmp @s3
+@f2:    ldx #2
+@p2:    lda a24,x
+        sta sv_chr,x
+        dex
+        bpl @p2
+        lda st_force
+        beq @n2
+        ldw r0, 116
+        ldw r1, 72
+        jsr st_field
+        mvw st_cx, g_x
+        jmp @d2
+@n2:    mvw r0, st_cx
+        lda #<187
+        sec
+        sbc st_cx
+        sta r1
+        lda #>187
+        sbc st_cx+1
+        sta r1+1
+        jsr st_clear
+@d2:    ldx #2
+@l3:    lda sv_chr,x
+        sta a24,x
+        dex
+        bpl @l3
         jsr putnum24
         ldw p0, s_chars
         jsr utext
-        ldw r0, 2*FIXC-48               ; I / O and HUN / C64 (as 26d's Hungarian edition)
+@s3:    lda overwrite                   ; I / O and HUN / C64 (as 26d's Hungarian edition) : on a change
+        asl
+        ora hun_on
+        cmp sv_mode
+        bne @f3
+        lda st_force
+        beq @x
+@f3:    sta sv_mode
+        ldw r0, 2*FIXC-48
         ldw r1, 14
         jsr st_field
         ldw p0, s_ins
@@ -519,9 +605,36 @@ draw_status:
 @h:     lda #1
         sta g_st
         jsr utext
+@x:     lda #0
+        sta g_st
+        sta st_force
+        rts
+; the inside of a status field from x r0, width r1 : white again ; the text position there, pen and font set
+st_clear:
+        mvw st_t, r0
+        lda #ST_Y+1
+        sta t1
+        lda #9
+        sta t2
+        lda #C_WHITE
+        jsr box
+        mvw g_x, st_t
+        jsr use_ufont
+        lda #C_BLACK
+        jsr pen
         lda #0
         sta g_st
+        lda #ST_Y+1
+        sta t1
         rts
+st_force: .byte 1
+st_nx:  .word 0
+st_cx:  .word 0
+st_t:   .word 0
+sv_new: .res 7
+sv_line: .res 7
+sv_chr: .res 3
+sv_mode: .byte $FF
 ; a recessed white field at x r0, width r1 ; leaves the text position, pen, font set
 st_field:
         lda r0

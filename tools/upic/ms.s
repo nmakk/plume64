@@ -480,28 +480,32 @@ ms_sbar:
         bne @as
 @au:    lda #0
 @as:    sta sb_dn
-@al:    lda sb_dn
+@al:    lda sb_dn                       ; held : the view one row a frame, as the cursor keys glide
         beq @up
-        lda vt
+        lda vp
         clc
-        adc #LH
+        adc #1
         sta vt
-        bcc @c
-        inc vt+1
-        bcc @c
-@up:    lda vt
+        lda vp+1
+        adc #0
+        sta vt+1
+        jmp @c
+@up:    lda vp
+        ora vp+1
+        beq @c
+        lda vp
         sec
-        sbc #LH
+        sbc #1
         sta vt
-        bcs @c
-        dec vt+1
+        lda vp+1
+        sbc #0
+        sta vt+1
 @c:     jsr clamp_vt
         jsr msp::cur_view
         jsr need_slide
         bcc @w
         jsr d_maybe_slide_c
 @w:     jsr tick
-        jsr tick
         lda m_btn
         bne @al
 @x:     rts
