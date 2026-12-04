@@ -103,6 +103,17 @@ file_cmd:
         lda #$FF
         sta anchor
         sta anchor+1
+        lda #0                          ; the line count : from the start ; the line index again
+        sta ix_n
+        sta ix_n+1
+        sta ix_tot
+        sta ix_tot+1
+        sta ix_tot+2
+        z24 lines_before
+        lda #1
+        sta lines_exact
+        sta ix_rs
+        sta ix_go
         lda #0
         sta vp
         sta vp+1

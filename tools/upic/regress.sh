@@ -1,0 +1,31 @@
+#!/bin/sh
+# PlumE 26e-U : the whole emulator test suite in parallel, one summary line per test.
+# usage : regress.sh [quick]      (quick : without the long REU tests)
+# needs the scratchpad venv with py65 : PY=... or the default below
+set -u
+cd "$(dirname "$0")"
+PY=${PY:-/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad/emu/bin/python}
+OUT=${TMPDIR:-/tmp}/upic-regress
+rm -rf "$OUT"; mkdir -p "$OUT"
+./build.sh >/dev/null 2>"$OUT/build.err" || { cat "$OUT/build.err"; echo "BUILD FAILED"; exit 1; }
+run() { n=$1; shift; ( timeout 4000 "$PY" "$@" >"$OUT/$n.txt" 2>&1; echo "exit $?" >>"$OUT/$n.txt" ) & }
+run edtest edtest.py
+run slidetest slidetest.py
+for i in 0 1 2 3 4 5 6; do run menu$i menutest.py $i; done
+for i in 1 2 3 4; do run menusel$i menutest.py $i sel; done
+run align3k aligntest.py 3000
+run index ixtest.py 12000
+if [ "${1:-}" != quick ]; then
+    run bdel30k bdeltest.py 30000
+    run bdel300k bdeltest.py 300000
+    run align30k aligntest.py 30000
+fi
+wait
+bad=0
+for f in "$OUT"/*.txt; do
+    n=$(basename "$f" .txt)
+    if grep -q "failures: 0" "$f" && grep -q "exit 0" "$f"; then r=ok; else r=FAIL; bad=$((bad + 1)); fi
+    printf '%-10s %s %s\n' "$n" "$r" "$(grep -E 'FAIL|Error|Traceback' "$f" | head -1)"
+done
+echo "failed: $bad   (logs in $OUT)"
+[ $bad -eq 0 ]

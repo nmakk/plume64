@@ -245,6 +245,37 @@ tl_build:
 @x:     rts
 tl_p0:  .res 3
 tl_q:   .res 3
+; a24 = a24 / A (A > 0)
+dv248:  sta dv_d
+        lda #0
+        sta dv_r
+        ldx #24
+@l:     asl a24
+        rol a24+1
+        rol a24+2
+        rol dv_r
+        lda dv_r
+        bcs @s
+        cmp dv_d
+        bcc @n
+@s:     sbc dv_d
+        sta dv_r
+        inc a24
+@n:     dex
+        bne @l
+        rts
+dv_d:   .byte 0
+dv_r:   .byte 0
+dv_t:   .word 0
+; the text changed since the index looked : its checkpoints from the window start go (before the window moves)
+ix_chk: lda ix_gen
+        cmp ix_seen
+        bne ixc_go
+        rts
+ixc_go: sta ix_seen
+        ld24 win_base
+        IXCUT
+        rts
 tl_inval:                               ; (after an edit outside the journal)
         lda #$FF
         sta tl_cp+2
@@ -737,6 +768,7 @@ view_top:
 
 ; towards the end of the document : the top leaves, the suffix comes in
 slide_fwd:
+        jsr ix_chk
         lda nlines
         sec
         sbc #1
@@ -785,6 +817,7 @@ sf_l:   .byte 0
 
 ; towards the start : the paragraph before the window comes back, the bottom leaves if needed
 slide_back:
+        jsr ix_chk
         lda #0
         sta bk_lp
         ldw bk_lim, FILL+1              ; the cut limit (+1) : FILL, or BKLIM for a piece of a long paragraph
@@ -1053,7 +1086,55 @@ mod22:  cmp #NSLOT
 ; the window starts again at a24 (a paragraph start) : everything else goes to the REU (26d relocate)
 relocate:
         st24 rel_b
-        ld24 win_base                   ; the window to the prefix
+        jsr ix_chk
+        lda bpl_est                     ; (zero at start : 40, as 26d)
+        bne @b0
+        lda #40
+        sta bpl_est
+@b0:    lda nlines                      ; bytes a line : a smoothed mean of the windows seen (26d bpl_est)
+        beq @nb
+        ld24 win_base
+        z24 a24
+        mvw a24, doclen
+        lda nlines
+        jsr dv248
+        lda bpl_est                     ; (7 bpl + doclen / nlines) / 8
+        sta dv_t
+        lda #0
+        sta dv_t+1
+        ldx #3
+@x8:    asl dv_t
+        rol dv_t+1
+        dex
+        bne @x8
+        lda dv_t
+        sec
+        sbc bpl_est
+        sta dv_t
+        lda dv_t+1
+        sbc #0
+        sta dv_t+1
+        lda dv_t
+        clc
+        adc a24
+        sta dv_t
+        lda dv_t+1
+        adc a24+1
+        sta dv_t+1
+        ldx #3
+@d8:    lsr dv_t+1
+        ror dv_t
+        dex
+        bne @d8
+        lda dv_t+1
+        beq @b1
+        lda #255
+        sta dv_t
+@b1:    lda dv_t
+        bne @b2
+        lda #1
+@b2:    sta bpl_est
+@nb:    ld24 win_base                   ; the window to the prefix
         ldw r0, TEXT
         mvw r2, doclen
         lda #$90
@@ -1136,7 +1217,13 @@ relocate:
         jmp @la
 @ne:    lda #0
         sta lines_exact
-@la:    jsr anchor_fix
+        ld24 rel_b                      ; an estimate : B / bpl_est (26d)
+        lda bpl_est
+        jsr dv248
+        st24 lines_before
+@la:    lda #1                          ; the line index : the exact number when it gets there
+        sta ix_go
+        jsr anchor_fix
         jsr layout_all
         jsr pull_tail
         lda #0                          ; the view starts again

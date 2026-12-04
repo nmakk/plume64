@@ -1,6 +1,12 @@
 ; variables (not loaded : zeroed at start), VARS area
         .segment "BSS"
 kmat:   .res 8
+ix_seen: .res 1                 ; the line index (ix.s) : ix_gen seen, work to do, start again, checkpoints, total, k
+ix_go:  .res 1
+ix_rs:  .res 1
+ix_n:   .res 2
+ix_tot: .res 3
+ix_k:   .res 2
 dm_cmd: .res 1
 dm_n:   .res 2
 dm_l:   .res 1

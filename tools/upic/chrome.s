@@ -127,6 +127,16 @@ ch_xy:  ldy #1                          ; x, y, colour (pen)
         rts
 ch_t:   .byte 0
 
+; while the view glides : only the knob (no fonts, the rest waits)
+ui_thumbs:
+        lda ui_dirty
+        and #UI_THUMB
+        beq @x
+        jsr draw_thumb
+        lda ui_dirty
+        and #$FF-UI_THUMB
+        sta ui_dirty
+@x:     rts
 ; requested parts of the chrome (ui_dirty)
 ui_refresh:
         lda ui_dirty
@@ -155,6 +165,8 @@ draw_chrome:
         jsr dlist
         jsr draw_menubar
         jsr draw_title
+        lda #$FF                        ; (all of them, whatever was shown)
+        sta tb_shown
         jsr draw_tools
         jsr draw_status
         jsr font_restore
@@ -291,6 +303,11 @@ draw_title:
 ; ---------------- tool buttons : 4 alignment icons, B I U (pressed = state at the cursor) ----------------
 draw_tools:
         jsr tool_state                  ; tb_on : bit i = button i pressed
+        lda tb_on                       ; only when it changed (the cursor keys ask after every move)
+        cmp tb_shown
+        bne @dr
+        rts
+@dr:    sta tb_shown
         lda #0
         sta ui_k
 @b:     lda ui_k                        ; x = TB_X + 15 * k
@@ -389,6 +406,7 @@ biu_st: .byte 1, 2, 4
 bitv:   .byte 1, 2, 4, 8, 16, 32, 64, 128
 tb_x:   .word 0
 tb_on:  .byte 0
+tb_shown: .byte $FF
 ; alignment of the cursor paragraph and the typing style -> tb_on
 tool_state:
         mvw r0, cursor
@@ -427,7 +445,7 @@ tool_state:
 ; ---------------- status fields (26d draw_status) ----------------
 draw_status:
         ldw r0, 4                       ; Line [~]n[/total]
-        ldw r1, 86
+        ldw r1, 110
         jsr st_field
         ldw p0, s_line
         jsr utext
@@ -445,7 +463,20 @@ draw_status:
         sty a24+1
         ad24 lines_before
         jsr putnum24
-        ldw r0, 92                      ; total characters (markers included, as 26d)
+        lda ix_tot                      ; the total, once the line index has got to the end
+        ora ix_tot+1
+        ora ix_tot+2
+        beq @nt
+        ldw p0, s_slash
+        jsr utext
+        lda ix_tot
+        sta a24
+        lda ix_tot+1
+        sta a24+1
+        lda ix_tot+2
+        sta a24+2
+        jsr putnum24
+@nt:    ldw r0, 116                     ; total characters (markers included, as 26d)
         ldw r1, 72
         jsr st_field
         ld24 win_base

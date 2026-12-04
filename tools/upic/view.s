@@ -54,40 +54,6 @@ mk_dec: cmp #$C0
         ora #$80
         sec
         rts
-; state A -> marker byte A
-mark_of:
-        sta mk_t
-        and #$80
-        bne @rvs
-        lda mk_t
-        and #$40
-        beq @n
-        lda mk_t
-        and #$3F
-        ora #$C0
-        rts
-@n:     lda mk_t
-        and #7
-        ora #$10
-        rts
-@rvs:   lda mk_t
-        and #$40
-        beq @c0
-        lda mk_t
-        lsr
-        lsr
-        lsr
-        and #7
-        clc
-        adc #1
-@c0:    asl
-        sta mk_u
-        lda mk_t
-        and #1
-        ora mk_u
-        tax
-        lda rvs_tab,x
-        rts
 rvs_tab: .byte $18, $19, $1A, $1B, $1C, $1D, $1E, $1F, $01, $02, $03, $04, $05, $06, $07, $08, $0E, $0F
 
 ; A = alignment code ? -> C = 1, A = 1 centre, 2 right, 3 justify

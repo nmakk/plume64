@@ -12,6 +12,9 @@ cl_lo:  .res 3
 cl_hi:  .res 3
 cl_g:   .res 3
         .segment "OV_DOC2"
+.scope mko2
+        .include "markof.inc"
+.endscope
 .scope d2r                              ; (a copy of the document reader : the copy goes without overlay calls)
         .include "dread.inc"
 .endscope
@@ -160,7 +163,7 @@ paste_: lda cliplen
         lda UBUF                        ; a marker equal to the style here : skipped
         sta pa_t
         lda pa_here
-        jsr mark_of
+        jsr mko2::mark_of
         cmp pa_t
         bne @gp
         inc pa_skip
@@ -177,7 +180,7 @@ paste_: lda cliplen
         lda pa_pre
         beq @np
         lda clip_st                     ; the clipboard's start style first
-        jsr mark_of
+        jsr mko2::mark_of
         sta pa_t
         mvw rp_a, cursor
         mvw rp_b, cursor
@@ -254,7 +257,7 @@ paste_: lda cliplen
         jsr mk_dec
         bcs @ne
         lda pa_here
-        jsr mark_of
+        jsr mko2::mark_of
         sta pa_t
         mvw rp_a, ua
         mvw rp_b, ua
@@ -296,6 +299,8 @@ pa_block:
 @ok:    lda #1
         sta jr_off
         ocall OV_DOC, tl_inval
+        ld24 ugp                        ; (the line index : from here on)
+        jsr ixcut2
         ld24 ugp                        ; the window from ugp, then empty (its text to the suffix)
         ocall OV_DOC, relocate
         lda doclen
@@ -485,6 +490,8 @@ bdel:   jsr sel_g
         jmp @m
 @l:     lda bd_nu
         beq @j
+        ld24 cl_lo                      ; (the line index : from here on)
+        jsr ixcut2
         lda doclen                      ; no journal : the window part (k = doclen - ua) is cut off,
         sec                             ; the rest straight off the start of the suffix
         sbc ua
@@ -549,7 +556,7 @@ bdel:   jsr sel_g
         jsr mk_dec
         bcs @nm
         lda bd_s1
-        jsr mark_of
+        jsr mko2::mark_of
         sta bd_s0
         mvw rp_a, ua
         mvw rp_b, ua
@@ -566,6 +573,8 @@ bdel:   jsr sel_g
         sta jr_blk
         jsr u_end
 @x:     sec
+        rts
+ixcut2: IXCUT
         rts
 bd_win: lda #0                          ; the window round cl_lo ; ua
         sta uw_n

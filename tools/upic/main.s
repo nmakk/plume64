@@ -51,17 +51,32 @@ loop:   jsr wait_frame
 @nt:    inc idle
         lda ui_dirty
         beq @nu
-        lda vp                          ; while the view glides : afterwards (a refresh would cost it a frame)
+        lda vp                          ; while the view glides : only the knob, every 16th frame
         cmp vt
-        bne @nu
+        bne @gl
         lda vp+1
         cmp vt+1
+        beq @rs
+@gl:    lda zr_frm
+        and #15
         bne @nu
-        lda idle                        ; a frame without a key (a burst of keys goes first)
+        lda #OV_UI
+        jsr ovl_use
+        jsr ui_thumbs
+        jmp @nu
+@rs:    lda idle                        ; a frame without a key (a burst of keys goes first)
         cmp #1
         bcc @nu
         jsr u_refresh
-@nu:    jsr cur_blink
+@nu:    lda ix_go                       ; idle : the line index on (one piece a frame)
+        beq @ni
+        lda idle
+        cmp #3
+        bcc @ni
+        lda #OV_IX
+        jsr ovl_use
+        jsr ix_tick
+@ni:    jsr cur_blink
         jsr cur_show
         jsr ptr_refresh
         jmp loop
@@ -128,6 +143,9 @@ ns_t:   .byte 0
         .segment "CODE"
 
         .segment "OV_ED"
+.scope mkoe
+        .include "markof.inc"
+.endscope
 ; ---------------- wheel : 3 lines per step ----------------
 wheel_view:
         jsr do_wheel
@@ -164,7 +182,30 @@ dec_tr: jsr decode                      ; (the find window : a key's character)
         sta key
         jmp translate
 handle_key:
-        lda g_pkh                       ; a key hides the pointer (it comes back when the mouse moves)
+        lda key_i                       ; cursor up / down while the view still glides more than a step :
+        cmp #7                          ; back to the queue (the view keeps up evenly, the cursor waits)
+        bne @nw
+        lda vt
+        sec
+        sbc vp
+        tax
+        lda vt+1
+        sbc vp+1
+        beq @pz
+        cmp #$FF
+        bne @wt
+        cpx #256-SS_MIN
+        bcs @nw
+        bcc @wt
+@pz:    cpx #SS_MIN+1
+        bcc @nw
+@wt:    lda kq_h
+        sec
+        sbc #1
+        and #15
+        sta kq_h
+        rts
+@nw:    lda g_pkh                       ; a key hides the pointer (it comes back when the mouse moves)
         bne @hk
         jsr ptr_hide
         inc g_pkh
@@ -737,7 +778,10 @@ replace:
         bne @dd
         inc dirty
         uidirty UI_TITLE
-@dd:    mvw jl_a, rp_a                  ; the journal
+@dd:    inc ix_gen                      ; (the line index : a change, to be looked at)
+        lda #1
+        sta ix_go
+        mvw jl_a, rp_a                  ; the journal
         lda rp_b
         sec
         sbc rp_a
@@ -885,7 +929,7 @@ insert_char:
         lda style
         cmp ic_here
         beq @c
-        jsr mark_of
+        jsr mkoe::mark_of
         sta ic_seq
         ldx #1
 @c:     lda ic_c
@@ -906,7 +950,7 @@ insert_char:
         ldx ic_n
         bcs @n
         lda ic_here
-        jsr mark_of
+        jsr mkoe::mark_of
         ldx ic_n
         sta ic_seq,x
         inx
@@ -1053,7 +1097,7 @@ delete_range:
         mvw r0, dr_b
         jsr style_before
         sta dr_after
-        jsr mark_of
+        jsr mkoe::mark_of
         sta dr_mark
         lda #$FF
         sta anchor
@@ -1204,6 +1248,8 @@ kt_ctrl:  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF, $1C,$17,$01,$9F,$1A,$13,$05,$FF
 
 ; ---------------- start-up (from main) ----------------
 main_ov:
+        lda #1                          ; the line index : to be built
+        sta ix_go
         ocall OV_ED, layout_all
         ocall OV_DOC, pull_tail         ; the window fills from the suffix
         lda #0                          ; the cursor : the first position (after an alignment code)

@@ -12,6 +12,9 @@ FBY     = FY0+62                ; buttons
 FBW     = 70
 FBH     = 13
         .segment "OV_FIND"
+.scope mkof
+        .include "markof.inc"
+.endscope
 .scope fdu
         .include "uidraw.inc"
 .endscope
@@ -671,7 +674,7 @@ repl_range:
         lda fr_st1
         cmp fr_here
         beq @t
-        jsr mark_of
+        jsr mkof::mark_of
         sta fr_seq
         ldx #1
 @t:     ldy #0
@@ -695,7 +698,7 @@ repl_range:
         jsr mk_dec
         bcs @r
         lda fr_aft
-        jsr mark_of
+        jsr mkof::mark_of
         ldx fr_n
         sta fr_seq,x
         inc fr_n

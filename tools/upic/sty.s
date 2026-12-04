@@ -2,6 +2,9 @@
 ; Styles (26d apply_style : bold / italic / underline / plain, colours, RVS), alignment (set_align)
 ; ======================================================================================
         .segment "OV_STY"
+.scope mkos
+        .include "markof.inc"
+.endscope
 ; A = 1 2 4 style toggle, 0 plain, $40|c colour c, $80 RVS on, $20 RVS off
 apply_style_a:
         sta as_bit
@@ -246,7 +249,7 @@ apply_style_a:
         cmp as_emit
         beq @w4
         sta as_emit
-        jsr mark_of
+        jsr mkos::mark_of
         jsr put_q
 @w4:    lda as_c
         jsr put_q
@@ -272,7 +275,7 @@ apply_style_a:
         jsr mk_dec
         bcs @wd
         lda as_old
-        jsr mark_of
+        jsr mkos::mark_of
         jsr put_q
 @wd:    mvw mm_d, as_q                  ; the rest back down
         mvw mm_s, as_end
@@ -769,6 +772,8 @@ al_stream:
         lda #1
         ocall OV_DOC, pstart
         st24 AB2
+        jsr ixcut_s                     ; (the line index : from here on)
+        ld24 AB2
         ocall OV_DOC, relocate
         ld24 win_base                   ; room : total + (g - P0 + 1) <= suf_end
         lda doclen
@@ -906,6 +911,8 @@ al_stream:
         jsr as_adds
         st24 agl
 @x:     rts
+ixcut_s: IXCUT
+        rts
 ; a24 += A/Y (signed)
 as_adds:
         cpy #$80
@@ -1162,7 +1169,22 @@ font_toggle:
         eor #1
         sta d_small
         jsr font_load
-        lda #$FF
+        lda #0                          ; other line breaks : the line index again, the number before the window an
+        sta ix_n                        ; estimate until it gets there (26d font_fix)
+        sta ix_n+1
+        sta ix_tot
+        sta ix_tot+1
+        sta ix_tot+2
+        lda #1
+        sta ix_rs
+        sta ix_go
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        beq @fe
+        lda #0
+        sta lines_exact
+@fe:    lda #$FF
         sta g_pen
         sta f2_fg
         jsr layout_all
