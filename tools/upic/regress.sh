@@ -15,10 +15,12 @@ for i in 0 1 2 3 4 5 6; do run menu$i menutest.py $i; done
 for i in 1 2 3 4; do run menusel$i menutest.py $i sel; done
 run align3k aligntest.py 3000
 run index ixtest.py 12000
+run undo undotest.py
 if [ "${1:-}" != quick ]; then
     run bdel30k bdeltest.py 30000
     run bdel300k bdeltest.py 300000
     run align30k aligntest.py 30000
+    run undo60k undotest.py 60000
 fi
 wait
 bad=0

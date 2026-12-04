@@ -303,14 +303,25 @@ draw_title:
 ; ---------------- tool buttons : 4 alignment icons, B I U (pressed = state at the cursor) ----------------
 draw_tools:
         jsr tool_state                  ; tb_on : bit i = button i pressed
-        lda tb_on                       ; only when it changed (the cursor keys ask after every move)
-        cmp tb_shown
+        lda tb_on                       ; only the buttons that changed (the cursor keys ask after every move)
+        eor tb_shown
         bne @dr
         rts
-@dr:    sta tb_shown
+@dr:    ldx tb_shown                    ; ($FF : all of them)
+        cpx #$FF
+        bne @ch
+        lda #$FF
+@ch:    sta tb_chg
+        lda tb_on
+        sta tb_shown
         lda #0
         sta ui_k
-@b:     lda ui_k                        ; x = TB_X + 15 * k
+@b:     ldx ui_k
+        lda tb_chg
+        and bitv,x
+        bne @bd
+        jmp @n
+@bd:    lda ui_k                        ; x = TB_X + 15 * k
         asl
         asl
         asl
@@ -407,6 +418,7 @@ bitv:   .byte 1, 2, 4, 8, 16, 32, 64, 128
 tb_x:   .word 0
 tb_on:  .byte 0
 tb_shown: .byte $FF
+tb_chg: .byte 0
 ; alignment of the cursor paragraph and the typing style -> tb_on
 tool_state:
         mvw r0, cursor
