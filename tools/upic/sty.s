@@ -1069,6 +1069,8 @@ theme_next:
         adc #1
         and #3
         sta theme
+        lda #1                          ; (the case LEDs follow the theme)
+        sta led_go
         jsr set_theme
         asl
         lda theme

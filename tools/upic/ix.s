@@ -20,6 +20,12 @@ XBASE   = ura                           ; ix_base
 XG      = ug                            ; a place inside the piece
 
 ix_tick:
+        lda led_go                      ; the case LEDs first (a step a frame), then the line index
+        beq @ix
+        jmp led_tick
+@ix:    lda ix_go
+        bne *+3
+        rts
         lda u_cap+2                     ; only with a 256 KB or bigger journal (>= 2 MB REU), as 26d
         cmp #4
         bcc @off
@@ -479,3 +485,317 @@ xa_n:   .word 0
 xa_p:   .word 0
 xa_dl:  .word 0
 xa_e:   .res 8
+
+; ======================================================================================
+; The case LEDs as the theme (26d led.s) : the Ultimate Command Interface's HTTP target calls the machine's own
+; REST API (PUT /v1/configs/...). 26d does it in one blocking call of about a second ; here a state machine,
+; one step a frame while the program is idle, so the picture never stops.
+; ======================================================================================
+UCI_ST  = $DF1C                         ; status (read) / control (write)
+UCI_CMD = $DF1D                         ; command bytes (write) ; $C9 read : an Ultimate
+UCI_RSP = $DF1E
+UCI_STD = $DF1F
+led_tick:
+        lda le_dead
+        beq @a
+        lda #0
+        sta led_go
+        rts
+@a:     lda le_st
+        bne *+5
+        jmp le_pick
+        cmp #1
+        bne *+5
+        jmp le_cmd
+        cmp #2
+        bne *+5
+        jmp le_wi
+        cmp #3
+        bne *+5
+        jmp le_wd
+        jmp le_wi2
+
+; what is to set : the theme (lists 0-3), the keyboard light (5 on / 6 off), the wheel (4, once) ; nothing : done
+le_pick:
+        io_on
+        ldx UCI_CMD                     ; an Ultimate at all ?
+        io_off
+        cpx #$C9
+        beq @u
+        inc le_dead
+        rts
+@u:     lda theme
+        cmp led_th
+        beq @k
+        sta le_val
+        sta le_lst
+        lda #0
+        beq @go
+@k:     ldx #0                          ; keyboard : on with unsaved changes
+        lda dirty
+        beq @k0
+        inx
+@k0:    cpx led_kb
+        beq @w
+        stx le_val
+        lda #6
+        cpx #0
+        beq @k1
+        lda #5
+@k1:    sta le_lst
+        lda #1
+        bne @go
+@w:     lda led_wh
+        beq @wh
+        lda #0                          ; all as wanted
+        sta led_go
+        rts
+@wh:    lda #4
+        sta le_lst
+        lda #2
+@go:    sta le_kind
+        lda #0
+        sta le_i
+        lda #1
+        sta le_st
+        rts
+
+; the next setting of the list (its FREE_ALL command), or the list done
+le_cmd: lda le_lst
+        asl
+        tax
+        lda le_tab,x
+        sta p0
+        lda le_tab+1,x
+        sta p0+1
+        lda le_i
+        asl
+        tay
+        lda (p0),y
+        sta le_sp
+        iny
+        lda (p0),y
+        sta le_sp+1
+        ora le_sp
+        bne @s
+        lda le_kind                     ; done : what the LEDs show now
+        bne @k
+        lda le_val
+        sta led_th
+        jmp @p
+@k:     cmp #1
+        bne @wh
+        lda le_val
+        sta led_kb
+        jmp @p
+@wh:    lda #1
+        sta led_wh
+@p:     lda #0
+        sta le_st
+        rts
+@s:     lda #0
+        sta le_ph
+        jsr le_build
+        lda #2
+        sta le_st
+        rts
+
+; the command of phase le_ph : 0 FREE_ALL, 1 HEADER_CREATE PUT url, 2 DO_EXCHANGE_RAW (26d led.s)
+le_build:
+        lda #0
+        sta le_tmo
+        sta le_tmo+1
+        lda #6
+        sta le_buf
+        lda le_ph
+        bne @p1
+        lda #$10
+        sta le_buf+1
+        lda #2
+        sta le_len
+        rts
+@p1:    cmp #1
+        bne @p2
+        lda #$11
+        sta le_buf+1
+        lda #2
+        sta le_buf+2
+        ldx #3
+        ldy #0
+@pr:    lda le_pre,y                    ; "127.0.0.1/v1/configs/"
+        beq @pd
+        sta le_buf,x
+        inx
+        iny
+        bne @pr
+@pd:    lda le_sp
+        sta p0
+        lda le_sp+1
+        sta p0+1
+        ldy #0
+@u:     lda (p0),y                      ; the item : tokens 1..5 (the category paths), then literal bytes
+        beq @ud
+        cmp #6
+        bcs @lit
+        sty le_y
+        asl
+        tay
+        lda le_toks-2,y
+        sta p1
+        lda le_toks-1,y
+        sta p1+1
+        ldy #0
+@tk:    lda (p1),y
+        beq @td
+        sta le_buf,x
+        inx
+        iny
+        bne @tk
+@td:    ldy le_y
+        iny
+        bne @u
+@lit:   sta le_buf,x
+        inx
+        iny
+        bne @u
+@ud:    stx le_len
+        rts
+@p2:    lda #$32
+        sta le_buf+1
+        lda le_fb
+        sta le_buf+2
+        lda #$FF
+        sta le_buf+3
+        lda #4
+        sta le_len
+        rts
+
+; the interface idle : the command out, then to the data state
+le_wi:  io_on
+        lda UCI_ST
+        and #$30
+        bne @w
+        ldx #0
+@o:     lda le_buf,x
+        sta UCI_CMD
+        inx
+        cpx le_len
+        bne @o
+        lda #1
+        sta UCI_ST
+        io_off
+        lda #3
+        sta le_st
+        lda #0
+        sta le_tmo
+        sta le_tmo+1
+        rts
+@w:     io_off
+        jmp le_time
+; the answer : its first byte kept (the handle), the status read off, then acknowledged
+le_wd:  io_on
+        lda UCI_ST
+        and #$20
+        bne @d0
+        io_off
+        jmp le_time
+@d0:    lda #0
+        sta le_gf
+@d:     lda UCI_ST
+        bpl @s
+        lda UCI_RSP
+        ldx le_gf
+        bne @d
+        sta le_fb
+        inc le_gf
+        jmp @d
+@s:     lda UCI_ST
+        and #$40
+        beq @e
+        lda UCI_STD
+        jmp @s
+@e:     lda #2
+        sta UCI_ST
+        io_off
+        lda #4
+        sta le_st
+        lda #0
+        sta le_tmo
+        sta le_tmo+1
+        rts
+; idle again : the next phase, or the next setting
+le_wi2: io_on
+        lda UCI_ST
+        and #$30
+        tax
+        io_off
+        txa
+        beq @n
+        jmp le_time
+@n:     inc le_ph
+        lda le_ph
+        cmp #3
+        beq @nx
+        jsr le_build
+        lda #2
+        sta le_st
+        rts
+@nx:    inc le_i
+        lda #1
+        sta le_st
+        rts
+; no answer for 8 seconds : not again in this session (26d dead)
+le_time:
+        inc le_tmo
+        bne @c
+        inc le_tmo+1
+@c:     lda le_tmo+1
+        cmp #2
+        bcc @x
+        inc le_dead
+        lda #0
+        sta led_go
+@x:     rts
+
+le_pre: .byte "127.0.0.1/v1/configs/", 0
+le_tk1: .byte "Keyboard%20Lighting/Fixed%20Color?value=", 0
+le_tk2: .byte "Keyboard%20Lighting/LedStrip%20Mode?value=", 0
+le_tk3: .byte "Keyboard%20Lighting/Color%20tint?value=", 0
+le_tk4: .byte "LED%20Strip%20Settings/Fixed%20Color?value=", 0
+le_tk5: .byte "LED%20Strip%20Settings/LedStrip%20Mode?value=", 0
+le_toks: .word le_tk1, le_tk2, le_tk3, le_tk4, le_tk5
+le_sfix: .byte 5, "Fixed%20Color", 0
+le_soff: .byte 5, "Off", 0
+le_swhite: .byte 4, "White", 0
+le_sroyal: .byte 4, "Royal%20Blue", 0
+le_kfix: .byte 2, "Fixed%20Color", 0
+le_koff: .byte 2, "Off", 0
+le_kchart: .byte 1, "Chartreuse", 0
+le_kindigo: .byte 1, "Indigo", 0
+le_kamber: .byte 1, "Amber", 0
+le_kwhite: .byte 1, "White", 0
+le_ktpure: .byte 3, "Pure", 0
+le_ktbright: .byte 3, "Bright", 0
+le_swheel: .byte "U64%20Specific%20Settings/Mouse%20Wheel%20Sensitivity?value=1", 0
+le_tab: .word le_t0, le_t1, le_t2, le_t3, le_t4, le_t5, le_t6
+le_t0:  .word le_sfix, le_swhite, le_kwhite, le_ktpure, 0          ; black on white
+le_t1:  .word le_soff, le_kchart, le_ktbright, 0                   ; green on black
+le_t2:  .word le_sfix, le_sroyal, le_kindigo, le_ktbright, 0       ; Commodore blue
+le_t3:  .word le_soff, le_kamber, le_ktpure, 0                     ; yellow on black
+le_t4:  .word le_swheel, 0                                         ; at start : the wheel sensitivity
+le_t5:  .word le_kfix, 0                                           ; keyboard on (unsaved changes)
+le_t6:  .word le_koff, 0                                           ; keyboard off (all saved)
+le_st:  .byte 0
+le_dead: .byte 0
+le_val: .byte 0
+le_lst: .byte 0
+le_kind: .byte 0
+le_i:   .byte 0
+le_ph:  .byte 0
+le_sp:  .word 0
+le_y:   .byte 0
+le_fb:  .byte 0
+le_gf:  .byte 0
+le_len: .byte 0
+le_tmo: .word 0
+le_buf  = IXBUF                         ; (the command : the line index's piece buffer, never at the same time)

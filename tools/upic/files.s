@@ -102,7 +102,9 @@ file_cmd:
         bne @t
         lda #0
         sta DOCNAME,x
-@te:    lda CRB+2                       ; a new document : the journal, the view
+@te:    lda #1                          ; (the keyboard light may change : saved / a new document)
+        sta led_go
+        lda CRB+2                       ; a new document : the journal, the view
         and #1
         bne @nw
         jmp @old

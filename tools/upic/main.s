@@ -68,7 +68,8 @@ loop:   jsr wait_frame
         cmp #1
         bcc @nu
         jsr u_refresh
-@nu:    lda ix_go                       ; idle : the line index on (one piece a frame)
+@nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
+        ora led_go
         beq @ni
         lda idle
         cmp #3
@@ -777,6 +778,8 @@ replace:
         lda dirty
         bne @dd
         inc dirty
+        lda #1                          ; (the keyboard light : unsaved changes)
+        sta led_go
         uidirty UI_TITLE
 @dd:    inc ix_gen                      ; (the line index : a change, to be looked at)
         lda #1
@@ -1269,8 +1272,12 @@ kt_ctrl:  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF, $1C,$17,$01,$9F,$1A,$13,$05,$FF
 
 ; ---------------- start-up (from main) ----------------
 main_ov:
-        lda #1                          ; the line index : to be built
+        lda #1                          ; the line index : to be built ; the case LEDs : the theme, the keyboard
         sta ix_go
+        sta led_go
+        lda #$FF
+        sta led_th
+        sta led_kb
         ocall OV_ED, layout_all
         ocall OV_DOC, pull_tail         ; the window fills from the suffix
         lda #0                          ; the cursor : the first position (after an alignment code)
