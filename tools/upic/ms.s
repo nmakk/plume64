@@ -464,14 +464,23 @@ ms_sbar:
         sta sb_wt
 @pl:    lda sb_dn
         jsr page_step
-        lda sb_wt                       ; repeat while held : first after 25 frames, then every 7
-        sta sb_c
-@pw:    jsr tick
+        lda sb_wt                       ; repeat while held : the next page only when this one has arrived
+        sta sb_c                        ; (first after 25 frames, then 4 frames after the arrival)
+@pw:    jsr need_slide                  ; the window keeps up with the glide
+        bcc @pt
+        jsr d_maybe_slide_c
+@pt:    jsr tick
         lda m_btn
         beq @x
+        lda vp
+        cmp vt
+        bne @pw
+        lda vp+1
+        cmp vt+1
+        bne @pw
         dec sb_c
         bne @pw
-        lda #7
+        lda #4
         sta sb_wt
         jmp @pl
 @arr:   cmp #232                        ; arrows : one line

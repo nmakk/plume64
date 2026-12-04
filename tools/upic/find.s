@@ -514,7 +514,8 @@ fr_back400:
         jmp sub24w
 
 ; search [fr_from, fr_to) in pieces of FBN bytes with an overlap of FBN/2 -> fms, fme (C = 1 found)
-FPC     = 96
+FPC     = 192                   ; a step ; the piece read is 2 * FPC capped at 256 (the find text fits the overlap)
+FRBUF   = $CE00                 ; (above the overlay's code, not part of its image)
 find_range:
         ld24 win_base                   ; to = min(to, total)
         lda doclen
@@ -526,7 +527,17 @@ find_range:
         jsr cmp24
         bcs @g
         st24 fr_to
-@g:     ld24 fr_from                    ; g = from
+@g:     lda findtext                    ; the first letter : its lower and upper case byte (the scan only stops there)
+        jsr lower
+        sta fr_f0
+        sta fr_f1
+        cmp #'a'
+        bcc @f
+        cmp #'z'+1
+        bcs @f
+        and #$DF
+        sta fr_f1
+@f:     ld24 fr_from                    ; g = from
         st24 fr_g
 @l:     ld24 fr_g                       ; g < to ?
         cp24 fr_to
@@ -535,41 +546,52 @@ find_range:
         rts
 @rd:    ld24 fr_tot                     ; n = min(2 * FPC, tot - g)
         sb24 fr_g
-        lda #2*FPC
+        lda #255                        ; (an 8-bit index)
         sta r2
         lda #0
         sta r2+1
         jsr fdr::k_min
         mvw fr_n, r2
         ld24 fr_g
-        ldw r0, FBUF
+        ldw r0, FRBUF
         jsr fdr::dread
-        lda #0                          ; i = 0 .. FPC-1 (and g + i < to)
-        sta fr_i
-@i:     ld24 fr_g
-        lda fr_i
-        ldy #0
-        jsr add24w
-        cp24 fr_to
+        lda #FPC                        ; the count : min(FPC, n, to - g), once a piece
+        cmp fr_n
+        bcc @c1
+        lda fr_n
+@c1:    sta fr_ct
+        ld24 fr_to
+        sb24 fr_g
+        lda a24+2
+        ora a24+1
+        bne @c2
+        lda a24
+        cmp fr_ct
+        bcs @c2
+        sta fr_ct
+@c2:    ldx #0
+@sc:    cpx fr_ct                       ; the scan : only the first letter (fast)
         bcs @nx
-        ldx fr_i
-        cpx fr_n
-        bcs @nx
-        lda FBUF,x
-        jsr mk_dec
-        bcs @ni
+        lda FRBUF,x
+        cmp fr_f0
+        beq @cd
+        cmp fr_f1
+        beq @cd
+        inx
+        bne @sc
+@cd:    stx fr_i
         ldy #0                          ; k over the find text, q over the buffer (markers skipped)
         ldx fr_i
 @k:     lda findtext,y
         beq @found
         cpx fr_n
         bcs @ni
-        lda FBUF,x
+        lda FRBUF,x
         stx fr_q
         jsr mk_dec
         ldx fr_q
         bcs @sk
-        lda FBUF,x
+        lda FRBUF,x
         jsr lower
         sta fr_c
         lda findtext,y
@@ -592,17 +614,18 @@ find_range:
         st24 fme
         sec
         rts
-@ni:    inc fr_i
-        lda fr_i
-        cmp #FPC
-        bcs *+5
-        jmp @i
+@ni:    ldx fr_i
+        inx
+        jmp @sc
 @nx:    ld24 fr_g
         lda #FPC
         ldy #0
         jsr add24w
         st24 fr_g
         jmp @l
+fr_f0:  .byte 0
+fr_f1:  .byte 0
+fr_ct:  .byte 0
 lower:  cmp #'A'
         bcc @x
         cmp #'Z'+1
