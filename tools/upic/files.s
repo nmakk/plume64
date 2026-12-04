@@ -42,8 +42,15 @@ file_cmd:
         bpl @z
         lda fc_m
         sta CRB
-        lda fc_i
-        sta CRB+1
+        lda fc_i                        ; (8..12 : the recent files, 100 + k ; 14 : only their list, 98)
+        cmp #14
+        bne @r1
+        lda #98
+        bne @r2
+@r1:    cmp #8
+        bcc @r2
+        adc #100-8-1
+@r2:    sta CRB+1
         lda reu_banks
         sta CRB+3
         ldw CRB+48, UMAX
@@ -119,6 +126,8 @@ file_cmd:
         lda fc_i
         cmp #4
         bcc @nd
+        cmp #7
+        bcs @nd
 @kp:    jmp fc_keep
 @nd:    lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
         pha                             ; load : 1, the file is the base ; New : 0) - quick save and .bck need it
@@ -155,6 +164,114 @@ file_cmd:
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jmp cur_show
+
+; the File menu rows (26d rc_rows) : New, Open, the recent files (the classic leaves them in the mailbox +$200 :
+; a count, then 5 names of 28 bytes), Reload, Restore, Quick save, Save, Save as -> REU bank 3 $0300 ; A = their count
+FRB     = $CE00                         ; (above this overlay's code)
+fc_rows:
+        lda #0
+        sta FRB
+        lda has_cls
+        beq @c0
+        ldw r0, FRB
+        ldw r1, $0200
+        ldw r2, 1
+        lda #3
+        sta t0
+        lda #$91
+        jsr dma
+@c0:    lda FRB
+        cmp #6
+        bcc @c1
+        lda #0
+@c1:    sta fw_cnt
+        ldw p1, FRB
+        ldx #0                          ; New, its key, Open, its key
+        jsr fr_str4
+        lda #0
+        sta fw_k
+@n:     lda fw_k                        ; the names : straight from the mailbox, then an empty key
+        cmp fw_cnt
+        bcs @nd
+        tax
+        lda #<($0201)
+        sta r1
+        lda #>($0201)
+        sta r1+1
+@m:     cpx #0
+        beq @g
+        lda r1
+        clc
+        adc #28
+        sta r1
+        bcc *+4
+        inc r1+1
+        dex
+        bne @m
+@g:     mvw r0, p1
+        ldw r2, 28
+        lda #3
+        sta t0
+        lda #$91
+        jsr dma
+        ldy #0
+@z:     lda (p1),y                      ; past its 0, an empty key
+        beq @zd
+        iny
+        cpy #27
+        bne @z
+        lda #0
+        sta (p1),y
+@zd:    iny
+        lda #0
+        sta (p1),y
+        iny
+        tya
+        clc
+        adc p1
+        sta p1
+        bcc *+4
+        inc p1+1
+        inc fw_k
+        jmp @n
+@nd:    ldx #fr_rest-fr_head            ; the rest, $FF
+        ldy #0
+@r:     lda fr_head,x
+        sta (p1),y
+        iny
+        inx
+        cmp #$FF
+        bne @r
+        ldw r0, FRB
+        ldw r1, $0300
+        ldw r2, 256
+        lda #3
+        sta t0
+        lda #$90
+        jsr dma
+        lda fw_cnt
+        rts
+; the 4 head strings (New ... CTRL+O) to p1
+fr_str4:
+        ldy #0
+@l:     lda fr_head,x
+        sta (p1),y
+        iny
+        inx
+        cpx #fr_rest-fr_head
+        bne @l
+        tya
+        clc
+        adc p1
+        sta p1
+        bcc *+4
+        inc p1+1
+        rts
+fr_head: .byte "New", 0, "CTRL+N", 0, "Open...", 0, "CTRL+O", 0
+fr_rest: .byte "Reload file", 0, 0, "Restore from .bck", 0, 0
+        .byte "Quick save", 0, "F1", 0, "Save", 0, "CTRL+S", 0, "Save as...", 0, 0, $FF
+fw_cnt: .byte 0
+fw_k:   .byte 0
 
 ; after a save / print : the window round the cursor's old global place (ug), the cursor there, its line 4 below the top
 fc_keep:

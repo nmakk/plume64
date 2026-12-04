@@ -42,7 +42,19 @@ menu_run:
 ; ---------------- geometry, save, draw ----------------
 mn_open:
         jsr ptr_hide
-        lda mn_m                        ; the item list
+        lda mn_m                        ; File : New, Open, the recent files (26d), the rest - built by OV_FILE
+        bne @nf
+        ocall OV_FILE, fc_rows
+        sta mn_rc
+        ldw r0, MFBUF
+        ldw r1, $0300
+        ldw r2, 256
+        lda #3
+        sta t0
+        lda #$91
+        jsr dma
+        lda #0
+@nf:    lda mn_m                        ; the item list
         asl
         tax
         lda mn_lists,x
@@ -947,7 +959,19 @@ mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_help
 cm_print:
         ora #$50
 cm_file:
-        ocall OV_FILE, file_cmd
+        cmp #2                          ; New, Open ; the recent files : 8 + k ; the rest moved up by their count
+        bcc @f
+        sec
+        sbc #2
+        cmp mn_rc
+        bcs @r
+        adc #8
+        bne @f
+@r:     sec
+        sbc mn_rc
+        clc
+        adc #2
+@f:     ocall OV_FILE, file_cmd
         rts
 cm_edit:
         cmp #6
@@ -1037,9 +1061,8 @@ cm_help:
 @x:     rts
 
 ; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
-mn_lists: .word ml_file, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_help
-ml_file:  .byte "New", 0, "CTRL+N", 0, "Open...", 0, "CTRL+O", 0, "Reload file", 0, 0, "Restore from .bck", 0, 0
-          .byte "Quick save", 0, "F1", 0, "Save", 0, "CTRL+S", 0, "Save as...", 0, 0, $FF
+mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_help
+MFBUF   = $CF00                         ; the File list with the recent files (OV_FILE builds it ; above this overlay)
 ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
           .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
           .byte "Delete forward", 0, "SHIFT+HOME", 0, "Line start / end", 0, "HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
@@ -1057,6 +1080,7 @@ mn_kb:  .byte 0
 mn_next: .byte 0
 mn_ch:  .byte 0
 mn_n:   .byte 0
+mn_rc:  .byte 0
 mn_i:   .byte 0
 mn_hv:  .byte 0
 mn_w:   .word 0

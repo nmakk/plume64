@@ -1296,7 +1296,12 @@ main_ov:
         jsr draw_chrome
         jsr ptr_show
         jsr draw_view
-        jmp cur_wake
+        jsr cur_wake
+        lda has_cls                     ; the recent files for the File menu : the classic once (26d shows them at once)
+        beq @x
+        lda #14
+        ocall OV_FILE, file_cmd
+@x:     rts
 ; ---------------- strings ----------------
 s_m1:   .byte "File", 0
 s_m2:   .byte "Edit", 0

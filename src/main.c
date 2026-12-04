@@ -7653,11 +7653,13 @@ void cmd_run(void)
     wb0 = win_base; sl0 = suf_len; dl0 = doclen;
     op_ok = 0;
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
-    else { CMDMARK(8); do_menu(cr.m, cr.item); }
+    else if (cr.m != 0 || cr.item != 98) { CMDMARK(8); do_menu(cr.m, cr.item); }    /* 98 : only the recent files for the Upic */
     /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
     if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))
         cmd_new = 1;
     CMDMARK(9);
+    rc(0);                                      /* the recent files (count, names) for the Upic's File menu : mailbox +$200 */
+    mb_raw(0, outbuf + 339, MB_A + 0x200, 1 + 5 * 28);
     mouse_hide();
     cmd_export();
 }
