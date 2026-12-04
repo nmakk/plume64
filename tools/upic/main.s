@@ -898,6 +898,7 @@ mm_n:   .word 0
 ; insert one character at the cursor (26d insert_char)
 insert_char:
         sta ic_c
+        jsr key_click
         jsr has_selection
         bcc @ns
         jsr delete_selection
@@ -984,6 +985,24 @@ ic_n:   .byte 0
 ic_cur: .word 0
 ic_seq: .res 4
 
+; the key click (26d key_click : SID noise, 6 ms ; ? menu, on at start)
+key_click:
+        lda snd_off
+        bne @x
+        io_on
+        lda #15                         ; CLICK_VOLUME
+        sta $D418
+        lda #$58                        ; CLICK_NOISE_FREQ
+        sta $D401
+        lda #0                          ; CLICK_NOISE_DECAY : 6 ms
+        sta $D405
+        sta $D406
+        lda #$80                        ; gate off then on : the envelope again
+        sta $D404
+        lda #$81                        ; noise
+        sta $D404
+        io_off
+@x:     rts
 ; C = 0 if abandoned (a selection beyond the window goes through bdel, 26d)
 delete_selection:
         jsr sel_in
@@ -1018,6 +1037,7 @@ sel_in: lda anchor
         rts
 
 delete_before:
+        jsr key_click
         jsr has_selection
         bcc @n
         jsr delete_selection
@@ -1057,6 +1077,7 @@ delete_before:
 @x:     rts
 
 delete_after:
+        jsr key_click
         jsr has_selection
         bcc @n
         jsr delete_selection

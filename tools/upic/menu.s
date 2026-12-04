@@ -676,8 +676,11 @@ mn_mark:
         bne @s1
         lda style                       ; Plain : no style
         and #7
-        beq @y
-        bne @n
+        bne @nn
+        sec
+        rts
+@nn:    clc
+        rts
 @s1:    tax
         lda style
         and mn_bit-1,x
@@ -727,7 +730,12 @@ mn_mark:
         lda mn_i
         cmp #3                          ; Menu on/off : always on
         beq @y
-        cmp #1
+        cmp #2                          ; Key click
+        bne @h1
+        lda snd_off
+        beq @y
+        bne @n
+@h1:    cmp #1
         bne @n
         lda hun_on
         bne @y
@@ -1014,11 +1022,18 @@ cm_help:
         ocall OV_DLG, dlg_show
         rts
 @h1:    cmp #1
-        bne @x
+        bne @h2
         lda hun_on
         eor #1
         sta hun_on
         uidirty UI_STAT
+        rts
+@h2:    cmp #2                          ; Key click : on / off (a click when it comes on)
+        bne @x
+        lda snd_off
+        eor #1
+        sta snd_off
+        ocall OV_ED, key_click
 @x:     rts
 
 ; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------

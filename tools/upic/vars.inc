@@ -1,6 +1,7 @@
 ; variables (not loaded : zeroed at start), VARS area
         .segment "BSS"
 kmat:   .res 8
+snd_off: .res 1                 ; key click : 0 on (26d sound_on = 1)
 ix_seen: .res 1                 ; the line index (ix.s) : ix_gen seen, work to do, start again, checkpoints, total, k
 ix_go:  .res 1
 ix_rs:  .res 1
