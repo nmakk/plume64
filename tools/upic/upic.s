@@ -386,6 +386,12 @@ init:
         inc p0+1
         dex
         bne @z
+        ldx #0                          ; the 24-bit variables too ($0700 page ; CODEV is copied after) : after a reset
+@zv:    sta $0700,x                     ; the RAM keeps the last run's values (the journal, the clipboard length ...)
+        inx
+        bne @zv
+        sta $02E0                       ; (the test key hook : no key from the last run)
+        sta $02E1
         ldw p0, __CODEF_LOAD__          ; resident code at the top
         ldw p1, __CODEF_RUN__
         ldx #>(__CODEF_SIZE__+255)

@@ -43,6 +43,10 @@ class Emu:
     def __init__(self):
         self.mem = Mem(self)
         self.mpu = MPU(memory=self.mem)
+        if not os.environ.get('UEMU_CLEAN'):        # RAM after a reset keeps the last run's values : junk, as on the machine
+            import random
+            rnd = random.Random(int(os.environ.get('UEMU_SEED', '64')))
+            self.mem.ram[2:] = bytes(rnd.getrandbits(8) for _ in range(65534))
         data = open(PRG + '.prg', 'rb').read()
         base = data[0] | data[1] << 8
         self.mem.ram[base:base + len(data) - 2] = data[2:]
