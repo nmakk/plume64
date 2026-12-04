@@ -1084,6 +1084,102 @@ mod22:  cmp #NSLOT
 @x:     rts
 
 ; the window starts again at a24 (a paragraph start) : everything else goes to the REU (26d relocate)
+; (fm_bar : called by the IRQ only while dm_fast, that is inside relocate's loops, with this overlay in)
+fm_bar: lda #C_BAND                     ; a long move : the band colour and a progress bar (8 lines)
+        sta $D020
+@y:     lda $D011                       ; to line FIRST+100 (if not already past)
+        bmi @go
+        lda $D012
+        cmp #FIRST+100
+        bcc @y
+@go:    ldy #8
+@ln:    lda $D012
+@c:     cmp $D012
+        beq @c
+        ldx #60
+@m:     dex
+        bne @m
+        lda #C_WHITE
+        sta $D020
+        ldx fm_dn
+        beq @g
+@d:     nop
+        nop
+        nop
+        nop
+        dex
+        bne @d
+@g:     lda #C_LGRY
+        sta $D020
+        ldx fm_rm
+        beq @e
+@d2:    nop
+        nop
+        nop
+        nop
+        dex
+        bne @d2
+@e:     lda #C_BAND
+        sta $D020
+        dey
+        bne @ln
+        rts
+
+fm_dist: ld24 win_base                  ; a24 = |rel_b - win_base|
+        cp24 rel_b
+        bcs @p
+        ld24 rel_b
+        sb24 win_base
+        rts
+@p:     sb24 rel_b
+        rts
+fm_test: jsr fm_dist                    ; over 100 KB : the fast way (dm_fast) with the bar scaled to 128..255
+        lda a24+2
+        cmp #1
+        bcc @no
+        bne @y
+        lda a24+1
+        cmp #$90
+        bcc @no
+@y:     ldx #0
+@sh:    lda a24+1
+        ora a24+2
+        beq @k
+        lsr a24+2
+        ror a24+1
+        ror a24
+        inx
+        bne @sh
+@k:     stx fm_s
+        lda a24
+        sta fm_t8
+        sta fm_rm
+        lda #0
+        sta fm_dn
+        lda #1
+        sta dm_fast
+@no:    rts
+fm_step: lda dm_fast                    ; the bar : done / still to do
+        beq @r
+        jsr fm_dist
+        ldx fm_s
+        beq @k
+@sh:    lsr a24+2
+        ror a24+1
+        ror a24
+        dex
+        bne @sh
+@k:     lda a24
+        cmp fm_t8
+        bcc @s
+        lda fm_t8
+@s:     sta fm_rm
+        lda fm_t8
+        sec
+        sbc fm_rm
+        sta fm_dn
+@r:     rts
+
 relocate:
         st24 rel_b
         jsr ix_chk
@@ -1146,6 +1242,7 @@ relocate:
         lda #0
         sta doclen
         sta doclen+1
+        jsr fm_test                     ; far (over ~3 s the normal way) : the fast way with a progress screen
 @fw:    ld24 win_base                   ; while win_base < B : suffix -> prefix
         cp24 rel_b
         bcs @bk
@@ -1173,6 +1270,7 @@ relocate:
         ldy r2+1
         jsr sub24w
         st24 suf_len
+        jsr fm_step
         jmp @fw
 @bk:    ld24 win_base                   ; while win_base > B : prefix -> suffix
         cp24 rel_b
@@ -1201,8 +1299,10 @@ relocate:
         sb24 suf_len
         lda #$90
         jsr reu_move
+        jsr fm_step
         jmp @bk
 @dn:    lda #0
+        sta dm_fast
         sta win_al_ok
         ld24 rel_b
         jsr style_at

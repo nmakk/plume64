@@ -33,8 +33,12 @@ irq:    pha
         lda $D011
         sta $02FC
         .endif
-        jsr render
-        jsr input
+        lda dm_fast
+        beq @rn
+        jsr fm_bar
+        jmp @in
+@rn:    jsr render
+@in:    jsr input
         inc zr_frm
         lda #$FF                        ; acknowledge at the end : at 64 MHz the start is still on the IRQ line,
         sta $D019                       ; where the flag would be set again
@@ -381,6 +385,8 @@ dma:    and #$01
         clc
         adc #3
         sta dm_l
+        lda dm_fast                     ; (a long move : no waiting for the free time)
+        bne @ok
         jsr lines_left
         cmp dm_l
         bcs @ok

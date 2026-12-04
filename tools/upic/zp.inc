@@ -78,6 +78,11 @@ gf4:     .res 2
 kq_h:    .res 1
 ix_gen:  .res 1                 ; + 1 at each change of the text (the line index)
 ss_d:    .res 1                 ; the glide : the distance left
+dm_fast: .res 1                 ; a long move : DMA at any time, the picture off, a progress bar instead
+fm_s:    .res 1                 ; its scale (shifts), the bar length, the part still to do
+fm_t8:   .res 1
+fm_rm:   .res 1
+fm_dn:   .res 1
 led_go:  .res 1                 ; the case LEDs : something may be to set (theme, unsaved changes, start)
 led_th:  .res 1                 ;   the theme they show ($FF : none yet)
 led_kb:  .res 1                 ;   the keyboard light : 1 on (unsaved changes), $FF : not set yet
