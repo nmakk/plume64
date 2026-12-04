@@ -3,6 +3,7 @@
 ; ======================================================================================
         .segment "OV_UNDO"
 .scope un
+UH_FAST = 1                             ; (undo / redo run without the journal : big blocks move in one go)
         .include "uhelp.inc"
 ; ---------------- undo ----------------
 ; header of the record at jr_base + a24 -> ug, udel, uf, uins

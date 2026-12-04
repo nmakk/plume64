@@ -615,8 +615,8 @@ copyp:  ldy #0
         .segment "INSTL"
         .include "instl.inc"
         .endif
-        .segment "DOC0"
-        .incbin "doc0.bin"
+        .segment "DOC0"                 ; (empty : the program starts with an empty document ; the emulator puts the
+                                        ; demo document doc0.bin into the REU at start, as a load would)
         .segment "CODE"
 
         .segment "TIMING"

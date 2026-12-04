@@ -22,6 +22,8 @@ OFF = (384 - 2 * COLS) // 2
 CPL = 4064                      # cycles per raster line at 64 MHz
 FIRST = 28; IRQL = FIRST - 3
 WF_LOOP = lbl['wait_frame'] + 2   # its cmp zr_frm / beq loop
+MAIN = lbl['main']
+DOC0 = os.path.join(HERE, 'doc0.bin')
 PAL = [(0,0,0),(255,255,255),(136,57,50),(103,182,189),(139,63,150),(85,160,73),(64,49,141),(191,206,114),
        (139,84,41),(87,66,0),(184,105,98),(80,80,80),(120,120,120),(148,224,137),(120,105,196),(159,159,159)]
 
@@ -62,6 +64,7 @@ class Emu:
         self.mpu.pc = lbl['start']; self.mpu.sp = 0xFF
         self.nirq = IRQL * CPL                   # the cycle count where the next raster IRQ line starts
         self.frames = 0
+        self.doc_in = False
     # raster from the cycle counter
     def line(self): return (self.mpu.processorCycles // CPL) % 312
     def io_read(self, a):
@@ -108,6 +111,13 @@ class Emu:
             m.pc = (m.memory[m.sp + 0x101] | m.memory[m.sp + 0x102] << 8) + 1
             m.sp = (m.sp + 2) & 255
             return
+        if m.pc == MAIN and not self.doc_in:   # the demo document (doc0.bin) : into the REU as load_doc0 would
+            self.doc_in = True
+            if not os.environ.get('UEMU_NODOC') and os.path.exists(DOC0):
+                d = open(DOC0, 'rb').read()
+                se = self.mem.ram[lbl['suf_end']] | self.mem.ram[lbl['suf_end'] + 1] << 8 | self.mem.ram[lbl['suf_end'] + 2] << 16
+                self.reu[0x40000 + se - len(d):0x40000 + se] = d
+                a = lbl['suf_len']; self.mem.ram[a:a + 3] = bytes([len(d) & 255, len(d) >> 8 & 255, len(d) >> 16])
         if m.pc == WF_LOOP and m.a == self.mem.ram[0xF5] and not (m.p & m.INTERRUPT) and (self.mem.io[0x1A] & 1):
             # wait_frame's loop (cmp zr_frm / beq) : straight to the raster IRQ line, the timing as if it had looped
             if m.processorCycles < self.nirq: m.processorCycles = self.nirq

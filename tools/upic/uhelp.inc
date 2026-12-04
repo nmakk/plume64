@@ -56,7 +56,14 @@ back400:
         jmp sub24w
 
 ; delete n (ud_n) bytes from global ugp on, window by window (26d u_del)
-u_del:  ld24 ugp
+u_del:
+.ifdef UH_FAST
+        jsr uf_del                      ; longer than the window holds after g : in one go
+        bcc u_del0
+        rts
+u_del0:
+.endif
+        ld24 ugp
         st24 cl_g
 @l:     lda ud_n
         ora ud_n+1
@@ -113,7 +120,14 @@ u_del:  ld24 ugp
         jmp u_win
 
 ; insert n (ud_n) bytes from the REU (ura) at ugp, in pieces (26d u_put)
-u_put:  lda ud_n
+u_put:
+.ifdef UH_FAST
+        jsr uf_put                      ; 2 KB and more : straight from the REU to the prefix end
+        bcc u_put0
+        rts
+u_put0:
+.endif
+        lda ud_n
         ora ud_n+1
         bne @p
         rts
@@ -225,3 +239,150 @@ ua:     .word 0
 uw_n:   .word 0
 ud_n:   .word 0
 rp_n2:  .word 0
+
+.ifdef UH_FAST
+; ---- undo / redo only (no journal) : a big delete / insert as a move of the window, not window by window ----
+; delete ud_n bytes at ugp : C = 0 when the window holds them after g (the normal way)
+uf_del: lda ud_n
+        ora ud_n+1
+        bne @g
+        clc
+        rts
+@g:     lda #0
+        sta uw_n
+        sta uw_n+1
+        ld24 ugp
+        st24 cl_g
+        jsr u_win
+        lda doclen                      ; k = doclen - ua ; n <= k : the normal way
+        sec
+        sbc ua
+        sta rp_n2
+        lda doclen+1
+        sbc ua+1
+        sta rp_n2+1
+        bcc @big
+        lda rp_n2
+        cmp ud_n
+        lda rp_n2+1
+        sbc ud_n+1
+        bcc @big
+        clc
+        rts
+@big:   bcs @k
+        lda #0                          ; (ua past doclen : nothing of it in the window)
+        sta rp_n2
+        sta rp_n2+1
+@k:     jsr uf_inval
+        mvw doclen, ua                  ; the window part goes (cut at g)
+        lda ud_n                        ; the rest off the start of the suffix
+        sec
+        sbc rp_n2
+        sta rp_n2
+        lda ud_n+1
+        sbc rp_n2+1
+        sta rp_n2+1
+        ld24 suf_len
+        lda rp_n2
+        ldy rp_n2+1
+        jsr sub24w
+        st24 suf_len
+        lda #0
+        sta ud_n
+        sta ud_n+1
+        jsr uf_win
+        sec
+        rts
+; insert ud_n bytes from the REU (ura) at ugp : C = 0 under 2 KB (the normal way)
+uf_put: lda ud_n+1
+        cmp #8
+        bcs @g
+        clc
+        rts
+@g:     jsr uf_inval
+        ld24 ugp                        ; the window from ugp, its text to the suffix (as the big paste)
+        ocall OV_DOC, relocate
+        lda doclen
+        ora doclen+1
+        beq @e0
+        ld24 suf_end
+        sb24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr sub24w
+        ldw r0, TEXT
+        mvw r2, doclen
+        lda #$90
+        jsr reu_move
+        ld24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        st24 suf_len
+        lda #0
+        sta doclen
+        sta doclen+1
+@e0:
+@l:     lda ud_n                        ; the pieces : REU -> TEXT -> the prefix end
+        ora ud_n+1
+        bne *+5
+        jmp @dn
+        ldw r2, MAXDOC
+        lda ud_n
+        cmp #<MAXDOC
+        lda ud_n+1
+        sbc #>MAXDOC
+        bcs @m
+        mvw r2, ud_n
+@m:     ld24 ura
+        ldw r0, TEXT
+        lda #$91
+        jsr reu_move
+        ld24 win_base
+        lda #$90
+        jsr reu_move
+        ld24 win_base
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 win_base
+        ld24 ura
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 ura
+        ld24 ugp
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 ugp
+        lda ud_n
+        sec
+        sbc r2
+        sta ud_n
+        lda ud_n+1
+        sbc r2+1
+        sta ud_n+1
+        jmp @l
+@dn:    ld24 ugp
+        st24 cl_g
+        jsr uf_win
+        sec
+        rts
+; a window round cl_g again ; ua
+uf_win: ld24 cl_g
+        jsr back400
+        ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+        lda #0
+        sta uw_n
+        sta uw_n+1
+        ld24 cl_g
+        jmp u_win
+; the edit went past replace : the line index from ugp on, the long-paragraph cache
+uf_inval:
+        ocall OV_DOC, tl_inval
+        ld24 ugp
+uf_ix:  IXCUT
+        rts
+.endif
