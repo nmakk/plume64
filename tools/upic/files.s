@@ -49,6 +49,11 @@ file_cmd:
         ldw CRB+48, UMAX
         lda #0                          ; the variables -> the record
         jsr fc_copy
+        ld24 win_base                   ; the cursor's global place (a save keeps the reader there, 26d)
+        lda cursor
+        ldy cursor+1
+        jsr add24w
+        st24 ug
         ldx #mb_put-mb_rows             ; record and text -> the mailbox ; the RAM under I/O -> bank 1 $D000
         jsr fc_dma
         jsr cur_hide
@@ -99,11 +104,21 @@ file_cmd:
         sta DOCNAME,x
 @te:    lda CRB+2                       ; a new document : the journal, the view
         and #1
-        beq @old
-        lda #$FF
+        bne @nw
+        jmp @old
+@nw:    lda #$FF
         sta anchor
         sta anchor+1
-        jsr jr_clear                    ; a new document : an empty journal (26d new_doc : jr_ok = 0, jr_clear)
+        lda fc_m                        ; a save or a print (File 4-6, Print) : the same document (its window
+        cmp #5                          ; moved) : the journal stays, the view back at the cursor
+        beq @kp
+        cmp #0
+        bne @nd
+        lda fc_i
+        cmp #4
+        bcc @nd
+@kp:    jmp fc_keep
+@nd:    jsr jr_clear                    ; a new document : an empty journal (26d new_doc : jr_ok = 0, jr_clear)
         lda #0
         sta jr_ok
         sta jr_blk
@@ -133,6 +148,57 @@ file_cmd:
         jmp @ui
 @old:   jsr cursor_moved
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
+        jsr ptr_show
+        jmp cur_show
+
+; after a save / print : the window round the cursor's old global place (ug), the cursor there, its line 4 below the top
+fc_keep:
+        ld24 ug                         ; a24 = g > 400 ? g - 400 : 0
+        lda a24+2
+        bne @s
+        lda a24
+        cmp #<400
+        lda a24+1
+        sbc #>400
+        bcs @s
+        z24 a24
+        jmp @ps
+@s:     lda #<400
+        ldy #>400
+        jsr sub24w
+@ps:    ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+        ld24 ug                         ; cursor = g - win_base (within the window)
+        sb24 win_base
+        lda a24+2
+        bne @end
+        lda a24
+        cmp doclen
+        lda a24+1
+        sbc doclen+1
+        bcc @in
+@end:   mvw a24, doclen
+@in:    mvw cursor, a24
+        jsr layout_all
+        jsr set_vmax
+        mvw r0, cursor
+        jsr line_of
+        txa
+        sec
+        sbc #4
+        bcs @t
+        lda #0
+@t:     jsr mul10
+        mvw vt, v_t
+        jsr clamp_vt
+        mvw vp, vt
+        jsr set_r0
+        ocall OV_DOC, maybe_slide       ; the window round the view first, then all of it drawn once (as u_end)
+        mvw vp, vt
+        jsr set_r0
+        jsr draw_view
+        jsr cursor_moved
+        uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jmp cur_show
 
