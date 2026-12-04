@@ -469,7 +469,8 @@ ms_sbar:
 @pw:    jsr need_slide                  ; the window keeps up with the glide
         bcc @pt
         jsr d_maybe_slide_c
-@pt:    jsr tick
+@pt:    jsr sb_ui
+        jsr tick
         lda m_btn
         beq @x
         lda vp
@@ -514,9 +515,17 @@ ms_sbar:
         jsr need_slide
         bcc @w
         jsr d_maybe_slide_c
-@w:     jsr tick
+@w:     jsr sb_ui                       ; the knob and the line number now and then (as the cursor glide)
+        jsr tick
         lda m_btn
         bne @al
+@x:     rts
+; every 16th frame : the knob and the line number (only what changed ; no font loads)
+sb_ui:  lda zr_frm
+        and #15
+        bne @x
+        uidirty UI_STAT
+        ocall OV_UI, ui_thumbs
 @x:     rts
 sb_off: .byte 0
 sb_dn:  .byte 0

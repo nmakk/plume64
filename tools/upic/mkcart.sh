@@ -7,9 +7,11 @@ cd "$(dirname "$0")"
 ROOT=../..
 ( cd $ROOT && make -s build/build.h build/sd.bin build/led.bin build/pr.bin build/font-small.bin build/font-normal.bin >/dev/null )
 mkdir -p $ROOT/build/hu-cmd $ROOT/build/cls
+rm -f $ROOT/build/plumecmd-hu.prg                 # (never a stale classic : its REU layout must match the Upic's)
 ( cd $ROOT && cl65 -t c64 -C plume-reu.cfg -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE --asm-define CMDMODE \
     -o build/plumecmd-hu.prg -m build/plumecmd-hu.map --obj-path build/hu-cmd \
-    src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s 2>&1 | grep -v "Warning: '\|Warning: Par\|Warning: Result" || true )
+    src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s >build/plumecmd-hu.log 2>&1 ) \
+    || { grep -v "Warning" $ROOT/build/plumecmd-hu.log; echo "CLASSIC BUILD FAILED"; exit 1; }
 CLS=$ROOT/build/plumecmd-hu.prg
 rm -f $ROOT/build/cls/cls*.bin
 python3 - <<PY

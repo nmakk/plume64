@@ -2243,6 +2243,7 @@ static void scan_dir(const char *find) { unsigned char o = ovl_cur; ovl_load(14)
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY9")
 #pragma rodata-name (push, "OVERLAY9")
+#ifndef CMDMODE                                 /* (command mode : the Upic keeps the line index, not the classic) */
 /* A (pos, line, st) allapotot egy darab szoveggel (max. 480 bajt a dokumentumbol) elorevisszuk teljes sorokkal:
    amig pos >= limit, vagy a darab el nem fogy (a darab vegen 300 bajtnyi biztonsagi sav marad, hogy a sorok egeszben
    legyenek benne). rec: ellenorzo pontok rogzitese 2 KB-onkent. */
@@ -2322,6 +2323,7 @@ static void ix_tick_(void)
     if (ix_n >= ix_max) { ix_go = 0; return; }
     ix_adv(&ix_pos, &ix_line, &ix_sty, N, 1);
 }
+#endif
 #pragma rodata-name (pop)
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY7")
@@ -2798,7 +2800,11 @@ static void rq_list(void)
     if (sd_pk) disk_busy(0);
 }
 /* A lemezes torles-valaszto (free_space): csak lemez, meretlekeres nelkul. */
+#ifdef CMDMODE
+static void ix_tick(void) { ix_go = 0; }
+#else
 static void ix_tick(void) { ovl_load(9); ix_tick_(); }
+#endif
 static void pick_frame_(const char *title, unsigned char newbtn);
 static unsigned char pick_run(const char *title, unsigned char newbtn)
 {
