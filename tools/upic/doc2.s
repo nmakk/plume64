@@ -296,9 +296,49 @@ pa_block:
         lda #MSG_FULL
         ocall OV_DLG, dlg_show
         rts
-@ok:    lda #1
+@ok:    lda #0                          ; journal it if it fits (26d blk_room) : n + 700 <= u_cap
+        sta pj_on
+        sta pj_cl
+        sta pj_cl+1
+        lda pa_left
+        clc
+        adc #<700
+        sta a24
+        lda pa_left+1
+        adc #>700
+        sta a24+1
+        lda pa_left+2
+        adc #0
+        sta a24+2
+        cp24 u_cap
+        beq @jy
+        bcs @jn
+@jy:    inc pj_on
+        ad24 jr_len                     ; jr_len + n + 700 > u_cap (or many records) : the old history goes first
+        cp24 u_cap
+        beq @jk
+        bcs @jc
+@jk:    lda jr_n
+        clc
+        adc #64
+        tax
+        lda jr_n+1
+        adc #0
+        cmp l_max+1
+        bcc @jo
+        bne @jc
+        cpx l_max
+        bcc @jo
+@jc:    jsr jr_clear
+        lda #0
+        sta jr_ok
+@jo:    lda #0
+        sta redo_n
+        sta redo_n+1
+        beq @j2
+@jn:    lda #1                          ; too large : no journal (the history goes at the end)
         sta jr_off
-        ocall OV_DOC, tl_inval
+@j2:    ocall OV_DOC, tl_inval
         ld24 ugp                        ; (the line index : from here on)
         jsr ixcut2
         ld24 ugp                        ; the window from ugp, then empty (its text to the suffix)
@@ -329,7 +369,13 @@ pa_block:
         ora pa_left+2
         bne *+5
         jmp @dn
-        ldw r2, MAXDOC
+        lda pj_on                       ; (journal : a new record when the last one is full)
+        beq @nr
+        lda pj_cl
+        ora pj_cl+1
+        bne @nr
+        jsr pj_rec
+@nr:    ldw r2, MAXDOC
         lda pa_left+2
         bne @cm
         lda pa_left
@@ -338,14 +384,47 @@ pa_block:
         sbc #>MAXDOC
         bcs @cm
         mvw r2, pa_left
-@cm:    ld24 ura
+@cm:    lda pj_on                       ; and not past the record's end
+        beq @cr
+        lda pj_cl
+        cmp r2
+        lda pj_cl+1
+        sbc r2+1
+        bcs @cr
+        mvw r2, pj_cl
+@cr:    ld24 ura
         ldw r0, TEXT
         lda #$91
         jsr reu_move
         ld24 win_base
         lda #$90
         jsr reu_move
-        ld24 win_base
+        lda pj_on                       ; the same bytes into the record (for redo)
+        beq @nj
+        ldx #2
+@pd2:   lda pj_d,x
+        sta a24,x
+        dex
+        bpl @pd2
+        lda #$90
+        jsr reu_move
+        lda pj_d
+        clc
+        adc r2
+        sta pj_d
+        lda pj_d+1
+        adc r2+1
+        sta pj_d+1
+        bcc @pd3
+        inc pj_d+2
+@pd3:   lda pj_cl
+        sec
+        sbc r2
+        sta pj_cl
+        lda pj_cl+1
+        sbc r2+1
+        sta pj_cl+1
+@nj:    ld24 win_base
         lda r2
         ldy r2+1
         jsr add24w
@@ -377,7 +456,83 @@ pa_block:
         ocall OV_DOC, relocate
         lda #0
         sta jr_off
+        lda pj_on                       ; journaled : the history stays
+        beq *+3
+        rts
         jmp jr_clear
+; a journal record (26d format) for the next min(left, $F000) bytes at ugp : L[jr_n] = jr_len, the header,
+; pj_d = where its bytes go, pj_cl = how many
+pj_rec: lda pa_left+2
+        bne @f
+        lda pa_left+1
+        cmp #$F0
+        bcs @f
+        mvw pj_cl, pa_left
+        jmp @l
+@f:     ldw pj_cl, $F000
+@l:     lda jr_n                        ; a24 = l_base + 3 * jr_n
+        sta a24
+        lda jr_n+1
+        sta a24+1
+        lda #0
+        sta a24+2
+        asl a24
+        rol a24+1
+        rol a24+2
+        lda a24
+        clc
+        adc jr_n
+        sta a24
+        lda a24+1
+        adc jr_n+1
+        sta a24+1
+        bcc *+4
+        inc a24+2
+        ad24 l_base
+        ldw r0, jr_len
+        ldw r2, 3
+        lda #$90
+        jsr reu_move
+        incw jr_n
+        ld24 jr_len
+        st24 jr_last
+        ld24 ugp
+        st24 jr_lp
+        lda #0
+        sta jr_ld
+        sta jr_ld+1
+        mvw jr_li, pj_cl
+        lda #$80                        ; a block ; a continuation after the first record of it
+        ldx jr_blk
+        cpx #1
+        bne @b
+        ora #$40
+@b:     sta jr_lf
+        lda #1
+        sta jr_blk
+        jsr jr_hdr
+        ld24 jr_base                    ; the bytes after the header
+        ad24 jr_len
+        lda #7
+        ldy #0
+        jsr add24w
+        ldx #2
+@d:     lda a24,x
+        sta pj_d,x
+        dex
+        bpl @d
+        ld24 jr_len                     ; jr_len += 7 + size
+        lda #7
+        ldy #0
+        jsr add24w
+        lda pj_cl
+        ldy pj_cl+1
+        jsr add24w
+        st24 jr_len
+        rts
+pj_on:  .byte 0
+pj_cl:  .word 0
+pj_d:   .res 3
 
 ; the whole document selected (26d select_all_)
 select_all_:

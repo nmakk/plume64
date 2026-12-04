@@ -135,6 +135,16 @@ reu_probe:
         sec
         sbc #$1C
         sta a24+2
+        lda suf_end+2                   ; >= 8 MB : a 2 MB journal too ; reserved : $640000 in all (the classic
+        cmp #$7C                        ; computes the same, src/main.c reu_probe_size_)
+        bcc @set
+        lda #$20
+        sta u_cap+2
+        ld24 suf_end
+        lda a24+2
+        sec
+        sbc #$64
+        sta a24+2
         jmp @set
 @small: z24 u_cap
         lda #$40

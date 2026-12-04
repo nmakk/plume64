@@ -20,9 +20,9 @@ XBASE   = ura                           ; ix_base
 XG      = ug                            ; a place inside the piece
 
 ix_tick:
-        lda u_cap+2                     ; only with the 256 KB journal (>= 2 MB REU), as 26d
+        lda u_cap+2                     ; only with a 256 KB or bigger journal (>= 2 MB REU), as 26d
         cmp #4
-        bne @off
+        bcc @off
         lda suf_end+2
         cmp #$20
         bcs @on
@@ -32,14 +32,22 @@ ix_tick:
 @on:    ld24 c_base                     ; ix_base = c_base + c_cap ; ix_max = (reserve end - ix_base) / 8
         ad24 c_cap
         st24 XBASE
-        ld24 suf_end
+        ld24 suf_end                    ; reserve end : suf_end + $640000 (2 MB journal), else + $F0000 + rsv
+        lda u_cap+2
+        cmp #$20
+        bne @r1
         lda a24+2
+        clc
+        adc #$64
+        sta a24+2
+        jmp @r2
+@r1:    lda a24+2
         clc
         adc #$0F
         sta a24+2
         ad24 c_cap
         sb24 u_cap
-        sb24 XBASE
+@r2:    sb24 XBASE
         ldx #3
 @m8:    lsr a24+2
         ror a24+1

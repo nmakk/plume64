@@ -2012,6 +2012,11 @@ static void reu_probe_size_(void)
     /* 26e-U : >= 4 MB, a 2 MB clipboard (the Upic reserves the same) */
     rsv = suf_end >= 0x400000UL ? 0x1C0000UL : 0;
 #endif
+#ifdef CMDMODE
+    if (suf_end >= 0x7C0000UL) {                /* 26e-U : >= 8 MB, a 2 MB journal too (the Upic reserves the same : $640000) */
+        u_cap = 0x200000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0x640000UL; rsv = 0;
+    } else
+#endif
     if (suf_end >= 0x200000UL) { u_cap = 0x40000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0xF0000UL + rsv; }
     else { u_cap = 0x4000UL; l_max = 2500u; d_max = 256u; suf_end -= 0x20000UL; }
     c_cap = u_cap + rsv;
@@ -2021,7 +2026,7 @@ static void reu_probe_size_(void)
     d_base = l_base + 3UL * l_max;
     c_base = d_base + d_max;                    /* presse-papiers */
     ix_base = c_base + c_cap;                   /* sorszam-index (a fenntartott resz vegen) */
-    ix_max = suf_end >= 0x200000UL && u_cap > 0x4000UL ? (unsigned)((suf_end + 0xF0000UL + rsv - ix_base) >> 3) : 0;
+    ix_max = suf_end >= 0x200000UL && u_cap > 0x4000UL ? (unsigned)((suf_end + (u_cap == 0x200000UL ? 0x640000UL : 0xF0000UL + rsv) - ix_base) >> 3) : 0;
     if (!ix_max) ix_go = 0;
     CMDMARK(0x45);
 #ifndef CMDMODE
