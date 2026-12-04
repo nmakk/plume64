@@ -261,18 +261,18 @@ uf_del: lda ud_n
         lda doclen+1
         sbc ua+1
         sta rp_n2+1
-        bcc @big
-        lda rp_n2
-        cmp ud_n
-        lda rp_n2+1
-        sbc ud_n+1
-        bcc @big
-        clc
-        rts
-@big:   bcs @k
+        bcs @cmp
         lda #0                          ; (ua past doclen : nothing of it in the window)
         sta rp_n2
         sta rp_n2+1
+        beq @k
+@cmp:   lda rp_n2                       ; n <= k : the normal way
+        cmp ud_n
+        lda rp_n2+1
+        sbc ud_n+1
+        bcc @k
+        clc
+        rts
 @k:     jsr uf_inval
         mvw doclen, ua                  ; the window part goes (cut at g)
         lda ud_n                        ; the rest off the start of the suffix
