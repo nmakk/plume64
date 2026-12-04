@@ -77,6 +77,7 @@ gf4:     .res 2
         .segment "ZP2": zeropage
 kq_h:    .res 1
 ix_gen:  .res 1                 ; + 1 at each change of the text (the line index)
+ss_d:    .res 1                 ; the glide : the distance left
 kq_t:    .res 1
 m_x:     .res 2
 m_y:     .res 1

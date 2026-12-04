@@ -103,6 +103,11 @@ file_cmd:
         lda #$FF
         sta anchor
         sta anchor+1
+        jsr jr_clear                    ; a new document : an empty journal (26d new_doc : jr_ok = 0, jr_clear)
+        lda #0
+        sta jr_ok
+        sta jr_blk
+        sta jr_off
         lda #0                          ; the line count : from the start ; the line index again
         sta ix_n
         sta ix_n+1

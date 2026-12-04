@@ -133,15 +133,19 @@ ui_thumbs:
         and #UI_THUMB
         beq @s
         jsr draw_thumb
-@s:     lda ui_dirty                    ; and the line number (drawn only if it changed)
+        lda ui_dirty
+        and #$FF-UI_THUMB
+        sta ui_dirty
+@s:     lda d_small                     ; and the line number (drawn only if it changed) : only when the
+        beq @c                          ; status font is already in (no font loads in a glide : they cost frames)
+        lda ui_dirty
         and #UI_STAT
         beq @c
         jsr draw_status
-        jsr font_restore
-@c:     lda ui_dirty
-        and #$FF-UI_THUMB-UI_STAT
+        lda ui_dirty
+        and #$FF-UI_STAT
         sta ui_dirty
-        rts
+@c:     rts
 ; requested parts of the chrome (ui_dirty)
 ui_refresh:
         lda ui_dirty

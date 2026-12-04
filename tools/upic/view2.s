@@ -769,20 +769,38 @@ scroll_step:
 @jmp:   mvw vp, vt
         jsr set_r0
         jmp draw_view
-@step:  sta ss_d                        ; even glide : step = (d + 15) / 16 within [SS_MIN, 6] rows a frame, at most d
-        clc                             ; (following the cursor : SS_MIN every frame ; far : up to 6, fits the free time)
-        adc #15
+@step:  sta ss_d                        ; following the cursor / an arrow (d <= 16) : SS_MIN rows every frame, even ;
+        cmp #17                         ; further (knob, page, wheel) : the eased glide of before (26e-U b7cda36)
+        bcs @far
+        lda #SS_MIN                     ; (SS_MIN = 1 <= d)
+        bne @s
+@far:   clc                             ; the wanted step (d + 3) / 4, at most 12 ; the speed follows it by 1 a frame
+        adc #3
         lsr
         lsr
-        lsr
-        lsr
-        cmp #SS_MIN
-        bcs @t1
-        lda #SS_MIN
-@t1:    cmp #7
-        bcc @t2
-        lda #6
-@t2:    cmp ss_d
+        cmp #13
+        bcc @t
+        lda #12
+@t:     ldx ss_dn
+        cpx ss_ld
+        beq @sm
+        stx ss_ld
+        ldx #1
+        stx ss_v
+@sm:    sec
+        sbc ss_v
+        bcc @lo
+        cmp #2
+        bcc @k
+        inc ss_v
+        bne @k
+@lo:    cmp #$FF
+        beq @k
+        dec ss_v
+        bne @k
+        inc ss_v
+@k:     lda ss_v
+        cmp ss_d
         bcc @s
         lda ss_d
 @s:     sta v_u
@@ -829,7 +847,6 @@ SS_MIN  = 1                     ; rows a frame when following the cursor
 ss_dn:  .byte 0
 ss_ld:  .byte 0
 ss_v:   .byte 1
-ss_d:   .byte 0
 
 ; keep the cursor line in view (target)
 follow: mvw r0, cursor
