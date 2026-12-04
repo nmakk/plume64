@@ -8,23 +8,7 @@ main:   lda #$FF
         sta anchor
         sta anchor+1
         cli                             ; the picture runs from here (DMA waits for the free time)
-        jsr e_layout_all
-        jsr d_pull_tail                 ; the window fills from the suffix
-        lda #0                          ; the cursor : the first position (after an alignment code)
-        sta r0
-        sta r0+1
-        jsr canonical
-        mvw cursor, r0
-        jsr set_vmax
-        lda #0
-        sta vp
-        sta vp+1
-        sta vt
-        sta vt+1
-        jsr set_r0
-        jsr u_chrome
-        jsr draw_view
-        jsr cur_wake
+        ocall OV_UI, main_ov            ; (the start-up in the chrome overlay : resident room)
 loop:   jsr wait_frame
         jsr cur_hide
         lda click_hold
@@ -67,8 +51,14 @@ loop:   jsr wait_frame
 @nt:    inc idle
         lda ui_dirty
         beq @nu
-        lda idle                        ; 25 quiet frames (half a second)
-        cmp #25
+        lda vp                          ; while the view glides : afterwards (a refresh would cost it a frame)
+        cmp vt
+        bne @nu
+        lda vp+1
+        cmp vt+1
+        bne @nu
+        lda idle                        ; a frame without a key (a burst of keys goes first)
+        cmp #1
         bcc @nu
         jsr u_refresh
 @nu:    jsr cur_blink
@@ -1211,6 +1201,28 @@ kt_ctrl:  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF, $1C,$17,$01,$9F,$1A,$13,$05,$FF
           .byte $1C,$FF,$1D,$FF,$FF,$1F,$1E,$FF, $90,$06,$FF,$05,$FF,$FF,$11,$FF
 
         .segment "OV_UI"
+
+; ---------------- start-up (from main) ----------------
+main_ov:
+        ocall OV_ED, layout_all
+        ocall OV_DOC, pull_tail         ; the window fills from the suffix
+        lda #0                          ; the cursor : the first position (after an alignment code)
+        sta r0
+        sta r0+1
+        jsr canonical
+        mvw cursor, r0
+        jsr set_vmax
+        lda #0
+        sta vp
+        sta vp+1
+        sta vt
+        sta vt+1
+        jsr set_r0
+        jsr ptr_hide
+        jsr draw_chrome
+        jsr ptr_show
+        jsr draw_view
+        jmp cur_wake
 ; ---------------- strings ----------------
 s_m1:   .byte "File", 0
 s_m2:   .byte "Edit", 0

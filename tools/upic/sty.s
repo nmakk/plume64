@@ -444,8 +444,14 @@ set_align_a:
         sta quiet
         jsr al_stream                   ; big : in one pass through the REU
         jmp @end
-@nb:    lda #$80                        ; quiet, the layout deferred to the end
+@nb:    lda #1                          ; quiet (replace keeps the line table)
         sta quiet
+        lda #0                          ; (no window move : only the lines of the paragraphs are drawn again)
+        sta al_rel
+        mvw al_dl, doclen
+        ld24 AG
+        sb24 win_base
+        mvw al_ge, a24
 ; ---- while (!fin) : the window round g
 @wh:    lda al_fin
         beq *+5
@@ -470,6 +476,7 @@ set_align_a:
         jsr sub24w
 @ps:    ocall OV_DOC, para_start
         ocall OV_DOC, relocate
+        inc al_rel
         jsr al_wend                     ; still beyond : a long paragraph, the window at its start
         bcs @in
         lda #0
@@ -479,6 +486,7 @@ set_align_a:
         jmp @wh                         ; (over 64 KB : skipped)
         ld24 AB2
         ocall OV_DOC, relocate
+        inc al_rel
         lda #0
         sta al_q
         sta al_q+1
@@ -514,6 +522,7 @@ set_align_a:
         cp24 win_base
         bcs @lo
         ocall OV_DOC, relocate
+        inc al_rel
         jsr al_next
         jmp @ap
 @lo:    ld24 win_base                   ; win_base + q <= glo : the first paragraph
@@ -618,10 +627,46 @@ set_align_a:
         lda al_sel
         beq @ns
         ocall OV_DOC, anchor_fix
-@ns:    jsr layout_all
+@ns:    lda al_rel
+        ora al_big
+        bne @fv
+        mvw r0, al_q                    ; lines from the first paragraph to the end of the last one
+        jsr line_of
+        stx al_t
+        lda doclen                      ; end = g + (codes in - codes out), then on to its CR
+        sec
+        sbc al_dl
+        sta r0
+        lda doclen+1
+        sbc al_dl+1
+        sta r0+1
+        lda r0
+        clc
+        adc al_ge
+        sta r0
+        lda r0+1
+        adc al_ge+1
+        sta r0+1
+@cr2:   lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @le
+        jsr tget
+        cmp #13
+        beq @le
+        incw r0
+        jmp @cr2
+@le:    jsr line_of
+        txa
+        tay
+        ldx al_t
+        jsr draw_lines
+        jmp @dc
+@fv:    jsr layout_all
         jsr set_vmax
         jsr draw_view
-        jsr cursor_moved
+@dc:    jsr cursor_moved
         uidirty UI_TOOLS|UI_STAT|UI_THUMB
         lda al_skip
         beq @x
@@ -978,6 +1023,9 @@ AG      = cl_hi
 AB2     = cl_g
 AGC     = ugp
 al_sel: .byte 0
+al_rel: .byte 0
+al_dl:  .word 0
+al_ge:  .word 0
 al_skip: .byte 0
 al_big: .byte 0
 al_fin: .byte 0

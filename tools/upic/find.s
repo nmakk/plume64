@@ -351,14 +351,15 @@ fr_loop:
         bcc @lj
         cmp #FBY+FBH
         bcs @lj
-        lda m_x+1
-        bne @lj
-        ldx #3
+        ldx #3                          ; (16 bits : Cancel reaches past x 255)
 @bt:    lda m_x
         sec
         sbc fr_bx,x
-        bcc @bn
-        cmp #FBW
+        tay
+        lda m_x+1
+        sbc #0
+        bne @bn
+        cpy #FBW
         bcc @hit
 @bn:    dex
         bpl @bt
@@ -443,7 +444,8 @@ find_one:
         bcs @hit
         clc
         rts
-@hit:   ld24 fms                        ; the match into the window
+@hit:   jsr clear_selection             ; the old selection drawn plain first
+        ld24 fms                        ; the match into the window
         cp24 win_base
         bcc @rel
         ld24 win_base

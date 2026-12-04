@@ -774,9 +774,9 @@ scroll_step:
         adc #3                          ; that slows down at the end, no 4 / 6 alternation
         lsr
         lsr
-        cmp #13
+        cmp #7
         bcc @t
-        lda #12
+        lda #6
 @t:     ldx ss_dn
         cpx ss_ld
         beq @sm

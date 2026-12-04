@@ -181,12 +181,9 @@ frame_list:
         dbox 3, 2*FIXC-3, BOT0, 1, C_WHITE      ; inner recess : white bottom / right
         dbox 2*FIXC, 1, 23, 222, C_WHITE
         dbev SB_X, SB_W, SB_Y0, SB_H, 1, C_ACT  ; scroller track
-        dbox 2*FIXC+1, 14, 220, 1, C_BLACK      ; arrows : black separators, raised, part of the border
-        dbev 2*FIXC+1, 14, 221, 11, 0, C_ACT
+        dbox 2*FIXC+1, 14, 220, 24, C_ACT       ; arrows : flat, part of the border, only the two heads
         dchr 2*FIXC+4, 222, C_BLACK, IC_UP
-        dbox 2*FIXC+1, 14, 232, 1, C_BLACK
-        dbev 2*FIXC+1, 14, 233, 11, 0, C_ACT
-        dchr 2*FIXC+4, 234, C_BLACK, IC_DN
+        dchr 2*FIXC+4, 232, C_BLACK, IC_DN
         .byte 0
 
 ; ---------------- menu bar ----------------
@@ -400,7 +397,23 @@ tool_state:
         ldx ln_al
         lda bitv,x
         sta tb_on
-        lda style
+        jsr has_selection
+        lda style                       ; no selection : the typing style (26d)
+        bcc @st
+        jsr sel_range                   ; a selection : the style of its first character
+        mvw r0, dl_lo
+@sk:    lda r0
+        cmp dl_hi
+        lda r0+1
+        sbc dl_hi+1
+        bcs @sb
+        jsr tget
+        jsr mk_dec
+        bcc @sb
+        incw r0
+        jmp @sk
+@sb:    jsr style_before
+@st:    cmp #0
         bmi @x                          ; RVS : the style bits are not shown
         and #7
         asl

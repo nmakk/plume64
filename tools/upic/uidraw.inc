@@ -236,7 +236,9 @@ utext:  lda #COLS
 @x:     rts
 
 ; one character at screen row t1 (8 rows), x = g_x
-uchar:  lda #1
+uchar:  lda #COLS                       ; (UI drawing : not clipped at the text area as a document line leaves it)
+        sta g_clip
+        lda #1
         sta g_ra
         lda #9
         sta g_rb
