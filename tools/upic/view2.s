@@ -769,9 +769,10 @@ scroll_step:
 @jmp:   mvw vp, vt
         jsr set_r0
         jmp draw_view
-@step:  sta ss_d                        ; even glide : step = (d + 7) / 8 within [SS_MIN, 6] rows a frame, at most d
+@step:  sta ss_d                        ; even glide : step = (d + 15) / 16 within [SS_MIN, 6] rows a frame, at most d
         clc                             ; (following the cursor : SS_MIN every frame ; far : up to 6, fits the free time)
-        adc #7
+        adc #15
+        lsr
         lsr
         lsr
         lsr
@@ -824,7 +825,7 @@ scroll_step:
         sta r3+1
         jsr draw_yrange
         jmp set_r0
-SS_MIN  = 2                     ; rows a frame when following the cursor
+SS_MIN  = 1                     ; rows a frame when following the cursor
 ss_dn:  .byte 0
 ss_ld:  .byte 0
 ss_v:   .byte 1
