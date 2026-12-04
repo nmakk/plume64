@@ -462,15 +462,19 @@ restore_key:
 edit_cmd:
         asl
         tax
+        lda #OV_DOC2
+        cpx #4
+        bcs @d
+        lda #OV_UNDO                    ; (undo, redo : their own overlay)
+@d:     sta oc_n
         lda ed_tab,x
-        sta oc_a
+        pha
         lda ed_tab+1,x
         tay
-        ldx oc_a
-        lda #OV_DOC2
-        sta oc_n
+        pla
+        tax
         jmp ovl_call
-ed_tab: .word undo, redo, cut_, copy_, paste_, select_all_
+ed_tab: .word undo_e, redo_e, cut_, copy_, paste_, select_all_
 fbits:  .byte 1, 2, 4
 fmat:   .byte 4, 5, 6, 3
 col_keys: .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
@@ -605,6 +609,7 @@ selmove:
 @u:     lda #$FF
         jsr move_vertical
 @d:     mvw sm_nc, cursor
+        mvw sm_oa, anchor               ; (agl follows only a changed anchor : a far one stays, 26d)
         lda anchor                      ; no selection : anchor = old cursor (+1 going back over a char)
         and anchor+1
         cmp #$FF
@@ -645,11 +650,18 @@ selmove:
         sbc anchor+1
         bcc @set
         decw anchor
-@set:   ld24 win_base                   ; the anchor's global place (the clipboard and the slides use it)
+@set:   lda anchor
+        cmp sm_oa
+        bne @ag
+        lda anchor+1
+        cmp sm_oa+1
+        beq @sa
+@ag:    ld24 win_base                   ; the anchor's global place (the clipboard and the slides use it)
         lda anchor
         ldy anchor+1
         jsr add24w
         st24 agl
+@sa:
         mvw r0, sm_oc                   ; only the lines between the old and the new cursor change
         jsr line_of                     ; (the anchor moves only when the cursor crosses it)
         stx sl_a
@@ -665,6 +677,7 @@ selmove:
 @n2:    jmp redraw_sel
 sm_oc:  .word 0
 sm_nc:  .word 0
+sm_oa:  .word 0
 
 ; ---------------- editing (26d) ----------------
         .segment "CODE"
@@ -747,9 +760,13 @@ replace:
         lda #0
         sta jl_n+1
         jsr jr_log
+        bit quiet                       ; quiet bit 7 : laid out once at the end (alignment of many paragraphs)
+        bmi @fin
         mvw rl_p, rp_a
         mvw rl_oe, rp_b
         mvw rl_ne, rp_e
+        lda nlines                      ; (fewer lines : the old ones below are cleared too)
+        sta rp_nl
         jsr relayout
         lda quiet                       ; (undo, paste : drawn once at the end)
         bne @fin
@@ -757,7 +774,10 @@ replace:
         beq @part
         ldx rl_first
         ldy nlines
-        jsr draw_lines
+        cpy rp_nl
+        bcs @ry
+        ldy rp_nl
+@ry:    jsr draw_lines
         jmp @fin
 @part:  ldx rl_from
         ldy rl_last
@@ -768,6 +788,7 @@ replace:
 rp_a:   .word 0
 rp_b:   .word 0
 rp_n:   .byte 0
+rp_nl:  .byte 0
 rp_e:   .word 0
 rp_src = p2
 
@@ -846,6 +867,8 @@ insert_char:
         jsr has_selection
         bcc @ns
         jsr delete_selection
+        bcs @ns
+        rts
 @ns:    lda #$FF
         sta anchor
         sta anchor+1
@@ -927,11 +950,38 @@ ic_n:   .byte 0
 ic_cur: .word 0
 ic_seq: .res 4
 
+; C = 0 if abandoned (a selection beyond the window goes through bdel, 26d)
 delete_selection:
-        jsr sel_range
+        jsr sel_in
+        bcs @in
+        ocall OV_DOC2, bdel
+        rts
+@in:    jsr sel_range
         mvw dr_a, dl_lo
         mvw dr_b, dl_hi
-        jmp delete_range
+        jsr delete_range
+        sec
+        rts
+; C = 1 if the selection's global anchor is in the window (26d sel_in_window)
+sel_in: lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @y
+        ld24 agl
+        cp24 win_base
+        bcc @n
+        sb24 win_base
+        lda a24+2
+        bne @n
+        lda doclen
+        cmp a24
+        lda doclen+1
+        sbc a24+1
+        bcc @n
+@y:     sec
+        rts
+@n:     clc
+        rts
 
 delete_before:
         jsr has_selection

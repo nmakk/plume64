@@ -103,7 +103,12 @@ apply_style_a:
         sta style
 @tz:    uidirty UI_TOOLS
         rts
-@sel:   jsr sel_range
+@sel:   ocall OV_ED, sel_in             ; (26d : a selection beyond the window is not restyled)
+        bcs @si
+        lda #MSG_BIGSEL
+        ocall OV_DLG, dlg_show
+        rts
+@si:    jsr sel_range
         mvw as_a, dl_lo
         mvw as_b, dl_hi
 @go:    mvw r0, as_a                    ; start style ; "every" : all of it already has the property
@@ -394,17 +399,96 @@ set_align_a:
         tax
         lda al_code,x
         sta al_c
-        jsr sel_range                   ; the paragraphs from sel_lo to sel_hi (or the cursor)
-        mvw al_lo, dl_lo
-        mvw al_p, dl_hi
-        lda al_p                        ; a selection : its last character
-        cmp al_lo
-        bne @d
-        lda al_p+1
-        cmp al_lo+1
-        beq @l
-@d:     decw al_p
-@l:     mvw r0, al_p                    ; q = start of the paragraph of p
+        lda #0
+        sta al_sel
+        sta al_skip
+        sta al_big
+        sta al_fin
+        ld24 win_base                   ; gcg = win_base + cursor
+        lda cursor
+        ldy cursor+1
+        jsr add24w
+        st24 AGC
+        st24 AGLO
+        st24 AG
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @c
+        inc al_sel                      ; a selection : glo = min, g = max - 1 (its last character)
+        ld24 agl
+        cp24 AGC
+        bcs @ah
+        st24 AGLO
+        jmp @g1
+@ah:    st24 AG
+@g1:    ld24 AG
+        cp24 AGLO
+        beq @c
+        lda #1
+        ldy #0
+        jsr sub24w
+        st24 AG
+@c:     ld24 AG                         ; big = g - glo > 4000 : no journal (faster), the undo history goes
+        sb24 AGLO
+        lda a24+2
+        bne @bg
+        lda #<4000
+        cmp a24
+        lda #>4000
+        sbc a24+1
+        bcs @nb
+@bg:    inc al_big
+        lda #1
+        sta jr_off
+        sta quiet
+        jsr al_stream                   ; big : in one pass through the REU
+        jmp @end
+@nb:    lda #$80                        ; quiet, the layout deferred to the end
+        sta quiet
+; ---- while (!fin) : the window round g
+@wh:    lda al_fin
+        beq *+5
+        jmp @end
+        ld24 AG                         ; g < win_base || g > win_base + doclen ?
+        cp24 win_base
+        bcc @rl
+        jsr al_wend
+        bcs @in
+@rl:    ld24 AG                         ; relocate(para_start(g > 2000 ? g - 2000 : 0))
+        lda a24+2
+        bne @m2
+        lda a24
+        cmp #<2000
+        lda a24+1
+        sbc #>2000
+        bcs @m2
+        z24 a24
+        jmp @ps
+@m2:    lda #<2000
+        ldy #>2000
+        jsr sub24w
+@ps:    ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+        jsr al_wend                     ; still beyond : a long paragraph, the window at its start
+        bcs @in
+        lda #0
+        ld24 AG
+        jsr al_pst
+        bcc *+5
+        jmp @wh                         ; (over 64 KB : skipped)
+        ld24 AB2
+        ocall OV_DOC, relocate
+        lda #0
+        sta al_q
+        sta al_q+1
+        jsr al_next                     ; g = b2 - 1 ; b2 <= glo : the last one
+        jmp @ap
+@in:    ld24 AG                         ; p = g - win_base
+        sb24 win_base
+        mvw al_p, a24
+; ---- for (;;) : the paragraphs inside the window, from the back
+@for:   mvw r0, al_p                    ; q = start of the paragraph of p
 @bk:    lda r0
         ora r0+1
         beq @q
@@ -414,7 +498,42 @@ set_align_a:
         bne @bk
         incw r0
 @q:     mvw al_q, r0
-        lda #0                          ; cur = alignment code at q
+        lda al_q                        ; q = 0 and win_base : it may start before the window
+        ora al_q+1
+        bne @lo
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        beq @lo
+        ld24 win_base
+        lda #0
+        jsr al_pst
+        bcc *+5
+        jmp @wh
+        ld24 AB2                        ; b2 < win_base : the window starts at the paragraph
+        cp24 win_base
+        bcs @lo
+        ocall OV_DOC, relocate
+        jsr al_next
+        jmp @ap
+@lo:    ld24 win_base                   ; win_base + q <= glo : the first paragraph
+        lda al_q
+        ldy al_q+1
+        jsr add24w
+        cp24 AGLO
+        beq @f1
+        bcs @f2
+@f1:    inc al_fin
+@f2:    lda al_q
+        ora al_q+1
+        bne @ap
+        ld24 win_base                   ; q = 0 : g = win_base - 1
+        lda #1
+        ldy #0
+        jsr sub24w
+        st24 AG
+; ---- apply : the code at q
+@ap:    lda #0                          ; cur = alignment code at q
         sta al_cur
         lda al_q
         cmp doclen
@@ -442,66 +561,426 @@ set_align_a:
         beq @ins
         incw rp_b                       ; replace the code
         jsr replace
+        bcc @fail
         jmp @nx
-@ins:   jsr replace                     ; insert : the positions after q move on
+@ins:   jsr replace                     ; insert : the places after q move on
+        bcc @fail
         lda #1
-        jsr al_shift
+        jsr al_gshift
         jmp @nx
 @del:   lda #0
         sta rp_n
         incw rp_b
         jsr replace
+        bcc @fail
         lda #$FF
-        jsr al_shift
-@nx:    lda al_q                        ; the first paragraph done ?
-        cmp al_lo
-        lda al_q+1
-        sbc al_lo+1
-        bcc @dn
-        beq @dn
+        jsr al_gshift
+@nx:    lda al_fin                      ; fin || !q : out to the while
+        bne @wj
         lda al_q
         ora al_q+1
-        beq @dn
-        mvw al_p, al_q                  ; the previous paragraph
+        beq @wj
+        mvw al_p, al_q                  ; p = q - 1
         decw al_p
-        jmp @l
-@dn:    jsr cursor_moved
-        uidirty UI_TOOLS
-        rts
-; cursor / anchor after q move by A (+1 / -1)
-al_shift:
-        sta al_t
-        lda cursor
-        cmp al_q
-        lda cursor+1
-        sbc al_q+1
-        bcc @a
-        lda al_t
-        bmi @cd
-        incw cursor
-        jmp @a
-@cd:    lda cursor
-        cmp al_q
-        bne @c2
-        lda cursor+1
-        cmp al_q+1
-        beq @a
-@c2:    decw cursor
-@a:     lda anchor
-        and anchor+1
-        cmp #$FF
+        jmp @for
+@fail:  inc al_fin
+@wj:    jmp @wh
+; ---- the end
+@end:   lda al_big
+        beq @nj
+        lda #0
+        sta jr_off
+        jsr jr_clear
+        ocall OV_DOC, tl_inval
+@nj:    lda #0
+        sta quiet
+        lda al_big                      ; (streamed : the window is empty, always a new one)
+        bne @cr
+        ld24 AGC                        ; the cursor's place into the window
+        cp24 win_base
+        bcc @cr
+        sb24 win_base
+        lda a24+2
+        bne @cr
+        lda doclen
+        cmp a24
+        lda doclen+1
+        sbc a24+1
+        bcs @ci
+@cr:    ld24 AGC
+
+        jsr back400s
+        ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+@ci:    ld24 AGC
+        sb24 win_base
+        mvw cursor, a24
+        lda al_sel
+        beq @ns
+        ocall OV_DOC, anchor_fix
+@ns:    jsr layout_all
+        jsr set_vmax
+        jsr draw_view
+        jsr cursor_moved
+        uidirty UI_TOOLS|UI_STAT|UI_THUMB
+        lda al_skip
         beq @x
-        lda anchor
-        cmp al_q
-        lda anchor+1
-        sbc al_q+1
-        bcc @x
-        lda al_t
-        bmi @ad
-        incw anchor
-        rts
-@ad:    decw anchor
+        lda #MSG_ALSKIP
+        ocall OV_DLG, dlg_show
 @x:     rts
+; C = 1 if a24 <= win_base + doclen (the end of the window)
+al_wend:
+        st24 AB2
+        ld24 win_base
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        cp24 AB2
+        rts
+; b2 = pstart(a24) (A = 0) ; over 64 KB : skip++, b2 = pstart(.., 1), b2 <= glo ? fin : g = b2 - 1, C = 1
+al_pst: st24 AB2
+        ocall OV_DOC, pstart
+        lda a24
+        and a24+1
+        and a24+2
+        cmp #$FF
+        beq @sk
+        st24 AB2
+        clc
+        rts
+@sk:    inc al_skip
+        ld24 AB2
+        lda #1
+        ocall OV_DOC, pstart
+        st24 AB2
+        jsr al_next
+        sec
+        rts
+; g = b2 - 1 ; b2 <= glo : fin
+al_next:
+        ld24 AB2
+        cp24 AGLO
+        beq @f
+        bcs @g
+@f:     inc al_fin
+@g:     ld24 AB2
+        lda #1
+        ldy #0
+        jsr sub24w
+        st24 AG
+        rts
+; an insertion (A = 1) / deletion (A = $FF) at window place q : the cursor and the anchor move (26d gshift)
+al_gshift:
+        sta al_t
+        ld24 win_base                   ; at = win_base + q
+        lda al_q
+        ldy al_q+1
+        jsr add24w
+        st24 AB2
+        ld24 AGC
+        jsr al_sh1
+        st24 AGC
+        lda al_sel
+        beq @x
+        ld24 agl
+        jsr al_sh1
+        st24 agl
+@x:     rts
+; a24 moves by al_t when (d > 0 ? a24 >= at : a24 > at)
+al_sh1: cp24 AB2
+        bcc @x
+        bne @m
+        lda al_t
+        bmi @x
+@m:     lda al_t
+        bmi @d
+        lda #1
+        ldy #0
+        jmp add24w
+@d:     lda #1
+        ldy #0
+        jmp sub24w
+@x:     rts
+; a24 = a24 > 400 ? a24 - 400 : 0
+back400s:
+        lda a24+2
+        bne @s
+        lda a24
+        cmp #<400
+        lda a24+1
+        sbc #>400
+        bcs @s
+        z24 a24
+        rts
+@s:     lda #<400
+        ldy #>400
+        jmp sub24w
+; ---- a big alignment in one pass (no journal) : the window goes to the suffix, the text from the first paragraph
+; start streams through TEXT (800-byte pieces) to the end of the prefix with the codes changed at each paragraph start
+; up to g ; the cursor and the anchor move by the codes put in / taken out before them (26d gshift, on the old places)
+OBUF    = TEXT+800
+al_stream:
+        ld24 AGLO                       ; ip = P0 = the start of glo's paragraph
+        lda #1
+        ocall OV_DOC, pstart
+        st24 AB2
+        ocall OV_DOC, relocate
+        ld24 win_base                   ; room : total + (g - P0 + 1) <= suf_end
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        ad24 AG
+        sb24 AB2
+        lda #1
+        ldy #0
+        jsr add24w
+        cp24 suf_end
+        bcc @ok
+        beq @ok
+        lda #MSG_FULL
+        ocall OV_DLG, dlg_show
+        rts
+@ok:    lda doclen                      ; the window to the suffix (all of the text from P0 is there now)
+        ora doclen+1
+        beq @e0
+        ld24 suf_end
+        sb24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr sub24w
+        ldw r0, TEXT
+        mvw r2, doclen
+        lda #$90
+        jsr reu_move
+        ld24 suf_len
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        st24 suf_len
+        lda #0
+        sta doclen
+        sta doclen+1
+@e0:    lda #0
+        sta as_done
+        sta as_dc
+        sta as_dc+1
+        sta as_da
+        sta as_da+1
+        lda #1
+        sta as_pp
+@ch:    lda suf_len                     ; a piece : n = min(800, suf_len)
+        ora suf_len+1
+        ora suf_len+2
+        bne *+5
+        jmp @end
+        ldw r2, 800
+        lda suf_len+2
+        bne @rd
+        lda suf_len
+        cmp #<800
+        lda suf_len+1
+        sbc #>800
+        bcs @rd
+        mvw r2, suf_len
+@rd:    ld24 suf_end
+        sb24 suf_len
+        ldw r0, TEXT
+        lda #$91
+        jsr reu_move
+        ld24 suf_len
+        lda r2
+        ldy r2+1
+        jsr sub24w
+        st24 suf_len
+        mvw as_n, r2
+        ldw p0, TEXT
+        ldw p1, OBUF
+@by:    lda as_n
+        ora as_n+1
+        beq @wr
+        ldy #0
+        lda (p0),y
+        sta as_ch
+        lda as_done
+        bne @cp
+        lda as_pp
+        beq @np
+        lda #0
+        sta as_pp
+        jsr as_para                     ; C = 1 : the old code goes (not copied)
+        bcs @adv
+@np:    lda as_ch
+        cmp #13
+        bne @cp
+        lda #1
+        sta as_pp
+@cp:    lda as_ch
+        ldy #0
+        sta (p1),y
+        incw p1
+@adv:   incw p0
+        decw as_n
+        inc AB2                         ; ip++
+        bne @by
+        inc AB2+1
+        bne @by
+        inc AB2+2
+        jmp @by
+@wr:    lda p1                          ; the output to the end of the prefix
+        sec
+        sbc #<OBUF
+        sta r2
+        lda p1+1
+        sbc #>OBUF
+        sta r2+1
+        ora r2
+        beq @w0
+        ld24 win_base
+        ldw r0, OBUF
+        lda #$90
+        jsr reu_move
+        ld24 win_base
+        lda r2
+        ldy r2+1
+        jsr add24w
+        st24 win_base
+@w0:    lda as_done                     ; past g : the rest stays in the suffix
+        bne @end
+        jmp @ch
+@end:   ld24 AGC                        ; gcg += dc, agl += da
+        lda as_dc
+        ldy as_dc+1
+        jsr as_adds
+        st24 AGC
+        lda al_sel
+        beq @x
+        ld24 agl
+        lda as_da
+        ldy as_da+1
+        jsr as_adds
+        st24 agl
+@x:     rts
+; a24 += A/Y (signed)
+as_adds:
+        cpy #$80
+        bcs @n
+        jmp add24w
+@n:     eor #$FF                        ; - (A/Y)
+        clc
+        adc #1
+        pha
+        tya
+        eor #$FF
+        adc #0
+        tay
+        pla
+        jmp sub24w
+; the first byte of a paragraph (as_ch at ip) : past g -> done ; else its code made al_c
+as_para:
+        ld24 AB2
+        cp24 AG
+        beq @in
+        bcc @in
+        inc as_done
+        clc
+        rts
+@in:    lda #0
+        sta al_cur
+        lda as_ch
+        jsr is_al
+        bcc @c
+        lda as_ch
+        sta al_cur
+@c:     lda al_cur
+        cmp al_c
+        bne @ch
+        clc                             ; the same : as it is
+        rts
+@ch:    lda al_c
+        bne @pr
+        lda #$FF                        ; taken out
+        jsr as_shift
+        sec
+        rts
+@pr:    ldy #0                          ; the new code first
+        sta (p1),y
+        incw p1
+        lda al_cur
+        beq @in2
+        sec                             ; it replaces the old one
+        rts
+@in2:   lda #1                          ; put in before the text
+        jsr as_shift
+        clc
+        rts
+; a code put in (A = 1) / taken out (A = $FF) at ip : the cursor and the anchor (old places) count it
+as_shift:
+        sta al_t
+        ld24 AGC
+        jsr as_cmp
+        bcc @a
+        ldx #0
+        lda al_t
+        jsr as_inc
+        sta as_dc
+        sty as_dc+1
+@a:     lda al_sel
+        beq @x
+        ld24 agl
+        jsr as_cmp
+        bcc @x
+        ldx #as_da-as_dc
+        lda al_t
+        jsr as_inc
+        sta as_da
+        sty as_da+1
+@x:     rts
+; C = 1 if (al_t > 0 ? a24 >= ip : a24 > ip)
+as_cmp: cp24 AB2
+        bcc @n
+        bne @y
+        lda al_t
+        bmi @n
+@y:     sec
+        rts
+@n:     clc
+        rts
+; as_dc (X = 0) or as_da (X = 2) + A (1 / $FF) -> A/Y
+as_inc: cmp #1
+        beq @p
+        lda as_dc,x
+        sec
+        sbc #1
+        pha
+        lda as_dc+1,x
+        sbc #0
+        tay
+        pla
+        rts
+@p:     lda as_dc,x
+        clc
+        adc #1
+        pha
+        lda as_dc+1,x
+        adc #0
+        tay
+        pla
+        rts
+as_dc:  .word 0
+as_da:  .word 0
+as_n:   .word 0
+as_ch:   .byte 0
+as_pp:  .byte 0
+as_done: .byte 0
+AGLO    = cl_lo                         ; (24-bit temporaries of the clipboard overlay : never at the same time)
+AG      = cl_hi
+AB2     = cl_g
+AGC     = ugp
+al_sel: .byte 0
+al_skip: .byte 0
+al_big: .byte 0
+al_fin: .byte 0
 ; ---------------- next colour theme (CTRL + <-) : the colours of the text area are remapped in place ----------------
 TMAP    = PSAVE                 ; 256-byte byte map (the pointer is hidden meanwhile)
 theme_next:
@@ -661,7 +1140,6 @@ al_code: .byte 0, AL_C, AL_R, AL_J
 al_c:   .byte 0
 al_cur: .byte 0
 al_t:   .byte 0
-al_lo:  .word 0
 al_p:   .word 0
 al_q:   .word 0
 as_bit: .byte 0

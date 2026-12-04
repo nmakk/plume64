@@ -224,6 +224,9 @@ input:  jsr mouse_read
         iny
         bne @bt
 @bi:    sty zr_t
+        lda k_held                      ; $FE : keys held from before (back from the classic) count only after a release
+        cmp #$FE
+        beq @x
         txa
         asl
         asl

@@ -6,7 +6,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__
         .ifdef CRT
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
@@ -74,6 +74,7 @@ go2:    ldx #0
         .include "sty.s"
         .include "menu.s"
         .include "doc2.s"
+        .include "undo.s"
         .include "dlg.s"
         .include "find.s"
         .include "files.s"
@@ -441,10 +442,6 @@ init:
         iny
         cpy #<__CODEV_SIZE__
         bne @cv
-        ldw p0, __CODEB_LOAD__
-        ldw p1, __CODEB_RUN__
-        ldx #>(__CODEB_SIZE__+255)
-        jsr copyp
         ldx #0                          ; overlays to the REU
 @ov:    lda ovt,x
         sta $DF02
@@ -496,6 +493,10 @@ init:
         bne @z2
         jsr ini::reu_probe
         jsr ini::load_doc0
+        ldw p0, __CODEB_LOAD__          ; (last : the overlays and the document above $B800 are in the REU now)
+        ldw p1, __CODEB_RUN__
+        ldx #>(__CODEB_SIZE__+255)
+        jsr copyp
         ldx #8                          ; the title
 @dn:    lda ini::s_untit,x
         sta DOCNAME,x
@@ -563,6 +564,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte $80, <__OV_FIND_SIZE__, >__OV_FIND_SIZE__
         .word __OV_FILE_LOAD__
         .byte $90, <__OV_FILE_SIZE__, >__OV_FILE_SIZE__
+        .word __OV_UNDO_LOAD__
+        .byte $A0, <__OV_UNDO_SIZE__, >__OV_UNDO_SIZE__
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
         .word FLEN

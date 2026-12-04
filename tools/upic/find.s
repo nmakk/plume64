@@ -218,6 +218,15 @@ fr_blh: .byte >s_fnext, >s_frnext, >s_frall, >s_fcan
 ; the window goes : the text under it drawn again
 fr_close:
         jsr ptr_hide
+        lda vp                          ; to the bottom of the view (below the text end too : blank)
+        clc
+        adc #<(RR-1)
+        sta r0
+        lda vp+1
+        adc #>(RR-1)
+        sta r0+1
+        jsr div10
+        pha
         lda #FY0-TOPB                   ; lines from (vp + FY0 - TOPB) / 10 to the bottom
         clc
         adc vp
@@ -227,7 +236,8 @@ fr_close:
         sta r0+1
         jsr div10
         tax
-        ldy nlines
+        pla
+        tay
         jsr draw_lines
         jmp ptr_show
 
@@ -486,10 +496,11 @@ find_one:
         rts
 fr_back400:
         lda a24+2
-        ora a24+1
         bne @s
         lda a24
         cmp #<400
+        lda a24+1
+        sbc #>400
         bcs @s
         z24 a24
         rts

@@ -274,6 +274,7 @@ hw_init:
         sta $D01A
         lda #$FF
         sta $D019
+        lda #$FE                        ; a key still held (RETURN of the menu) : not a new press
         sta k_held
         lda #$FF                        ; CIA1 : port A out, port B in (the classic left port B as an output : all 0)
         sta $DC02

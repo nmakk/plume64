@@ -300,6 +300,9 @@ MSG_NFOUND = 49
 MSG_REPL  = 56
 MSG_NOCLS = 63
 MSG_NEW   = 70
+MSG_BIGDEL = 77
+MSG_BIGSEL = 84
+MSG_ALSKIP = 91
 dg_tab: .word st_quit, st_lose, 0
         .byte 1
         .word st_undo, st_nundo, 0
@@ -322,6 +325,19 @@ dg_tab: .word st_quit, st_lose, 0
         .byte 0
         .word st_new, st_lose, 0
         .byte 1
+        .word st_del, st_bd1, st_bd2
+        .byte 1
+        .word st_style, st_bs1, 0
+        .byte 0
+        .word st_align, st_alsk, 0
+        .byte 0
+st_del:   .byte "Delete", 0
+st_bd1:   .byte "Too large to undo.", 0
+st_bd2:   .byte "Delete anyway?", 0
+st_style: .byte "Style", 0
+st_align: .byte "Align", 0
+st_alsk:  .byte "Paragraph over 64 KB: not aligned", 0
+st_bs1:   .byte "Selection too big (~2500).", 0
 st_quit:  .byte "Quit", 0
 st_lose:  .byte "Discard unsaved changes?", 0
 st_undo:  .byte "Undo", 0

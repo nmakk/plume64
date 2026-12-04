@@ -712,10 +712,11 @@ gotopos:
         bcs @in
 @rel:   ld24 gp_g                       ; relocate(para_start(g > 400 ? g - 400 : 0))
         lda a24+2
-        ora a24+1
         bne @m4
         lda a24
         cmp #<400
+        lda a24+1
+        sbc #>400
         bcc @z
 @m4:    lda #<400
         ldy #>400

@@ -12,7 +12,8 @@ OV_DOC2 = 6                     ; undo, redo, clipboard
 OV_DLG  = 7                     ; dialogs
 OV_FIND = 8                     ; find / replace
 OV_FILE = 9                     ; files, printing (the classic)
-NOVL    = 10
+OV_UNDO = 10                    ; undo / redo
+NOVL    = 11
 
 ; A = overlay number : make it resident in the window (r0..r2, t0 kept)
 ovl_use:
@@ -66,10 +67,10 @@ ovl_regs:
         lda ovl_szh,x
         sta r2+1
         rts
-ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40, REU_OVL+$50, REU_OVL+$60, REU_OVL+$70, $80, $90
-ovl_bank: .byte 0, 0, 0, 0, 0, 0, 0, 0, 3, 3
-ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__, <__OV_MENU_SIZE__, <__OV_DOC2_SIZE__, <__OV_DLG_SIZE__, <__OV_FIND_SIZE__, <__OV_FILE_SIZE__
-ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__, >__OV_MENU_SIZE__, >__OV_DOC2_SIZE__, >__OV_DLG_SIZE__, >__OV_FIND_SIZE__, >__OV_FILE_SIZE__
+ovl_reu: .byte REU_OVL, REU_OVL+$10, REU_OVL+$20, REU_OVL+$30, REU_OVL+$40, REU_OVL+$50, REU_OVL+$60, REU_OVL+$70, $80, $90, $A0
+ovl_bank: .byte 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
+ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__, <__OV_MENU_SIZE__, <__OV_DOC2_SIZE__, <__OV_DLG_SIZE__, <__OV_FIND_SIZE__, <__OV_FILE_SIZE__, <__OV_UNDO_SIZE__
+ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE__, >__OV_STY_SIZE__, >__OV_MENU_SIZE__, >__OV_DOC2_SIZE__, >__OV_DLG_SIZE__, >__OV_FIND_SIZE__, >__OV_FILE_SIZE__, >__OV_UNDO_SIZE__
 
 ; call target X/Y in overlay oc_n with A passed through ; the current overlay comes back afterwards (A, X, Y, P kept)
 ovl_call:

@@ -245,6 +245,10 @@ tl_build:
 @x:     rts
 tl_p0:  .res 3
 tl_q:   .res 3
+tl_inval:                               ; (after an edit outside the journal)
+        lda #$FF
+        sta tl_cp+2
+        rts
 tl_cp:  .byte $FF, $FF, $FF            ; the paragraph of the table
 tl_n:   .byte 0
 tl_cj:  .res 3
@@ -296,6 +300,48 @@ para_start:
         jmp @sl
 @z:     z24 a24
 @sl:    st24 ps_lim
+        jsr ps_scan
+        bcs @x
+        lda dc_l                        ; nothing found : lim ? p : 0
+        beq @zero
+        ld24 ps_p
+        rts
+@zero:  z24 a24
+@x:     rts
+; start of the paragraph containing a24 back to 64 KB (A = 1 : all the way) -> a24, $FFFFFF if none (26d pstart)
+pstart:
+        sta ps_f
+        st24 ps_q
+        lda #0
+        sta dc_l
+        lda ps_f
+        bne @z
+        lda a24+2                       ; lim = g > 65536 ? g - 65536 : 0
+        beq @z
+        cmp #1
+        bne @lim
+        lda a24
+        ora a24+1
+        beq @z
+@lim:   inc dc_l
+        dec a24+2
+        jmp @sl
+@z:     z24 a24
+@sl:    st24 ps_lim
+        jsr ps_scan
+        bcs @x
+        lda dc_l
+        beq @zero
+        lda #$FF
+        sta a24
+        sta a24+1
+        sta a24+2
+        rts
+@zero:  z24 a24
+@x:     rts
+ps_f:   .byte 0
+; back from ps_q to ps_lim for a CR : C = 1, a24 = the place after it
+ps_scan:
 @l:     ld24 ps_q                       ; while q > lim
         cp24 ps_lim
         bcc @e
@@ -333,12 +379,10 @@ para_start:
         jsr sub24w
         lda dc_t
         ldy #0
-        jmp add24w
-@e:     lda dc_l                        ; nothing found : lim ? p : 0
-        beq @zero
-        ld24 ps_p
+        jsr add24w
+        sec
         rts
-@zero:  z24 a24
+@e:     clc
         rts
 
 ; style in force at a24 (the last marker before it ; 26d style_at with its cache) -> A
