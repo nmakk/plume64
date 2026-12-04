@@ -225,13 +225,17 @@ fc_dma:
         sta r1
         lda mb_rows+4,x
         sta r1+1
-        lda #3                          ; (commands $80 / $81 : bank 1, as $90 / $91)
+        lda #3                          ; (commands $80 / $81 : bank 1, $A0 / $A1 : bank 2, as $90 / $91)
         sta t0
         lda fc_c
         and #$10
         bne @b3
         lda #1
         sta t0
+        lda fc_c
+        and #$20
+        beq @b3
+        inc t0
 @b3:    lda mb_rows+5,x
         sta r2
         lda mb_rows+6,x
@@ -259,8 +263,12 @@ mb_put: .byte $90
         .word TEXT, $1000, 0
         .byte $80
         .word $D000, $D000, $1000       ; (bank 1 : see fc_dma)
+        .byte $A1                       ; the classic's own RAM under I/O (bank 2 $D000 : its folder path ...)
+        .word $D000, $D000, $1000
         .byte 0
-mb_dio: .byte $81
+mb_dio: .byte $A0                       ; the classic's RAM under I/O kept, then the Upic's back
+        .word $D000, $D000, $1000
+        .byte $81
         .word $D000, $D000, $1000
         .byte 0
 mb_get: .byte $91

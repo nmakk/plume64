@@ -277,9 +277,13 @@ classic:
         sta $DF08
         lda #$90
         sta $DF01
-        inc cl_pg
+        inc cl_pg                       ; (and $D000-$DFFF : the classic's RAM under I/O, its long folder path)
         lda cl_pg
         cmp #8
+        bne @z2
+        lda #$D0
+        sta cl_pg
+@z2:    cmp #$E0
         bne @zl
         ldx #0                          ; then the stub, the entry
 @r:     ldy #0
