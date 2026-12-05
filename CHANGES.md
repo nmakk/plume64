@@ -4,6 +4,20 @@ This project is **PlumE** (*enhanced* Plume), and its edition for a C64 with a R
 
 The original Plume has since taken over two of the shared fixes (lost keystrokes, flicker-free line and status drawing). Nothing else of the original's later work (2.3 HU "Hide idle pointer", the `dist/*.prg` programs) is merged here.
 
+## 0d. New in PlumE 26e-U (C64 Ultimate only, 64 MHz turbo)
+
+A new native engine (Upic, `tools/upic`) draws every pixel with the CPU; files and printing go through the classic 26d engine, swapped in from the REU (same formats, same `.bck` quick saves).
+
+- **Smooth scrolling:** one pixel per frame with the cursor keys; the scroller arrows and track glide the same way.
+- 16 colours per pixel, no colour clash; buttons and status fields redrawn only when they change.
+- Line numbers in the status bar (`~` while estimated, exact once the background index gets there).
+- Undo journal of 2 MB on REUs of 8 MB or more, big pastes journaled; big blocks undone in one go.
+- Delete and align selections of any size; recent files in the *File* menu; key click; case LEDs follow the theme and the unsaved state.
+- Far jumps over 100 KB and long Find searches use the whole frame for the REU DMA (progress bar on far jumps).
+- After a font change, a scroller drag or a paste the view is rebuilt from its first visible character.
+- Fixes in the classic part: the file dialog no longer overwrites its SD module (crash on open, paging, wheel); its buffers are cleared at start.
+- Known limit: a quick save with very big deletions shows "Document full" on open; confirm it and the file opens.
+
 ## 0c. New in PlumE REU 26d
 
 ### Paragraph alignment
