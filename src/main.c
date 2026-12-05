@@ -5305,9 +5305,13 @@ static void bck_replay(dpos total)
         done += 7 + ins;
         if (done > total) break;
         if (gp > win_base + doclen + suf_len) break;
-        if (gp + del > win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
-        if (gp < win_base || gp + del > win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
-        if (del && !replace((unsigned)(gp - win_base), (unsigned)(gp - win_base) + del, 0, 0, 0)) break;
+        while (del) {                           /* 26e-U : a torles is darabokban (a rekord nagyobb lehet az ablaknal) */
+            if (gp < win_base || gp >= win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
+            k = (unsigned)(win_base + doclen - gp);
+            if (k > del) k = del;
+            if (!k || !replace((unsigned)(gp - win_base), (unsigned)(gp - win_base) + k, 0, 0, 0)) return;
+            del -= k;
+        }
         while (ins) {
             k = ins > 400 ? 400 : ins;
             if (MAXDOC - doclen < ROOM + 400 || gp < win_base || gp > win_base + doclen)
