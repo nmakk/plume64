@@ -8,6 +8,10 @@
 
 **FOR THE DETAILED USER GUIDE, PLEASE FOLLOW THIS LINK: [docs/USER-GUIDE.md](docs/USER-GUIDE.md)**
 
+## New: PlumE 26e-U (C64 Ultimate only)
+
+A new edition with a native engine that draws the screen with the CPU at 64 MHz: sixteen colours per pixel, smooth scrolling, 2 MB undo journal, fast far jumps in documents of several MB. Files and printing go through the classic 26d engine. Cartridge: [`dist/plume-26eU.crt`](dist/plume-26eU.crt); details in [docs/RELEASE-26e-U.md](docs/RELEASE-26e-U.md).
+
 ## Features
 
 Items marked **(Plume)** exist in the original Plume 2.2; the rest was added in PlumE.
