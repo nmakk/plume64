@@ -459,9 +459,17 @@ ms_sbar:
 @pgup:  lda #0
         beq @pg
 @pgdn:  lda #1
-@pg:    sta sb_dn
+@pg:    ldx vp                          ; a page still gliding : the click is ignored (one page at a time)
+        cpx vt
+        bne @busy
+        ldx vp+1
+        cpx vt+1
+        bne @busy
+        sta sb_dn
         lda #25
         sta sb_wt
+        jmp @pl
+@busy:  rts
 @pl:    lda sb_dn
         jsr page_step
         lda sb_wt                       ; repeat while held : the next page only when this one has arrived

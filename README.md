@@ -6,6 +6,8 @@
 
 ![PlumE 26e-U](docs/images/upic-hero.png)
 
+> **Beta.** 26e-U needs heavy testing, and some smaller features are not implemented yet (for example the fixed-width mode). Testers are welcome: please report problems in the [issues](https://github.com/nmakk/plume64/issues).
+
 ## Requirements
 
 - **C64 Ultimate (U64 / C64U)** with the **REU enabled** (16 MB recommended).
