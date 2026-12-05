@@ -277,11 +277,11 @@ classic:
         sta $DF08
         lda #$90
         sta $DF01
-        inc cl_pg                       ; (and $D000-$DFFF : the classic's RAM under I/O, its long folder path)
-        lda cl_pg
-        cmp #8
+        inc cl_pg                       ; (and $C000-$DFFF : the classic's buffers beside its SD module - SD_NAME, sd_tmp,
+        lda cl_pg                       ; sbuf, not in its BSS ; another program (26d) may have left anything there - and
+        cmp #8                          ; its RAM under I/O, its long folder path)
         bne @z2
-        lda #$D0
+        lda #$C0
         sta cl_pg
 @z2:    cmp #$E0
         bne @zl
