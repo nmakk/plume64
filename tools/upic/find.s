@@ -22,6 +22,7 @@ FBH     = 13
         .include "dread.inc"
 .endscope
 .scope fmb
+FM_NOBAR = 1
         .include "fmbar.inc"
 .endscope
 

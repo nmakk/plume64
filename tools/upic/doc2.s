@@ -268,7 +268,9 @@ paste_: lda cliplen
 @ne:    lda #0
         sta jr_blk
         sta jr_off
-        jmp u_end
+        jsr u_end
+        ocall OV_STY, repaint           ; (the view from its first character : no broken rows after many pastes)
+        rts
 
 
 ; a big paste : the window splits at ugp (prefix up to it, the rest to the suffix), the clipboard pieces go

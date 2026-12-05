@@ -578,7 +578,8 @@ sb_drag:
         lda sb_todo
         beq @x
         jsr sb_goto
-@x:     uidirty UI_THUMB
+@x:     ocall OV_STY, repaint           ; (the view from its first character : no broken rows)
+        uidirty UI_THUMB
         rts
 sb_y:   .byte 0
 sb_shown: .byte 0

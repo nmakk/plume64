@@ -1,5 +1,6 @@
 ; fmbar.inc : the long-move progress bar (the IRQ calls it through fm_vec while dm_fast) and its state from a24
 ; (included in every overlay that runs a long DMA job : doc.s, find.s)
+.ifndef FM_NOBAR
 fm_bar: lda #C_BAND                     ; a long move : the band colour and a progress bar (8 lines)
         sta $D020
 @y:     lda $D011                       ; to line FIRST+100 (if not already past)
@@ -40,6 +41,7 @@ fm_bar: lda #C_BAND                     ; a long move : the band colour and a pr
         bne @ln
         rts
 
+.endif
 fm_ta:                                  ; (a24 = the distance) over 100 KB : the fast way (dm_fast) with the bar scaled to 128..255
         lda a24+2
         cmp #1
@@ -63,10 +65,17 @@ fm_ta:                                  ; (a24 = the distance) over 100 KB : the
         sta fm_rm
         lda #0
         sta fm_dn
+.ifdef FM_NOBAR
+        lda #<fm_r                      ; (no bar here : the screen stays in the band colour)
+        sta fm_vec
+        lda #>fm_r
+        sta fm_vec+1
+.else
         lda #<fm_bar
         sta fm_vec
         lda #>fm_bar
         sta fm_vec+1
+.endif
         lda #1
         sta dm_fast
 @no:    rts

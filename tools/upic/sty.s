@@ -1167,18 +1167,7 @@ th_o:   .byte 0
 th_t:   .byte 0
 ; ---------------- Style -> Small font (26d set_small) ----------------
 font_toggle:
-        mvw r0, vp                      ; the first visible character (the top line's start) : it stays at the top
-        jsr div10
-        tax
-        lda LSH,x
-        tay
-        lda LSL,x
-        jsr ft_g
-        st24 fms                        ; (V24 scratch : it, global)
-        lda cursor
-        ldy cursor+1
-        jsr ft_g
-        st24 fme                        ; (V24 scratch : the cursor, global)
+        jsr ft_mark
         lda d_small
         eor #1
         sta d_small
@@ -1197,6 +1186,11 @@ font_toggle:
         sta f2_fg
         sta anchor                      ; (26d set_small : anchor = NOSEL)
         sta anchor+1
+        jmp ft_rest
+; the view redrawn from its first visible character (the scroller drag, a paste) : no stale rows
+repaint:
+        jsr ft_mark
+ft_rest:
         ld24 fms                        ; the window rebuilt from its paragraph (a far jump : relocate lays it out)
         ocall OV_DOC, para_start
         ocall OV_DOC, relocate
@@ -1241,6 +1235,20 @@ font_toggle:
         sta ui_dirty
         rts
 ft_l:   .byte 0
+ft_mark:
+        mvw r0, vp                      ; the first visible character (the top line's start) : it stays at the top
+        jsr div10
+        tax
+        lda LSH,x
+        tay
+        lda LSL,x
+        jsr ft_g
+        st24 fms                        ; (V24 scratch : it, global)
+        lda cursor
+        ldy cursor+1
+        jsr ft_g
+        st24 fme                        ; (V24 scratch : the cursor, global)
+        rts
 ft_g:   pha                             ; a24 = win_base + YA
         ld24 win_base
         pla
