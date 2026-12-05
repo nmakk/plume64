@@ -1204,7 +1204,9 @@ font_toggle:
 @t:     jsr mul10
         mvw vt, v_t
         jsr set_vmax
+        jsr clamp_vt
         mvw vp, vt
+        ocall OV_DOC, maybe_slide       ; (the view may reach past the window's text : slide first, as the undo does)
         jsr set_r0
         jsr draw_view
         jsr cursor_moved
