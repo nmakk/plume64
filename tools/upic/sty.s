@@ -1186,10 +1186,14 @@ font_toggle:
         beq @fe
         lda #0
         sta lines_exact
-@fe:    lda #$FF
+@fe:    ocall OV_DOC, tl_inval          ; (the paragraph line table : the old font's breaks)
+        lda #$FF
         sta g_pen
         sta f2_fg
         jsr layout_all
+        lda #$FF                        ; (26d set_small : anchor = NOSEL)
+        sta anchor
+        sta anchor+1
         mvw r0, cursor                  ; the cursor's line near the top (3 lines above it)
         jsr line_of
         txa
