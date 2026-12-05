@@ -26,9 +26,9 @@ PlumE 26e-U is a new edition for the **C64 Ultimate only**. A native editor engi
 ## Fixes (since the 26e-U previews)
 - The classic file dialog no longer crashes when opening a file, paging or using the wheel (an unterminated name overwrote the SD module).
 - Opening a file after another program (26d) used the REU no longer crashes.
-- A quick save with big deletions replays completely (no false "Document full").
 - The font toggle redraws the whole view (no stale or empty rows).
 
 ## Known limits
 - C64 Ultimate only (it needs the 64 MHz turbo and the Ultimate's command interface).
 - Hungarian keyboard edition only.
+- Opening a file whose quick save (`.bck`) holds very big deletions may show "Document full"; confirm it and the file opens.
