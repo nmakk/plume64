@@ -3926,53 +3926,6 @@ static void print_text(unsigned char wide)
     if (wide) pr_byte(15);
 }
 
-#ifdef CMDMODE
-/* 26e-U : "Write print to file" : the Ultimate's virtual printer flushed through its own REST API (UCI HTTP target) :
-   the menu opened, F1 > Printer > Flush/Eject chosen with key taps, the menu closed (the C64 keeps running meanwhile). */
-static unsigned char uci_x(unsigned n)
-{
-    unsigned char *b = outbuf, r = 0, f = 0, j;
-    unsigned i;
-    j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x31) && (unsigned char)(PEEK(0xA2) - j) < 60) ;
-    for (i = 0; i < n; ++i) POKE(0xDF1D, b[i]);
-    POKE(0xDF1C, 1);
-    j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x30) == 0x10 && (unsigned char)(PEEK(0xA2) - j) < 180) ;
-    while (PEEK(0xDF1C) & 0x80) { j = PEEK(0xDF1E); if (!f) { r = j; f = 1; } }
-    while (PEEK(0xDF1C) & 0x40) PEEK(0xDF1F);
-    POKE(0xDF1C, 2);
-    return r;
-}
-static void uci_http(unsigned char verb, const char *path, unsigned char keys)
-{
-    static const char *const ks[] = { "f1", "s", "s", "s", "s", "return", "return" };
-    char *s = (char *)outbuf + 3;
-    unsigned char h, bh = 0xFF, i;
-    outbuf[0] = 6; outbuf[1] = 0x10; uci_x(2);
-    outbuf[1] = 0x11; outbuf[2] = verb; strcpy(s, "127.0.0.1/v1/machine:"); strcat(s, path); h = uci_x(3 + strlen(s));
-    if (keys) {
-        outbuf[1] = 0x13; outbuf[2] = h; strcpy(s, "Content-Type: application/json"); uci_x(3 + strlen(s));
-        outbuf[1] = 0x21; outbuf[2] = 1; bh = uci_x(3);
-        outbuf[1] = 0x2C; outbuf[2] = bh; strcpy(s, "{\"events\":[");
-        for (i = 0; i < 7; ++i) {
-            strcat(s, "{\"kind\":\"keyboard\",\"inputs\":[\""); strcat(s, ks[i]); strcat(s, "\"],\"transition\":\"tap\"}");
-            if (i < 6) strcat(s, ",");
-        }
-        strcat(s, "]}"); uci_x(3 + strlen(s));
-    }
-    outbuf[1] = 0x32; outbuf[2] = h; outbuf[3] = bh; uci_x(4);
-}
-static void wait_j(unsigned char n) { unsigned char j = PEEK(0xA2); while ((unsigned char)(PEEK(0xA2) - j) < n) ; }
-static void print_flush(void)
-{
-    if (PEEK(0xDF1D) != 0xC9) return;
-    uci_http(2, "menu_button", 0);
-    wait_j(60);
-    uci_http(3, "input", 1);
-    wait_j(150);
-    uci_http(2, "menu_button", 0);
-}
-#endif
-
 static void print_doc(unsigned char mode)
 {
     dialog(5, S_MENU3);
@@ -6804,9 +6757,6 @@ static void do_menu(unsigned char m, unsigned char item)
         break;
 #endif
     case M_PRINT:
-#ifdef CMDMODE
-        if (item == 3) { print_flush(); break; }
-#endif
         print_run(item);
         break;
     case M_HELP:

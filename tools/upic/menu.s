@@ -1074,7 +1074,7 @@ ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underl
 ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
           .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
 ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
-ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
+ml_print: .byte "Graphics (best)", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, $FF
 ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
