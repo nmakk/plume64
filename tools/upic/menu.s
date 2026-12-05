@@ -957,7 +957,9 @@ do_menu:
         jmp (mn_j)
 mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_help
 cm_print:
-        ora #$50
+        ora #$50                        ; (straight to the command : the File menu's renumbering is not for it)
+        ocall OV_FILE, file_cmd
+        rts
 cm_file:
         cmp #2                          ; New, Open ; the recent files : 8 + k ; the rest moved up by their count
         bcc @f
