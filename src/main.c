@@ -3983,6 +3983,7 @@ static void print_doc(unsigned char mode)
 {
     dialog(5, S_MENU3);
     put_text(DLG_X + 16, DLG_ROW + 2, S_PRINTING, 0);
+    led_theme(10);                              /* PNG B&W + Commodore MPS az Ultimate beallitasaiban (egy elozo szines nyomtatas utan az Epson + PNG COLOR maradt : a fekete-feher kodokat felreertette) */
     print_ok = 1;
     cbm_open(4, 4, mode ? 7 : 0, "");
     if (cbm_k_readst() & 0x80) print_ok = 0;
