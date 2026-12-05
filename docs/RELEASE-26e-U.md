@@ -23,6 +23,9 @@ PlumE 26e-U is a new edition for the **C64 Ultimate only**. A native editor engi
 - Far jumps (over 100 KB) and long Find searches use the full frame for the REU DMA: 1.1 MB in about 1.5 s; a 400 KB search in 0.8 s.
 - After a font change, a scroller drag or a paste the view is rebuilt from its first visible character.
 
+**Printing**
+- *Print > U: Eject page* writes the Ultimate's virtual printer page to its file (the menu's Printer > Flush/Eject, done through the Ultimate's REST API).
+
 ## Fixes (since the 26e-U previews)
 - The classic file dialog no longer crashes when opening a file, paging or using the wheel (an unterminated name overwrote the SD module).
 - Opening a file after another program (26d) used the REU no longer crashes.

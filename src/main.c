@@ -3929,16 +3929,22 @@ static void print_text(unsigned char wide)
 #ifdef CMDMODE
 /* 26e-U : "Write print to file" : the Ultimate's virtual printer flushed through its own REST API (UCI HTTP target) :
    the menu opened, F1 > Printer > Flush/Eject chosen with key taps, the menu closed (the C64 keeps running meanwhile). */
+static unsigned char ust;
 static unsigned char uci_x(unsigned n)
 {
     unsigned char *b = outbuf, r = 0, f = 0, j;
     unsigned i;
     j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x31) && (unsigned char)(PEEK(0xA2) - j) < 60) ;
-    for (i = 0; i < n; ++i) POKE(0xDF1D, b[i]);
+    for (i = 0; i < n; ++i) {                   /* (the C strings are PETSCII : the letters back to ASCII for HTTP) */
+        j = b[i];
+        if (j >= 0x41 && j <= 0x5A) j += 0x20; else if (j >= 0xC1 && j <= 0xDA) j -= 0x80;
+        POKE(0xDF1D, j);
+    }
     POKE(0xDF1C, 1);
     j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x30) == 0x10 && (unsigned char)(PEEK(0xA2) - j) < 180) ;
     while (PEEK(0xDF1C) & 0x80) { j = PEEK(0xDF1E); if (!f) { r = j; f = 1; } }
-    while (PEEK(0xDF1C) & 0x40) PEEK(0xDF1F);
+    f = 0;
+    while (PEEK(0xDF1C) & 0x40) { j = PEEK(0xDF1F); if (!f) { ust = j; f = 1; } }
     POKE(0xDF1C, 2);
     return r;
 }
@@ -3961,15 +3967,15 @@ static void uci_http(unsigned char verb, const char *path, unsigned char keys)
     }
     outbuf[1] = 0x32; outbuf[2] = h; outbuf[3] = bh; uci_x(4);
 }
-static void wait_j(unsigned char n) { unsigned char j = PEEK(0xA2); while ((unsigned char)(PEEK(0xA2) - j) < n) ; }
+static void wait_j(unsigned char n) { while (n--) { while (PEEK(0xD012) != 250) ; while (PEEK(0xD012) == 250) ; } }     /* n frames by the raster (the jiffy clock stops while the Ultimate menu is open) */
 static void print_flush(void)
 {
-    if (PEEK(0xDF1D) != 0xC9) return;
     uci_http(2, "menu_button", 0);
     wait_j(60);
     uci_http(3, "input", 1);
     wait_j(150);
     uci_http(2, "menu_button", 0);
+
 }
 #endif
 
@@ -6805,7 +6811,7 @@ static void do_menu(unsigned char m, unsigned char item)
 #endif
     case M_PRINT:
 #ifdef CMDMODE
-        if (item == 3) { print_flush(); break; }
+        if (item == 3) { ovl_load(2); print_flush(); break; }     /* (it lives in overlay 2 with the printing) */
 #endif
         print_run(item);
         break;
