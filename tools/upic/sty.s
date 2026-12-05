@@ -1167,53 +1167,86 @@ th_o:   .byte 0
 th_t:   .byte 0
 ; ---------------- Style -> Small font (26d set_small) ----------------
 font_toggle:
+        mvw r0, vp                      ; the first visible character (the top line's start) : it stays at the top
+        jsr div10
+        tax
+        lda LSH,x
+        tay
+        lda LSL,x
+        jsr ft_g
+        st24 fms                        ; (V24 scratch : it, global)
+        lda cursor
+        ldy cursor+1
+        jsr ft_g
+        st24 fme                        ; (V24 scratch : the cursor, global)
         lda d_small
         eor #1
         sta d_small
         jsr font_load
-        lda #0                          ; other line breaks : the line index again, the number before the window an
-        sta ix_n                        ; estimate until it gets there (26d font_fix)
-        sta ix_n+1
-        sta ix_tot
-        sta ix_tot+1
-        sta ix_tot+2
+        ldx #4                          ; other line breaks : the line index again (26d font_fix)
+        lda #0
+@z:     sta ix_n,x                      ; (ix_n, ix_tot)
+        dex
+        bpl @z
         lda #1
         sta ix_rs
         sta ix_go
-        lda win_base
-        ora win_base+1
-        ora win_base+2
-        beq @fe
-        lda #0
-        sta lines_exact
-@fe:    ocall OV_DOC, tl_inval          ; (the paragraph line table : the old font's breaks)
+        ocall OV_DOC, tl_inval          ; (the paragraph line table : the old font's breaks)
         lda #$FF
         sta g_pen
         sta f2_fg
-        jsr layout_all
-        lda #$FF                        ; (26d set_small : anchor = NOSEL)
-        sta anchor
+        sta anchor                      ; (26d set_small : anchor = NOSEL)
         sta anchor+1
-        mvw r0, cursor                  ; the cursor's line near the top (3 lines above it)
-        jsr line_of
-        txa
-        sec
-        sbc #3
-        bcs @t
-        lda #0
-@t:     jsr mul10
-        mvw vt, v_t
+        ld24 fms                        ; the window rebuilt from its paragraph (a far jump : relocate lays it out)
+        ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
         jsr set_vmax
-        jsr clamp_vt
-        mvw vp, vt
-        ocall OV_DOC, maybe_slide       ; (the view may reach past the window's text : slide first, as the undo does)
+        ld24 fms                        ; its line at the top of the view
+        sb24 win_base
+        mvw r0, a24
+        jsr line_of
+        stx ft_l
+        ld24 fme                        ; the cursor back if in the window, else at that first character
+        sb24 win_base
+        bcc @cf
+        lda a24+2
+        bne @cf
+        lda doclen
+        cmp a24
+        lda doclen+1
+        sbc a24+1
+        bcs @ck
+@cf:    mvw a24, r0
+@ck:    mvw cursor, a24
+        lda #0                          ; drawn from the window's start, then a short glide to that line (as a far Find)
+        sta vp
+        sta vp+1
+        sta vt
+        sta vt+1
         jsr set_r0
+        ldx #5                          ; the whole text area cleared, then drawn again
+@r:     lda ft_rc,x
+        sta g_x0,x
+        dex
+        bpl @r
+        lda paper
+        jsr fillb
         jsr draw_view
+        lda ft_l
+        jsr mul10
+        mvw vt, v_t
         jsr cursor_moved
         lda #UI_STAT|UI_TOOLS|UI_THUMB
         ora ui_dirty
         sta ui_dirty
         rts
+ft_l:   .byte 0
+ft_g:   pha                             ; a24 = win_base + YA
+        ld24 win_base
+        pla
+        jmp add24w
+ft_rc:  .word PX0, PX1
+        .byte RING0, RING0+RR
 al_code: .byte 0, AL_C, AL_R, AL_J
 al_c:   .byte 0
 al_cur: .byte 0
