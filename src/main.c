@@ -6127,7 +6127,11 @@ static unsigned char run_menu_(unsigned char m)
 #ifdef RTF
 /* A legutobbi fajlok : a lista a /Flash/config/plume.cfg-ben (csak Ultimate), a nevek az outbuf+340-tol (16 bajt), a darabszam az outbuf[339]. Az OVL17 vegzi a fajlt. */
 static unsigned char rc_op_(unsigned char op);
-static unsigned char rc(unsigned char op) { ovl_load(17); return rc_op_(op); }       /* 0 betoltes, 1 hozzaadas, 2..6 kivalasztas */
+static unsigned char rc(unsigned char op) { ovl_load(17); return rc_op_(op); }
+#ifdef CMDMODE
+static void pos_io_(unsigned char save);
+static void pos_io(unsigned char save) { ovl_load(17); pos_io_(save); }
+#endif       /* 0 betoltes, 1 hozzaadas, 2..6 kivalasztas */
 /* a visszaadott pont : a legutobbi fajlok 100 + a sorszamuk, a tobbi sor a kanonikus sorszam (RCN-nel feljebb csusznak) */
 static unsigned char run_menu(unsigned char m)
 {
@@ -6579,6 +6583,20 @@ static void rc_rows(void)
 }
 /* 0 : a File menu sorainak felepitese (a lista betoltese) ; 1 : hozzaadas ; 2..6 : a (op-2). bejegyzes kivalasztasa (a mappa az LPATH_SV-be,
    a nev az SD_NAME-be / sd_cand-ba / filename-be) */
+#ifdef CMDMODE
+/* 26e-U : the picture position set with CTRL + F1..F7 (2 bytes, the mailbox $2F0) <-> /Flash/config/plumeu.cfg */
+static const char pu_nm[] = "plumeu.cfg";
+static void pos_io_(unsigned char save)
+{
+    rc_enter();
+    strcpy(SD_NAME, pu_nm);
+    SD_REU = 0x0302F0UL;                        /* (MB_A + $2F0, a fizikai cim) */
+    SD_RLEN = 2;
+    if (save) { if (!sd_open(0x0A)) { sd_savereu(); sd_close(); } }
+    else if (!sd_open(1)) { if (!sd_size() && SD_SIZE == 2) sd_loadreu(); sd_close(); }
+    rc_leave();
+}
+#endif
 static unsigned char rc_op_(unsigned char op)
 {
     unsigned char i, c;
@@ -7710,6 +7728,8 @@ void cmd_run(void)
     wb0 = win_base; sl0 = suf_len; dl0 = doclen;
     op_ok = 0;
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
+    else if (cr.m == 0 && cr.item == 97) pos_io(1);     /* the picture position saved */
+    else if (cr.m == 0 && cr.item == 98) { static const unsigned char ff[2] = { 0xFF, 0xFF }; mb_raw(0, (void *)ff, MB_A + 0x2F0, 2); pos_io(0); }   /* at start : the recent files and the picture position */
     else if (cr.m != 0 || cr.item != 98) { CMDMARK(8); do_menu(cr.m, cr.item); }    /* 98 : only the recent files for the Upic */
     /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
     if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))

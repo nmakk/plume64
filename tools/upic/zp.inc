@@ -78,6 +78,13 @@ gf4:     .res 2
 kq_h:    .res 1
 ix_gen:  .res 1                 ; + 1 at each change of the text (the line index)
 ss_d:    .res 1                 ; the glide : the distance left
+p_first: .res 1                 ; the picture position (CTRL + F1..F7, plumeu.cfg) : its first raster line,
+p_ph:    .res 1                 ; the line start delay (in this order : one DMA row) ; derived : first - 1, the IRQ line,
+p_fm1:   .res 1                 ; 56 + the IRQ line (lines_left)
+p_irq:   .res 1
+p_i56:   .res 1
+p_dirty: .res 1                 ; changed : saved when no key for p_t + 150 frames
+p_t:     .res 1
 dm_fast: .res 1                 ; a long move : DMA at any time, the picture off, a progress bar instead
 fm_s:    .res 1                 ; its scale (shifts), the bar length, the part still to do
 fm_t8:   .res 1

@@ -65,9 +65,9 @@ render:
 @f1:    lda $D011
         bmi @f1
         lda $D012
-        cmp #FIRST-1
+        cmp p_fm1
         bne @f1
-        lda #FIRST
+        lda p_first
         sta zr_ln
         lda #0
         sta zr_sr
@@ -119,8 +119,9 @@ doline:
         jsr COPYR                       ; every 4th ring column to the zero page (part of the delay)
         nop                             ; 5 cycles (the measured 352 layout : 43 COPYR entries, DLY0 31)
         bit zr_t
-        ldx #8                          ; fixed phase delay (48 cycles)
-@ph:    dex
+        ldx p_ph                        ; phase delay : 8 cycles (1 pixel) a step, 5 = the old 39 cycles (CTRL + F5 / F7)
+@ph:    jmp *+3
+        dex
         bne @ph
         ldx zr_dly
         beq @d1

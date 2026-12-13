@@ -70,6 +70,7 @@ loop:   jsr wait_frame
         jsr u_refresh
 @nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
         ora led_go
+        ora p_dirty
         beq @ni
         lda idle
         cmp #3
@@ -183,7 +184,20 @@ dec_tr: jsr decode                      ; (the find window : a key's character)
         sta key
         jmp translate
 handle_key:
-        lda key_i                       ; cursor up / down while the view still glides more than a step :
+        lda key_m                       ; CTRL + F1 F3 F5 F7 : the picture up, down, left, right
+        and #4
+        beq @np
+        lda key_i
+        ldx #3
+@pk:    cmp fmat,x
+        beq @pos
+        dex
+        bpl @pk
+        bmi @np
+@pos:   txa                             ; (A : ocall keeps it, not X)
+        ocall OV_UI, pos_key
+        rts
+@np:    lda key_i                       ; cursor up / down while the view still glides more than a step :
         cmp #7                          ; back to the queue (the view keeps up evenly, the cursor waits)
         bne @nw
         lda vt
@@ -1302,6 +1316,52 @@ main_ov:
         lda #14
         ocall OV_FILE, file_cmd
 @x:     rts
+; CTRL + F1 F3 F5 F7 (X = 0..3) : the picture up, down, left, right ; saved 3 s after the last key (ix_tick)
+pos_key:
+        tax
+        lsr
+        tay                             ; 0 : the line, 1 : the delay
+        txa
+        and #1
+        bne @pl
+        lda p_first,y
+        cmp pmin,y
+        beq @x
+        sec
+        sbc #1
+        bcs @st
+@pl:    lda p_first,y
+        cmp pmax,y
+        beq @x
+        clc
+        adc #1
+@st:    sta p_first,y
+        jsr pos_drv
+        lda zr_frm
+        sta p_t
+        lda #1
+        sta p_dirty
+@x:     rts
+pmin:   .byte 8, 1
+pmax:   .byte 60, 21
+pos_drv:                                ; the derived values and the raster IRQ line
+        ldx p_first
+        dex
+        stx p_fm1
+        dex
+        dex
+        stx p_irq
+        txa
+        clc
+        adc #56
+        sta p_i56
+        sei
+        io_on
+        lda p_irq
+        sta $D012
+        io_off
+        cli
+        rts
 ; ---------------- strings ----------------
 s_m1:   .byte "File", 0
 s_m2:   .byte "Edit", 0

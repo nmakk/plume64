@@ -562,7 +562,19 @@ init:
         lda #0                          ; REU : no end-of-block interrupt (it would hold the IRQ line)
         sta $DF09
         lda $DF00
-        lda #IRQL                       ; raster IRQ
+        lda #FIRST                      ; the picture position : the defaults (plumeu.cfg later, via the classic)
+        sta p_first
+        lda #FIRST-1
+        sta p_fm1
+        lda #5
+        sta p_ph
+        lda #IRQL
+        sta p_irq
+        lda #56+IRQL
+        sta p_i56
+        lda #0
+        sta p_dirty
+        lda p_irq                       ; raster IRQ
         sta $D012
         lda $D011
         and #$7F
@@ -671,11 +683,11 @@ lines_left:
         tax
         io_off
         txa
-        cmp #IRQL
+        cmp p_irq
         bcs @z
         eor #$FF                        ; IRQL - r
         sec
-        adc #IRQL
+        adc p_irq
         rts
 @z:     lda #0                          ; inside the picture (should not happen in main code)
         rts
@@ -685,6 +697,6 @@ lines_left:
         txa
         eor #$FF
         sec
-        adc #56+IRQL
+        adc p_i56
         rts
         .segment "CODE"

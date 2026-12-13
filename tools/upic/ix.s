@@ -20,7 +20,19 @@ XBASE   = ura                           ; ix_base
 XG      = ug                            ; a place inside the piece
 
 ix_tick:
-        lda led_go                      ; the case LEDs first (a step a frame), then the line index
+        lda p_dirty                     ; the picture position changed : saved when no CTRL + F key for 150 frames
+        beq @nd
+        lda zr_frm
+        sec
+        sbc p_t
+        cmp #150
+        bcc @nd
+        lda #0
+        sta p_dirty
+        lda #13                         ; (the classic : item 97, plumeu.cfg)
+        ocall OV_FILE, file_cmd
+        rts
+@nd:    lda led_go                      ; the case LEDs first (a step a frame), then the line index
         beq @ix
         jmp led_tick
 @ix:    lda ix_go

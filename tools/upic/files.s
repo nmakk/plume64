@@ -45,8 +45,12 @@ file_cmd:
         sta CRB
         lda fc_i                        ; (8..12 : the recent files, 100 + k ; 14 : only their list, 98)
         cmp #14
-        bne @r1
+        bne @r0
         lda #98
+        bne @r2
+@r0:    cmp #13                         ; (13 : the picture position saved, 97)
+        bne @r1
+        lda #97
         bne @r2
 @r1:    cmp #8
         bcc @r2
@@ -97,7 +101,25 @@ file_cmd:
         jsr fc_dma
         ldx #mb_get-mb_rows             ; the record <- the mailbox
         jsr fc_dma
-        lda #1                          ; the record -> the variables
+        lda fc_i                        ; at start (14) : the picture position from plumeu.cfg, if the classic found one
+        cmp #14
+        bne @pn
+        ldx #mb_pos-mb_rows
+        jsr fc_dma
+        lda pos_t
+        cmp #8
+        bcc @pn
+        cmp #61
+        bcs @pn
+        lda pos_t+1
+        beq @pn
+        cmp #22
+        bcs @pn
+        sta p_ph
+        lda pos_t
+        sta p_first
+        ocall OV_UI, pos_drv
+@pn:    lda #1                          ; the record -> the variables
         jsr fc_copy
         ldx #mb_txt-mb_rows             ; then the text (the new doclen)
         jsr fc_dma
@@ -447,6 +469,8 @@ fc_dma:
 @x:     rts
 mb_rows:
 mb_put: .byte $90
+        .word p_first, $02F0, 2         ; (the picture position : the classic saves it with item 97)
+        .byte $90
         .word CRB, $0000, CR_LEN
         .byte $90
         .word TEXT, $1000, 0
@@ -460,6 +484,10 @@ mb_dio: .byte $A0                       ; the classic's RAM under I/O kept, then
         .byte $81
         .word $D000, $D000, $1000
         .byte 0
+mb_pos: .byte $91
+        .word pos_t, $02F0, 2
+        .byte 0
+pos_t:  .word 0
 mb_get: .byte $91
         .word CRB, $0000, CR_LEN
         .byte 0
@@ -481,7 +509,7 @@ hw_init:
         sta $D011
         lda #C_BAND
         sta $D020
-        lda #IRQL
+        lda p_irq
         sta $D012
         lda #1
         sta $D01A
