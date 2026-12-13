@@ -410,6 +410,31 @@ init:
         ldw p1, __CODEF_RUN__
         ldx #>(__CODEF_SIZE__+255)
         jsr copyp
+        .ifdef CRT
+        lda $01                         ; the document fonts : cartridge bank FONT_BANK -> REU bank 0 $1000 / $1800 (by DMA
+        pha                             ; from the ROM), then the small one -> FONT (they no longer take room in the load area)
+        lda #$37
+        sta $01
+        lda #FONT_BANK
+        sta $DE00
+        ldy #0
+@fb:    ldx #0
+@fr:    lda fdmc,y
+        sta $DF02,x
+        iny
+        inx
+        cpx #9
+        bne @fr
+        lda fdmc,y
+        sta $DF01
+        iny
+        cpy #30
+        bne @fb
+        lda #$80
+        sta $DE00
+        pla
+        sta $01
+        .else
         ldw p0, __DFONTS_LOAD__         ; document font : small
         ldw p1, FONT
         ldx #6
@@ -438,6 +463,7 @@ init:
         sta $DF08
         lda #$90
         sta $DF01
+        .endif
         lda #1
         sta d_small
         lda #$34                        ; RAM under I/O : the document, CODE2
@@ -590,6 +616,21 @@ ovt:    .word __OV_ED_LOAD__
         .byte $A0, <__OV_UNDO_SIZE__, >__OV_UNDO_SIZE__
         .word __OV_IX_LOAD__
         .byte $B0, <__OV_IX_SIZE__, >__OV_IX_SIZE__
+        .ifdef CRT
+FONT_BANK = 20
+fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command)
+        .byte 0
+        .word FLEN
+        .byte 0, 0, $90
+        .word $8000+FLEN, REU_FONT+$800
+        .byte 0
+        .word FLEN
+        .byte 0, 0, $90
+        .word FONT, REU_FONT
+        .byte 0
+        .word $600
+        .byte 0, 0, $91
+        .endif
 fdma:   .word __DFONTS_LOAD__, REU_FONT
         .byte 0
         .word FLEN
@@ -607,8 +648,10 @@ copyp:  ldy #0
         rts
 
         .segment "DFONTS"
+        .ifndef CRT                     ; (the cartridge has them in bank 20)
         .incbin "fsmall.bin"
         .incbin "fnormal.bin"
+        .endif
         .ifdef CRT
         .segment "STUB"
         .include "stub.inc"
