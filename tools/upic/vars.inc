@@ -100,6 +100,7 @@ menu_kbd: .res 1
 dm_t:   .res 2
 dm_1:   .res 2
 dm_2:   .res 2
+dm_3:   .res 2                  ; (a third line : only through dlg_show, cleared after drawing)
 dm_yn:  .res 1
 dm_res: .res 1
 fr_n2:  .res 2

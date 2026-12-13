@@ -3,7 +3,7 @@
 ; The covered columns go to the REU (bank 0, $4000) and come back.
 ; ======================================================================================
 DW      = 220                   ; size
-DH      = 64
+DH      = 74                    ; (room for three lines)
 DX      = (2*FIXC-DW)/2 & $FFFE
 DY      = TOPB+60
 BW      = 64                    ; buttons
@@ -82,6 +82,15 @@ dlg_msg:
         lda #DY+29
         sta t1
         mvw p0, dm_2
+        lda p0+1
+        beq @l3
+        jsr dlu::utext
+@l3:    ldw g_x, DX+10
+        lda #DY+40
+        sta t1
+        mvw p0, dm_3
+        lda #0
+        sta dm_3+1
         lda p0+1
         beq @bt
         jsr dlu::utext
@@ -287,52 +296,56 @@ dlg_show:
         lda dg_tab+5,x
         sta dm_2+1
         lda dg_tab+6,x
+        sta dm_3
+        lda dg_tab+7,x
+        sta dm_3+1
+        lda dg_tab+8,x
         sta dm_yn
         jmp dlg_msg
 MSG_QUIT  = 0
-MSG_UNDO  = 7
-MSG_REDO  = 14
-MSG_ABOUT = 21
-MSG_FULL  = 28
-MSG_CLIP  = 35
-MSG_FAR   = 42
-MSG_NFOUND = 49
-MSG_REPL  = 56
-MSG_NOCLS = 63
-MSG_NEW   = 70
-MSG_BIGDEL = 77
-MSG_BIGSEL = 84
-MSG_ALSKIP = 91
-MSG_POS   = 98
-dg_tab: .word st_quit, st_lose, 0
+MSG_UNDO  = 9
+MSG_REDO  = 18
+MSG_ABOUT = 27
+MSG_FULL  = 36
+MSG_CLIP  = 45
+MSG_FAR   = 54
+MSG_NFOUND = 63
+MSG_REPL  = 72
+MSG_NOCLS = 81
+MSG_NEW   = 90
+MSG_BIGDEL = 99
+MSG_BIGSEL = 108
+MSG_ALSKIP = 117
+MSG_POS   = 126
+dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
-        .word st_undo, st_nundo, 0
+        .word st_undo, st_nundo, 0, 0
         .byte 0
-        .word st_redo, st_nredo, 0
+        .word st_redo, st_nredo, 0, 0
         .byte 0
-        .word st_about, st_ab1, st_ab2
+        .word st_about, st_ab1, st_ab2, 0
         .byte 0
-        .word st_edit, st_full, 0
+        .word st_edit, st_full, 0, 0
         .byte 0
-        .word st_copy, st_cfull, 0
+        .word st_copy, st_cfull, 0, 0
         .byte 0
-        .word st_undo, st_far, 0
+        .word st_undo, st_far, 0, 0
         .byte 0
-        .word st_find, st_nfound, 0
+        .word st_find, st_nfound, 0, 0
         .byte 0
-        .word st_find, st_cnt, 0
+        .word st_find, st_cnt, 0, 0
         .byte 0
-        .word st_file, st_nocls, st_nocl2
+        .word st_file, st_nocls, st_nocl2, 0
         .byte 0
-        .word st_new, st_lose, 0
+        .word st_new, st_lose, 0, 0
         .byte 1
-        .word st_del, st_bd1, st_bd2
+        .word st_del, st_bd1, st_bd2, 0
         .byte 1
-        .word st_style, st_bs1, 0
+        .word st_style, st_bs1, 0, 0
         .byte 0
-        .word st_align, st_alsk, 0
+        .word st_align, st_alsk, 0, 0
         .byte 0
-        .word st_pos, st_po1, st_po2
+        .word st_pos, st_po1, st_po2, st_po3
         .byte 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0
@@ -350,7 +363,8 @@ st_nredo: .byte "Nothing to redo.", 0
 st_about: .byte "About PlumE", 0
 st_pos:   .byte "Screen position", 0
 st_po1:   .byte "CTRL+F1/F3/F5/F7: up/down/left/right", 0
-st_po2:   .byte "Letters broken? Once more. Saved.", 0
+st_po2:   .byte "If letters are broken, adjust position.", 0
+st_po3:   .byte "Saved automatically.", 0
 st_ab1:   .byte "PlumE 26e-U HU (Upic)", 0
 st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
 st_edit:  .byte "Edit", 0
