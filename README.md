@@ -12,7 +12,7 @@
 
 - **C64 Ultimate (U64 / C64U)** with the **REU enabled** (16 MB recommended).
 - **64 MHz turbo mode** — the engine runs *only* at 64 MHz.
-- **Turbo Control = C64U Turbo Registers** (U64 Specific Settings; the factory default is Off). With any other value the picture wobbles and the letters break. Load [`dist/plume-26eU-settings.cfg`](dist/plume-26eU-settings.cfg) from the file browser to set Turbo Control, CPU Speed 64 and Badline Timing Disabled in one go.
+- **Turbo Control = C64U Turbo Registers** (U64 Specific Settings; the factory default is Off). With any other value the picture wobbles and the letters break. Keep [`dist/plume-26eU.cfg`](dist/plume-26eU.cfg) next to the `.crt` (newer firmware loads it with the cartridge) or load it from the file browser: it sets Turbo Control, CPU Speed 64 and Badline Timing Disabled in one go.
 - Cartridge: [`dist/plume-26eU.crt`](dist/plume-26eU.crt).
 
 ## Key feature: smooth pixel scrolling
@@ -98,7 +98,7 @@ The screen is drawn entirely by the CPU at 64 MHz, enabling:
 ## Install
 
 1. Copy [`dist/plume-26eU.crt`](dist/plume-26eU.crt) to the SD card or USB drive of the C64 Ultimate (it is also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26eU)).
-2. Enable the REU (16 MB recommended). Load [`dist/plume-26eU-settings.cfg`](dist/plume-26eU-settings.cfg) in the Ultimate's file browser (or set Turbo Control = C64U Turbo Registers, CPU Speed = 64, Badline Timing = Disabled by hand), then run the `.crt` from the file browser.
+2. Enable the REU (16 MB recommended). Copy [`dist/plume-26eU.cfg`](dist/plume-26eU.cfg) next to the `.crt` (newer firmware loads it with the cartridge), or load it in the Ultimate's file browser (or set Turbo Control = C64U Turbo Registers, CPU Speed = 64, Badline Timing = Disabled by hand), then run the `.crt` from the file browser.
 
 This is a test build: English menus, Hungarian keyboard layout. For other C64s and editions use PlumE REU 26d (branch `main`).
 

@@ -4,7 +4,7 @@ PlumE 26e-U is a new edition for the **C64 Ultimate only**. A native editor engi
 
 **Requirements:** a C64 Ultimate (U64 / C64U) with the REU enabled (16 MB recommended). Hungarian keyboard layout and menus in English. Cartridge: [`dist/plume-26eU.crt`](../dist/plume-26eU.crt).
 
-**Turbo Control must be "C64U Turbo Registers"** (U64 Specific Settings; the factory default is Off). With any other value the picture wobbles and the letters break, even at 64 MHz. Load [`plume-26eU-settings.cfg`](https://github.com/nmakk/plume64/releases/download/v26eU/plume-26eU-settings.cfg) in the Ultimate's file browser: it sets Turbo Control, CPU Speed 64 and Badline Timing Disabled.
+**Turbo Control must be "C64U Turbo Registers"** (U64 Specific Settings; the factory default is Off). With any other value the picture wobbles and the letters break, even at 64 MHz. Put [`plume-26eU.cfg`](https://github.com/nmakk/plume64/releases/download/v26eU/plume-26eU.cfg) next to the `.crt` (newer firmware loads a `.cfg` of the same name with the cartridge), or load it in the Ultimate's file browser: it sets Turbo Control, CPU Speed 64 and Badline Timing Disabled.
 
 ## Highlights over 26d
 
