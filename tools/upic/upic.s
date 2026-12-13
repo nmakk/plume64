@@ -566,7 +566,7 @@ init:
         sta p_first
         lda #FIRST-1
         sta p_fm1
-        lda #5
+        lda #8
         sta p_ph
         lda #IRQL
         sta p_irq

@@ -1328,13 +1328,13 @@ pos_key:
         cmp pmin,y
         beq @x
         sec
-        sbc #1
+        sbc pstep,y
         bcs @st
 @pl:    lda p_first,y
         cmp pmax,y
         beq @x
         clc
-        adc #1
+        adc pstep,y
 @st:    sta p_first,y
         jsr pos_drv
         lda zr_frm
@@ -1342,8 +1342,9 @@ pos_key:
         lda #1
         sta p_dirty
 @x:     rts
-pmin:   .byte 8, 1
-pmax:   .byte 60, 21
+pmin:   .byte 8, 1                   ; (the delay : 5 cycles a step ; some steps break the picture on some machines :
+pmax:   .byte 60, 64                 ; one more step then)
+pstep:  .byte 1, 1
 pos_drv:                                ; the derived values and the raster IRQ line
         ldx p_first
         dex

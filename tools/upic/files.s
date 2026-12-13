@@ -113,7 +113,7 @@ file_cmd:
         bcs @pn
         lda pos_t+1
         beq @pn
-        cmp #22
+        cmp #65
         bcs @pn
         sta p_ph
         lda pos_t

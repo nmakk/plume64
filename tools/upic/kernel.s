@@ -118,10 +118,9 @@ doline:
         sta $D031
         jsr COPYR                       ; every 4th ring column to the zero page (part of the delay)
         nop                             ; 5 cycles (the measured 352 layout : 43 COPYR entries, DLY0 31)
-        bit zr_t
-        ldx p_ph                        ; phase delay : 8 cycles (1 pixel) a step, 5 = the old 39 cycles (CTRL + F5 / F7)
-@ph:    jmp *+3
-        dex
+        cmp #0                          ; (2 cycles : ldx p_ph takes one more than ldx #8 did)
+        ldx p_ph                        ; phase delay (8 : the measured layout ; CTRL + F5 / F7 : 5 cycles a step)
+@ph:    dex
         bne @ph
         ldx zr_dly
         beq @d1

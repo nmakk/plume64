@@ -1042,7 +1042,12 @@ cm_align:
         ocall OV_STY, set_align_a
         rts
 cm_help:
-        cmp #0
+        cmp #4                          ; Screen position : the keys
+        bne @h0
+        lda #MSG_POS
+        ocall OV_DLG, dlg_show
+        rts
+@h0:    cmp #0
         bne @h1
         lda #MSG_ABOUT
         ocall OV_DLG, dlg_show
@@ -1075,7 +1080,7 @@ ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTR
           .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
 ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
 ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
-ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, $FF
+ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, "Screen position...", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
 mn_kb:  .byte 0
@@ -1098,5 +1103,4 @@ mn_k:   .byte 0
 mn_km:  .byte 0
 mn_btn: .byte 0
 mn_dragged: .byte 0
-mn_j:   .word 0
         .segment "CODE"

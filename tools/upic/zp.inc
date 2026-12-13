@@ -85,6 +85,7 @@ p_irq:   .res 1
 p_i56:   .res 1
 p_dirty: .res 1                 ; changed : saved when no key for p_t + 150 frames
 p_t:     .res 1
+mn_j:    .res 2                 ; the menu command (jmp (mn_j) : in the zero page, never across a page border)
 dm_fast: .res 1                 ; a long move : DMA at any time, the picture off, a progress bar instead
 fm_s:    .res 1                 ; its scale (shifts), the bar length, the part still to do
 fm_t8:   .res 1

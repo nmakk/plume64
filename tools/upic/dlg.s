@@ -303,6 +303,7 @@ MSG_NEW   = 70
 MSG_BIGDEL = 77
 MSG_BIGSEL = 84
 MSG_ALSKIP = 91
+MSG_POS   = 98
 dg_tab: .word st_quit, st_lose, 0
         .byte 1
         .word st_undo, st_nundo, 0
@@ -331,6 +332,8 @@ dg_tab: .word st_quit, st_lose, 0
         .byte 0
         .word st_align, st_alsk, 0
         .byte 0
+        .word st_pos, st_po1, st_po2
+        .byte 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0
 st_bd2:   .byte "Delete anyway?", 0
@@ -345,6 +348,9 @@ st_nundo: .byte "Nothing to undo.", 0
 st_redo:  .byte "Redo", 0
 st_nredo: .byte "Nothing to redo.", 0
 st_about: .byte "About PlumE", 0
+st_pos:   .byte "Screen position", 0
+st_po1:   .byte "CTRL+F1/F3/F5/F7: up/down/left/right", 0
+st_po2:   .byte "Letters broken? Once more. Saved.", 0
 st_ab1:   .byte "PlumE 26e-U HU (Upic)", 0
 st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
 st_edit:  .byte "Edit", 0
