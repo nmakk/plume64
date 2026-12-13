@@ -26,6 +26,8 @@ PlumE 26e-U is a new edition for the **C64 Ultimate only**. A native editor engi
 **Printing**
 - *Print > U: Eject page* writes the Ultimate's virtual printer page to its file (the menu's Printer > Flush/Eject, done through the Ultimate's REST API).
 
+**Screen position** - if the picture is cut off or shifted on your display: CTRL+F1 / F3 move it up / down, CTRL+F5 / F7 left / right (see *? > Screen position...*). If the letters look broken at some position, press once more. The setting is saved automatically (`/Flash/config/plumeu.cfg`) and loaded at start.
+
 ## Fixes (since the 26e-U previews)
 - The classic file dialog no longer crashes when opening a file, paging or using the wheel (an unterminated name overwrote the SD module).
 - Opening a file after another program (26d) used the REU no longer crashes.

@@ -24,6 +24,8 @@ The screen is drawn entirely by the CPU at 64 MHz, enabling:
 
 ## What is new in 26e-U
 
+**Screen position** - if the picture is cut off or shifted on your display: CTRL+F1 / F3 move it up / down, CTRL+F5 / F7 left / right (see *? > Screen position...*). If the letters look broken at some position, press once more. The setting is saved automatically (`/Flash/config/plumeu.cfg`) and loaded at start.
+
 - **Undo journal expanded to 2 MB** on REUs of 8 MB or more; large pastes are journaled.
 - Undo/redo big blocks in one go (141 KB in 2.8 s instead of 7.8 s).
 - Selections that reach far beyond the screen can be deleted and aligned.
