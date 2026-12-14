@@ -304,6 +304,15 @@ static void sd_conv(char *d, const unsigned char *s, unsigned char n);       /* 
 static unsigned char quiet;                     /* pas de dessin (relecture du journal) */
 static dpos suf_len;                    /* octets apres la fenetre, dans le REU */
 static dpos suf_end;                    /* adresse REU de la fin du suffixe */
+#ifdef CMDMODE
+/* 26f-U images (docs/IMAGES-DESIGN.md) : the store (95 slots of 8 KB, a slot header at +IMG_HDR) and the raw area (+IMG_RAW, 2 MB) ;
+   none under a 16 MB REU. In the text an image is the pair IMG_C, n (n = $20..$7E, slot n - $20). */
+extern unsigned char img_bank, rraw[3];           /* reu.s : the store's REU bank (0 : none), the raw area write offset */
+void r_picbeg(void);                            /* reu.s, OVERLAY1 : a picture starts / a hex digit / it ends (A : slot) */
+void __fastcall__ r_pich(unsigned char c);
+void __fastcall__ r_picend(unsigned char n);
+#define IMG_C    0x0A
+#endif
 static unsigned char win_style;         /* style au debut de la fenetre */
 static dpos lines_before;               /* lignes avant la fenetre (estimation apres un saut) */
 static unsigned bpl_est = 40;           /* octets par ligne, moyenne lissee des fenetres vues */
@@ -2015,6 +2024,8 @@ static void reu_probe_size_(void)
 #ifdef CMDMODE
     if (suf_end >= 0x7C0000UL) {                /* 26e-U : >= 8 MB, a 2 MB journal too (the Upic reserves the same : $640000) */
         u_cap = 0x200000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0x640000UL; rsv = 0;
+        img_bank = 0;
+        if (suf_end >= 0x980000UL) { suf_end -= 0x400000UL; img_bank = (unsigned char)((suf_end + 0x640000UL) >> 16); }     /* 16 MB : the images (4 MB) above the reserve (the Upic : the same) */
     } else
 #endif
     if (suf_end >= 0x200000UL) { u_cap = 0x40000UL; l_max = 40000u; d_max = 4096u; suf_end -= 0xF0000UL + rsv; }
@@ -4750,6 +4761,9 @@ static unsigned char rcur, remit, rdepth, rfirst, rst, rlen, rneg, rhas, rhex, r
 static unsigned rnum, rcp;                      /* rcp : \ansicpg (1250 : a Windows-1250 ekezetes betui, ő ű) */
 static unsigned char rstack[24], rstack2[24], rword[8];
 static unsigned char rcol, rhl, rctbl, rcn, rseen, rctab[32], rrgb[3];     /* szin (0 nincs, 1..8 : rpal+1), kiemeles, szintabla */
+#ifdef CMDMODE
+static unsigned char rpic, rnop, rimg;          /* \pict group depth, \nonshppict / \shprslt depth, the last slot */
+#endif
 
 static void r_flush(void)
 {
@@ -4805,6 +4819,20 @@ static void r_tab(void)
     for (i = 0; i < 4; ++i) r_put(' ');
 }
 
+#ifdef CMDMODE
+/* 26f-U : a \pict group -> the image pair in the text (its own paragraph) ; reu.s (OVERLAY1) : the hex data -> the raw area, the slot header */
+static void r_pic(void)
+{
+    if (rnop || !img_bank || rimg == 0x7E) return;
+    rcur &= ~8;                                 /* (in \*\shppict : the pair is still text) */
+    if (!rnewp) r_put(CR);
+    r_put(IMG_C);
+    r_put(++rimg);
+    rpic = rdepth;
+    r_picbeg();
+}
+#endif
+
 static void r_word(void)
 {
     const char *k = r_skip, *e;
@@ -4812,6 +4840,10 @@ static void r_word(void)
     w[rlen] = 0;
     if (rfirst) {                               /* premier mot du groupe : destination a ignorer ? */
         rfirst = 0;
+#ifdef CMDMODE
+        if (!strcmp(w, "pict")) { r_pic(); rcur |= 8; return; }
+        if (!strcmp(w, "nonshpp") || !strcmp(w, "shprslt")) { rnop = rdepth; rcur |= 8; return; }
+#endif
         for (; *k; k = e + 1) {
             e = strchr(k, ' ');
             if (!strncmp(w, k, (unsigned)(e - k))) { rcur |= 8; if (*k == 'c') { rctbl = rdepth; rcn = 0; rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; } return; }
@@ -4900,8 +4932,16 @@ static void r_byte(unsigned char c)
     case 0:
         if (c == '\\') rst = 1;
         else if (c == '{') { if (rdepth < sizeof rstack) { rstack2[rdepth] = rcol | (rhl << 4); rstack[rdepth++] = rcur; } rfirst = 1; }
-        else if (c == '}') { if (rdepth) { rcur = rstack[--rdepth]; rcol = rstack2[rdepth] & 15; rhl = rstack2[rdepth] >> 4; if (rdepth < rctbl) rctbl = 0; } rfirst = 0; }
+        else if (c == '}') { if (rdepth) { rcur = rstack[--rdepth]; rcol = rstack2[rdepth] & 15; rhl = rstack2[rdepth] >> 4; if (rdepth < rctbl) rctbl = 0;
+#ifdef CMDMODE
+            if (rdepth < rpic) { r_picend(rimg); rpic = 0; }
+            if (rdepth < rnop) rnop = 0;
+#endif
+            } rfirst = 0; }
         else if (c == ';' && rctbl) r_ctab();
+#ifdef CMDMODE
+        else if (rpic && rdepth == rpic) r_pich(c);
+#endif
         else if (c >= 32) { rfirst = 0; if (c < 128) r_put(c); else r_uni(cp1252_hi[c & 31]); }
         break;
     case 1:
@@ -5036,6 +5076,11 @@ static void load_rtf_a(void)
     first_mark = 0xFFFFFFFFUL;
     pg_begin(S_LOADING, (dpos)blk_old << 8);
     rcur = remit = rdepth = rfirst = rst = rskip = rfull = rhex = rneg = rcol = rhl = rctbl = rcn = rseen = ral = 0;
+#ifdef CMDMODE
+    rpic = rnop = 0;
+    rimg = 0x1F;                                /* a new document : the image slots from the first */
+    rraw[0] = rraw[1] = rraw[2] = 0;
+#endif
     rnewp = 1;
     ruc = 1;
     rcp = 0;
@@ -5109,7 +5154,7 @@ static void rtf_put(unsigned n)
 static void rtf_body(void)
 {
     unsigned char *wbuf = outbuf + 400;          /* entree : 64 octets en fin de outbuf, sortie en debut */
-    unsigned char *o, c, i, ws = 0, ns, cf, hl, wcf = 0, whl = 0;
+    unsigned char *o, c, i, ws = 0, ns = 0, cf, hl, wcf = 0, whl = 0;
     unsigned u;
     dpos g, tot;
     unsigned k;
@@ -5134,6 +5179,10 @@ static void rtf_body(void)
         for (i = 0; i < k; ++i) {
             c = wbuf[i];
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
+#ifdef CMDMODE
+            if (ns == 0xFF) { ns = 0; continue; }       /* 26f-U : the image pair is not saved yet (step 5) */
+            if (c == IMG_C) { ns = 0xFF; continue; }
+#endif
             if (IS_MARK(c)) {
                 if (rtf_txt) continue;
                 ns = STATE(c);

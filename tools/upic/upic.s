@@ -112,6 +112,9 @@ reu_probe:
         lda #0
         sta suf_end
         sta suf_end+1
+        .ifdef CRT
+        sta img_bank
+        .endif
         lda suf_end+2                   ; >= 2 MB : 256 KB journal ; smaller : 16 KB
         cmp #$20
         bcc @small
@@ -145,6 +148,17 @@ reu_probe:
         sec
         sbc #$64
         sta a24+2
+        .ifdef CRT                      ; (the images need the classic : only in the cartridge)
+        lda suf_end+2                   ; 16 MB : the images (4 MB) above the reserve, under it the document
+        cmp #$FC                        ; (img_bank = the new suf_end + $640000 ; the classic : the same)
+        bcc @set
+        lda a24+2
+        sbc #$40
+        sta a24+2
+        clc
+        adc #$64
+        sta img_bank
+        .endif
         jmp @set
 @small: z24 u_cap
         lda #$40

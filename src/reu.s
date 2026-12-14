@@ -410,3 +410,126 @@ _cmd_save_sp:
         sta ssp+1
         rts
         .endif
+
+; --- 26f-U images (docs/IMAGES-DESIGN.md) : the RTF reader's \pict capture (OVERLAY1, with the reader) ---
+; The store is at bank img_bank (slot k at k * $2000, its header at + $1F40 : 1 = raw to decode, raw offset (3), length (3)) ;
+; the raw area at img_bank * 64K + $200000 (2 MB ; the bytes past it are counted, not written).
+        .ifdef CMDMODE
+        .export _img_bank, _rraw, _r_picbeg, _r_pich, _r_picend
+        .bss
+_img_bank: .res 1
+_rraw:     .res 3
+rraw0:     .res 3
+rhn:       .res 1
+rhb:       .res 1
+rhdr:      .res 7
+        .segment "OVERLAY1"
+_r_picbeg:
+        ldx #2
+@c:     lda _rraw,x
+        sta rraw0,x
+        dex
+        bpl @c
+        lda #0
+        sta rhn
+        rts
+
+; A = a byte of the \pict group : a hex digit (ASCII) adds a nibble
+_r_pich:
+        cmp #$3A
+        bcs @al
+        cmp #$30
+        bcc @x
+        sbc #$30
+        jmp @d
+@al:    ora #$20
+        cmp #$61
+        bcc @x
+        cmp #$67
+        bcs @x
+        sbc #$56                        ; (C = 0 : - $57)
+@d:     asl rhb
+        asl rhb
+        asl rhb
+        asl rhb
+        ora rhb
+        sta rhb
+        lda rhn
+        eor #1
+        sta rhn
+        bne @x
+        lda _rraw+2
+        cmp #$20
+        bcs @n
+        adc #$20
+        adc _img_bank
+        sta _reu_addr+2
+        lda _rraw
+        sta _reu_addr
+        lda _rraw+1
+        sta _reu_addr+1
+        lda #<rhb
+        sta _reu_c64
+        lda #>rhb
+        sta _reu_c64+1
+        lda #1
+        sta _reu_len
+        lda #0
+        sta _reu_len+1
+        jsr _reu_stash
+@n:     inc _rraw
+        bne @x
+        inc _rraw+1
+        bne @x
+        inc _rraw+2
+@x:     rts
+
+; A = slot code ($20..) : the header (1, raw offset, length)
+_r_picend:
+        sec
+        sbc #$20
+        tax
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc _img_bank
+        sta _reu_addr+2
+        txa
+        and #7
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora #>$1F40
+        sta _reu_addr+1
+        lda #<$1F40
+        sta _reu_addr
+        lda #1
+        sta rhdr
+        ldx #2
+@h:     lda rraw0,x
+        sta rhdr+1,x
+        dex
+        bpl @h
+        sec                             ; length = rraw - rraw0
+        lda _rraw
+        sbc rraw0
+        sta rhdr+4
+        lda _rraw+1
+        sbc rraw0+1
+        sta rhdr+5
+        lda _rraw+2
+        sbc rraw0+2
+        sta rhdr+6
+        lda #<rhdr
+        sta _reu_c64
+        lda #>rhdr
+        sta _reu_c64+1
+        lda #7
+        sta _reu_len
+        lda #0
+        sta _reu_len+1
+        jmp _reu_stash
+        .endif

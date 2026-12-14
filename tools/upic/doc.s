@@ -48,6 +48,7 @@ rel_b:        .res 3            ; relocate
 nm_b:         .res 3            ; note_marks
 an_t:         .res 3
         .segment "BSS"
+img_bank: .res 1                ; 26f-U : the image store's REU bank (classic offsets, as suf_end ; 0 : none, REU under 16 MB)
 l_max:  .res 2
 d_max:  .res 2
 jr_n:   .res 2

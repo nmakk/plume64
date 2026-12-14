@@ -1,6 +1,6 @@
 #!/bin/sh
 # PlumE 26e-U cartridge (Magic Desk) : the Upic engine starts (banks 1-7), the classic PlumE HU (CMDMODE) is in banks 8..
-# (INIT copies it into REU bank 2), its overlays, fonts, SD module, LED and printer modules in the usual 26d banks.
+# (INIT copies it into REU bank 2 ; its overlay window is $1100, 26d : $0F00), its overlays, fonts, SD module, LED and printer modules in the usual 26d banks.
 # usage : mkcart.sh [extra ca65 options]  ->  ../../build/plume-upic-hu.crt
 set -e
 cd "$(dirname "$0")"
@@ -8,7 +8,7 @@ ROOT=../..
 ( cd $ROOT && make -s build/build.h build/sd.bin build/led.bin build/pr.bin build/font-small.bin build/font-normal.bin >/dev/null )
 mkdir -p $ROOT/build/hu-cmd $ROOT/build/cls
 rm -f $ROOT/build/plumecmd-hu.prg                 # (never a stale classic : its REU layout must match the Upic's)
-( cd $ROOT && cl65 -t c64 -C plume-reu.cfg -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE --asm-define CMDMODE \
+( cd $ROOT && cl65 -t c64 -C plume-reu.cfg -Wl -D,__OVERLAYSIZE__=4352 -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE --asm-define CMDMODE \
     -o build/plumecmd-hu.prg -m build/plumecmd-hu.map --obj-path build/hu-cmd \
     src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s >build/plumecmd-hu.log 2>&1 ) \
     || { grep -v "Warning" $ROOT/build/plumecmd-hu.log; echo "CLASSIC BUILD FAILED"; exit 1; }
