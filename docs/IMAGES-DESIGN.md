@@ -45,10 +45,29 @@ Status: design, not implemented. Branch `upic`; 26e-U is frozen at tag `v26eU` (
   - Other formats (`\emfblip`, `\wmetafile`, ...): skipped (the text keeps no placeholder).
   - Inline (non-floating) pictures from other programs are wrapped the same way.
 - The hex data is decoded as a stream (the file is already in the REU on SD loads), so no image needs to fit in C64 RAM.
-- Code: the decoders in their own overlays (assembly where speed matters), in their own cartridge banks.
+
+## The image tool (a third swapped-in program)
+
+The classic overlays are nearly full (15 of 19 at 3.3-3.8 KB of 3.8 KB). The decoders therefore live in a separate assembly program, the **image tool**. It is swapped in from the REU the way the classic is, gets the whole C64 RAM, runs at 64 MHz and sits in its own cartridge banks.
+
+- Load: the classic RTF reader turns the `\pict` hex into bytes and copies them to the **raw area** of the REU. It writes a directory entry (slot, type png / jpeg, offset, length, goal size) and emits `$0A n`. Back in the Upic, the image tool decodes every pending entry into its slot (decode, scale to 160 x 100, dither to 16 colours). An undecodable entry keeps the slot, marked "placeholder".
+- Save: the Upic first runs the image tool, which encodes every used slot as a PNG into the raw area. Then the classic writes the RTF and hex-dumps those PNGs.
+- The classic only gets: `\pict` capture, the hex dump on save, the `$0A n` pair in editing, and the `[IMG]` placeholder.
+
+## REU map
+
+Both engines reserve the same area at the top (today: 2 MB journal = $640000 on >= 8 MB REUs). The images add, below that reserve:
+
+- the image store: 255 slots x 8 KB ($1F8000, about 2 MB),
+- the raw area: 2 MB (pictures as they are in the file, or the PNGs to save; a bigger picture becomes a placeholder).
+
+That is 4 MB on a >= 8 MB REU. Smaller REUs: no images (`[IMG]` placeholders only).
 
 ## Steps
 
-1. Classic: the image store, the `$0A n` pair in editing, `[IMG]` drawing, RTF load (PNG, JPEG) and save. Test files made on the Mac (Word / LibreOffice / TextEdit-converted RTFs).
-2. Upic: per-line width / offset in the line breaker, image rows in the ring, cursor / selection / delete over the pair.
-3. PLM (own format) keeps the images too: later, after RTF works.
+1. The REU reserve in both engines. Classic: `\pict` capture into the raw area + directory, `$0A n` in the text, `[IMG]` drawing, the pair in editing. Upic: the pair drawn as `[IMG]`, the cursor / delete over it. Test files: `tools/imgtest/mkrtf.py`.
+2. The image tool: the swap-in, PNG decode (inflate), scale + dither into the slots.
+3. Upic: per-line width / offset in the line breaker, image rows in the ring.
+4. JPEG decode (baseline).
+5. Save: PNG encode in the image tool, `\shp` + hex dump in the classic.
+6. PLM (own format) keeps the images too: later, after RTF works.
