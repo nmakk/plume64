@@ -11,6 +11,14 @@ Status: design, not implemented. Branch `upic`; 26e-U is frozen at tag `v26eU` (
 - In the text the image behaves like one character: the cursor steps over it, one Delete removes it, a selection copies / cuts / pastes it, and Undo restores it.
 - In 26d (classic, all C64s) the image shows as an `[IMG]` placeholder and is kept on save.
 
+## Inserting an image (decided 2026-12-14)
+
+- **Edit > Insert image...** opens the usual file chooser (D8 / C64U buttons).
+- Files: **PNG, JPEG, and C64 pictures** (Koala multicolour, Art Studio hires). The type is told by the file's contents (PNG / JPEG signature, the C64 formats by length and load address).
+- The image goes **into a new paragraph at the cursor**: at a paragraph start it goes before the text, otherwise the paragraph is split there. The text after it wraps beside it. Its side follows the paragraph's alignment, as for loaded images.
+- Size: always fitted into 160 x 100; a smaller one keeps its size.
+- How: the classic chooses and loads the file raw into the raw area and marks a free slot (state 1). The image tool decodes it. The Upic then reads the slot header and inserts `CR`, `IMG_C n k w` at the cursor through its own insert, so undo and the journal see it.
+
 ## Document format
 
 - The document stays a byte stream that both engines share. Almost every code below 32 and from $C0 up is taken (style / RVS markers, alignment, CR). Free: $00, $0A, $BE, $BF.
