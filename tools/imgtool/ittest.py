@@ -1,0 +1,133 @@
+"""Runs the image tool (it.bin) in py65 with an emulated REU and compares every slot with ref.py.
+
+usage: ittest.py [png ...]    (default: a set of generated test images)
+"""
+import io
+import os
+import sys
+import time
+
+from py65.devices.mpu6502 import MPU
+from py65.memory import ObservableMemory
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ref
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PB = 0x44                      # the store's physical bank in the test
+HDR = 0x1F40
+
+
+class Reu:
+    def __init__(self, mem):
+        self.m = mem
+        self.reu = bytearray(1 << 24)
+        self.regs = bytearray(16)
+        mem.subscribe_to_write(range(0xDF00, 0xDF10), self.w)
+        mem.subscribe_to_read(range(0xDF00, 0xDF10), self.r)
+
+    def r(self, a):
+        return self.regs[a & 15]
+
+    def w(self, a, v):
+        self.regs[a & 15] = v
+        if a == 0xDF01 and v & 0x80:
+            g = self.regs
+            c64 = g[2] | g[3] << 8
+            ra = g[4] | g[5] << 8 | g[6] << 16
+            n = (g[7] | g[8] << 8) or 0x10000
+            ram = self.m._subject
+            if v & 3 == 0:
+                self.reu[ra:ra + n] = bytes(ram[c64:c64 + n])
+            elif v & 3 == 1:
+                ram[c64:c64 + n] = self.reu[ra:ra + n]
+        return v
+
+
+def run(raws):
+    mem = ObservableMemory()
+    reu = Reu(mem)
+    code = open(os.path.join(HERE, 'it.bin'), 'rb').read()
+    raw = mem._subject
+    raw[0x2000:0x2000 + len(code)] = code
+    raw[0x02C0] = PB
+    off = 0
+    for k, data in enumerate(raws):
+        h = (PB << 16) + k * 0x2000 + HDR
+        reu.reu[h] = 1
+        reu.reu[h + 1:h + 4] = off.to_bytes(3, 'little')
+        reu.reu[h + 4:h + 7] = len(data).to_bytes(3, 'little')
+        a = ((PB + 0x20) << 16) + off
+        reu.reu[a:a + len(data)] = data
+        off += len(data)
+    mpu = MPU(memory=mem, pc=0x2000)
+    mpu.sp = 0xF0
+    t = time.time()
+    n = 0
+    while mpu.pc != 0x010B:
+        mpu.step()
+        n += 1
+        if n > 2_000_000_000:
+            raise SystemExit('runaway')
+    dt = time.time() - t
+    out = []
+    for k in range(len(raws)):
+        base = (PB << 16) + k * 0x2000
+        st = reu.reu[base + HDR]
+        w, h = reu.reu[base + HDR + 7], reu.reu[base + HDR + 8]
+        out.append((st, w, h, bytes(reu.reu[base:base + ((w + 1) // 2) * h])))
+    return out, mpu.processorCycles, n, dt
+
+
+def samples():
+    from PIL import Image, ImageDraw
+    def pic(w, h, seed):
+        im = Image.new('RGB', (w, h))
+        px = im.load()
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = ((x * 255) // w, (y * 255) // h, ((x + y + seed * 40) * 3) & 255)
+        d = ImageDraw.Draw(im)
+        d.ellipse((w // 4, h // 4, w * 3 // 4, h * 3 // 4), fill=(255, 255, 0), outline=(0, 0, 0), width=2)
+        return im
+    def enc(im, **kw):
+        b = io.BytesIO()
+        im.save(b, 'PNG', **kw)
+        return b.getvalue()
+    s = []
+    s.append(('pal 64x48', enc(pic(64, 48, 3).quantize(16))))
+    s.append(('rgb 240x180', enc(pic(240, 180, 1))))
+    s.append(('rgba 90x120', enc(pic(90, 120, 2).convert('RGBA'))))
+    s.append(('grey 50x40', enc(pic(50, 40, 4).convert('L'))))
+    s.append(('1bit 33x20', enc(pic(33, 20, 5).convert('1'))))
+    s.append(('stored 30x30', enc(pic(30, 30, 6), compress_level=0)))
+    s.append(('pal4 37x25', enc(pic(37, 25, 7).quantize(16), bits=4)))
+    return s
+
+
+def main():
+    if len(sys.argv) > 1:
+        items = [(p, open(p, 'rb').read()) for p in sys.argv[1:]]
+    else:
+        items = samples()
+    out, cyc, n, dt = run([d for _, d in items])
+    print('%d instructions, %d cycles (%.2f s at 64 MHz), %.1f s emulated' % (n, cyc, cyc / 64e6, dt))
+    bad = 0
+    for (name, data), (st, w, h, px) in zip(items, out):
+        rgb, W, H = ref.png_rgb(data)
+        ow, oh, exp = ref.slot(rgb, W, H)
+        ok = st == 2 and (w, h) == (ow, oh) and px == exp
+        if not ok:
+            bad += 1
+            diff = sum(1 for a, b in zip(px, exp) if a != b) if len(px) == len(exp) else -1
+            print('FAIL %-14s state %d size %dx%d (ref %dx%d) bytes differing %d' % (name, st, w, h, ow, oh, diff))
+        else:
+            print('ok   %-14s %dx%d -> %dx%d' % (name, W, H, w, h))
+        if st == 2:
+            ref.to_image(w, h, px).save('/tmp/it_%s.png' % name.split()[0])
+    print('failed:', bad)
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
