@@ -218,17 +218,20 @@ next_line:
         bne :+
         inc p0+1
 :       rts
-@ctl:   cmp #IMG_C                      ; an image : its line ends after the pair, k - 1 empty lines follow
+@ctl:   cmp #IMG_C                      ; an image (IMG_C n k w) : its line ends after it, k - 1 empty lines follow
         bne @next
-        ldy #1
+        ldy #2
         lda (p0),y
-        ocall OV_IMG, img_k
         sec
-        sbc #1
+        sbc #$21
         sta nl_pad
-        jsr @inc
-        jsr @inc
-        jmp @ret
+        lda p0                          ; (+ 4)
+        clc
+        adc #4
+        sta p0
+        bcc :+
+        inc p0+1
+:       jmp @ret
 mk_c:   .byte 0
 
         .segment "CODEX"

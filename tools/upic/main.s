@@ -544,25 +544,34 @@ move_right:
         bcc @one
         incw r0
         jmp @s
-@one:   cmp #IMG_C                      ; (26f-U : over an image pair whole)
+@one:   cmp #IMG_C                      ; (26f-U : over an image code whole, 4 bytes)
         bne :+
-        incw r0
+        jsr r0p3
 :       incw r0
 @c:     jsr canonical
         mvw cursor, r0
         rts
 
-; 26f-U : r0 on the second byte of an image pair -> on its first
+; 26f-U : r0 inside an image code (IMG_C n k w : 1..3 bytes after IMG_C ; they are never IMG_C) -> on its IMG_C
 pair_back:
-        lda r0
+        mvw pb_s, r0
+        ldx #3
+@l:     lda r0
         ora r0+1
-        beq @x
+        beq @no
         decw r0
         jsr tget
         cmp #IMG_C
         beq @x
-        incw r0
+        dex
+        bne @l
+@no:    mvw r0, pb_s
 @x:     rts
+pb_s:   .word 0
+r0p3:   incw r0
+        incw r0
+        incw r0
+        rts
 
 move_left:
         lda cursor
@@ -1123,7 +1132,7 @@ delete_before:
         decw dr_a
         jsr delete_range
         jmp cursor_moved
-@one:   mvw r0, cursor                  ; (26f-U : an image pair goes whole)
+@one:   mvw r0, cursor                  ; (26f-U : an image code goes whole)
         decw r0
         jsr pair_back
         mvw dr_a, r0
@@ -1152,9 +1161,9 @@ delete_after:
         bcc @g
         incw r0
         jmp @s
-@g:     cmp #IMG_C                      ; (26f-U : an image pair goes whole)
+@g:     cmp #IMG_C                      ; (26f-U : an image code goes whole)
         bne :+
-        incw r0
+        jsr r0p3
 :       incw r0
         jsr canonical
         mvw dr_b, r0

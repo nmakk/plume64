@@ -7,19 +7,22 @@ import emu
 import ittest as it
 import ref
 
-doc = (b'Images in PlumE 26f-U : a test page.\r'
-       b'\x0a\x20Under the first image (left), the text goes on.\r'
-       b'\x0b\x0a\x21Under the second one (centred).\r'
-       b'\x0c\x0a\x22Under the third one (right).\r'
-       b'The end of the page.\r')
-path = '/tmp/imgview_doc.bin'
-open(path, 'wb').write(doc)
-emu.DOC0 = path
 pics = [it.samples()[i][1] for i in (1, 0, 3)]           # rgb 240x180, pal 64x48, grey 50x40
 slots = []
 for d in pics:
     rgb, W, H = ref.png_rgb(d)
     slots.append(ref.slot(rgb, W, H))
+def code(k):                                            # IMG_C n k w, as the image tool leaves it
+    w, h = slots[k][0], slots[k][1]
+    return bytes([0x0A, 0x20 + k, 0x20 + (h + 9) // 10, 0x20 + (w + 1) // 2])
+doc = (b'Images in PlumE 26f-U : a test page.\r'
+       + code(0) + b'Under the first image (left), the text goes on.\r'
+       + b'\x0b' + code(1) + b'Under the second one (centred).\r'
+       + b'\x0c' + code(2) + b'Under the third one (right).\r'
+       + b'The end of the page.\r')
+path = '/tmp/imgview_doc.bin'
+open(path, 'wb').write(doc)
+emu.DOC0 = path
 
 e = emu.Emu()
 L = emu.lbl
@@ -56,20 +59,21 @@ def check(name, ok, info=''):
     print('%-40s %s %s' % (name, 'OK' if ok else 'FAIL', info))
     fails += not ok
 key('DOWN')
-check('down from line 0 : the pair line', w('cursor') == 37, w('cursor'))
+check('down from line 0 : the image line', w('cursor') == 37, w('cursor'))
 key('DOWN')
-check('down again : the text under the image', w('cursor') >= 39 and w('cursor') < 87, w('cursor'))
+check('down again : the text under the image', w('cursor') == 41, w('cursor'))
 key('HOME')
 key('DOWN', 'LSHIFT')
-check('up from there : the pair line', w('cursor') == 37, w('cursor'))
-key('DOWN')
-check('down : the start of the text line', w('cursor') == 39, w('cursor'))
+check('up from there : the image line', w('cursor') == 37, w('cursor'))
+key('RIGHT')
+check('right : over the image code', w('cursor') == 41, w('cursor'))
+key('RIGHT', 'LSHIFT')
+check('left : back before it', w('cursor') == 37, w('cursor'))
+key('RIGHT')
 dl = w('doclen')
 key('DEL')
-check('backspace after the image : the pair goes', w('doclen') == dl - 2 and w('cursor') == 37, '%d %d' % (w('doclen'), w('cursor')))
+check('backspace after the image : the code goes', w('doclen') == dl - 4 and w('cursor') == 37, '%d %d' % (w('doclen'), w('cursor')))
 st = starts()
 check('no empty lines left', st[2] != st[1] and st.count(st[2]) == 1, st[:6])
-key('RIGHT')
-check('right', w('cursor') == 38, w('cursor'))
 print('failures:', fails)
 e.snapshot('/tmp/imgedit.png')

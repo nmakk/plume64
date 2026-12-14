@@ -1,6 +1,7 @@
 ; ======================================================================================
 ; Styles (26d apply_style : bold / italic / underline / plain, colours, RVS), alignment (set_align)
 ; ======================================================================================
+ALBK    = MAXDOC-592            ; (align : the window starts this far before g ; 2000 with the 2592 window)
         .segment "OV_STY"
 .scope mkos
         .include "markof.inc"
@@ -464,18 +465,18 @@ set_align_a:
         bcc @rl
         jsr al_wend
         bcs @in
-@rl:    ld24 AG                         ; relocate(para_start(g > 2000 ? g - 2000 : 0))
+@rl:    ld24 AG                         ; relocate(para_start(g > ALBK ? g - ALBK : 0)) (ALBK : 2000 with the 2592 window)
         lda a24+2
         bne @m2
         lda a24
-        cmp #<2000
+        cmp #<ALBK
         lda a24+1
-        sbc #>2000
+        sbc #>ALBK
         bcs @m2
         z24 a24
         jmp @ps
-@m2:    lda #<2000
-        ldy #>2000
+@m2:    lda #<ALBK
+        ldy #>ALBK
         jsr sub24w
 @ps:    ocall OV_DOC, para_start
         ocall OV_DOC, relocate

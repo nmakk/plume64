@@ -181,6 +181,10 @@ zok     = $B5                   ; images decoded, not read (next to each other :
 zbad    = $B6
 zlut    = $B7                   ; the LUT is built ; a pointer into it
 zlpt    = $B8
+zsa     = $BA                   ; patch : the piece's REU address (3), bytes left (3), state, the slot byte's address (3)
+zsl     = $BD
+zps     = $C0
+zna     = $C1
 
 ; this row x + 2 : +7e ; the next row x, x + 1, x + 2 : +3e, +5e, +e  (the arrays are indexed x + 1)
 .macro SPREAD cl, ch, nl, nh
@@ -239,7 +243,11 @@ start:  sei
         lda zslot
         cmp #NSLOT
         bne @s
-        lda #<RESULT                    ; the counts into the Upic RAM copy (REU bank 1), then back
+        lda zok                         ; images done now : their lines and width into the image codes of the text
+        ora zbad
+        beq :+
+        jsr patch_doc
+:       lda #<RESULT                    ; the counts into the Upic RAM copy (REU bank 1), then back
         sta zda
         lda #>RESULT
         sta zda+1
@@ -377,6 +385,190 @@ setst:  sta HDR
         ldx #>HDR
         ldy #1
         jmp stashn
+
+; ---------------- the image codes in the document : IMG_C n k w (k = $20 + lines, w = $20 + width / 2) ----------------
+MB      = 3                             ; the mailbox bank : +$08 suf_len (4), +$20 doclen (2), +$1000 the window text
+patch_doc:
+        lda #$20                        ; the record's lengths -> HDR
+        sta zda
+        lda #0
+        sta zda+1
+        lda #MB
+        sta zda+2
+        lda #<HDR
+        ldx #>HDR
+        ldy #2
+        jsr fetchn
+        lda #0                          ; the window text : bank 3 $1000, doclen bytes
+        sta zsa
+        sta zsl+2
+        lda #$10
+        sta zsa+1
+        lda #MB
+        sta zsa+2
+        lda HDR
+        sta zsl
+        lda HDR+1
+        sta zsl+1
+        jsr patch
+        lda #8                          ; the suffix : (store bank << 16) - $640000 - suf_len, suf_len bytes
+        sta zda
+        lda #0
+        sta zda+1
+        lda #MB
+        sta zda+2
+        lda #<HDR
+        ldx #>HDR
+        ldy #3
+        jsr fetchn
+        lda HDR
+        sta zsl
+        lda HDR+1
+        sta zsl+1
+        lda HDR+2
+        sta zsl+2
+        lda #0
+        sec
+        sbc zsl
+        sta zsa
+        lda #0
+        sbc zsl+1
+        sta zsa+1
+        lda zpb
+        sbc #$64
+        sec
+        sbc zsl+2
+        sta zsa+2
+        jmp patch
+
+; the image codes in REU [zsa, zsa + zsl) : 128-byte pieces through INBUF
+patch:  lda #0
+        sta zps
+@pc:    lda zsl
+        ora zsl+1
+        ora zsl+2
+        bne :+
+        rts
+:       ldy #128                        ; n = min(128, left)
+        lda zsl+1
+        ora zsl+2
+        bne @n
+        lda zsl
+        cmp #128
+        bcs @n
+        tay
+@n:     sty zt2
+        lda zsa
+        sta zda
+        lda zsa+1
+        sta zda+1
+        lda zsa+2
+        sta zda+2
+        lda #<INBUF
+        ldx #>INBUF
+        jsr fetchn
+        ldy #0
+@b:     lda zps
+        beq @c
+        lda INBUF,y                     ; the slot byte : its header -> k, w at the next two places
+        sty zt1
+        jsr ptoken
+        ldy zt1
+        lda #0
+        sta zps
+        beq @nx
+@c:     lda INBUF,y
+        cmp #$0A
+        bne @nx
+        inc zps                         ; the slot byte comes next : its address
+        tya
+        sec                             ; (+ 1)
+        adc zsa
+        sta zna
+        lda zsa+1
+        adc #0
+        sta zna+1
+        lda zsa+2
+        adc #0
+        sta zna+2
+@nx:    iny
+        cpy zt2
+        bne @b
+        lda zt2                         ; the next piece
+        clc
+        adc zsa
+        sta zsa
+        bcc :+
+        inc zsa+1
+        bne :+
+        inc zsa+2
+:       lda zsl
+        sec
+        sbc zt2
+        sta zsl
+        bcs @pc
+        lda zsl+1
+        bne :+
+        dec zsl+2
+:       dec zsl+1
+        jmp @pc
+
+; A = a slot byte at zna : k, w from its header into zna + 1, zna + 2
+ptoken: sec
+        sbc #$20
+        bcc @x
+        cmp #NSLOT
+        bcs @x
+        sta zslot
+        lda #>(HDR_OFS)
+        ldy #<(HDR_OFS)
+        jsr slot_at
+        lda #<HDR
+        ldx #>HDR
+        ldy #9
+        jsr fetchn
+        lda HDR
+        cmp #2
+        beq @dec
+        cmp #3
+        bne @x
+        lda #$21                        ; not read : a line, a 40-pixel box
+        sta HDR
+        lda #$20+20
+        sta HDR+1
+        bne @put
+@dec:   lda HDR+8                       ; k = ceil(h / 10)
+        ldx #0
+@k:     inx
+        sec
+        sbc #10
+        beq @kd
+        bcs @k
+@kd:    txa
+        ora #$20
+        sta HDR
+        lda HDR+7                       ; w = (width + 1) / 2
+        clc
+        adc #1
+        lsr a
+        clc
+        adc #$20
+        sta HDR+1
+@put:   lda zna
+        clc
+        adc #1
+        sta zda
+        lda zna+1
+        adc #0
+        sta zda+1
+        lda zna+2
+        adc #0
+        sta zda+2
+        lda #<HDR
+        ldx #>HDR
+        ldy #2
+        jmp stashn
+@x:     rts
 
 ; ---------------- REU ----------------
 ; A/X = C64 address, Y = length (1..255), zda = REU address

@@ -57,17 +57,17 @@ FWID    = FONT
 FBITS   = FONT+FNG
 COPYR   = $F900                 ; generated zero-page copy routine
 TEXT    = $D000                 ; document window (RAM under I/O, main code runs with $01 = $34)
-MAXDOC  = $A20                  ; 2592 (the window must hold a screen of text and a paragraph)
-LSL     = $DA20                 ; line starts (low, high), style at the line start : 102 entries each
-LSH     = $DA86
-LSTY    = $DAEC
+MAXDOC  = $820                  ; 2080 (the window must hold a screen of text and a paragraph ; 26f-U : was 2592)
+LSL     = $D820                 ; line starts (low, high), style at the line start : 102 entries each
+LSH     = $D886
+LSTY    = $D8EC
 MAXL    = 100                   ; (26f-U : 158 -> 100, the room goes to CODED)
 OVL     = $C000                 ; overlay window (4 KB)
 CODEB   = $B800                 ; second resident code area (freed pages $B8-$BF)
 REU_OVL = $80                   ; REU bank 0 : overlay n at $8000 + n * $1000
 TRIG    = $FF00                 ; REU : writing here starts a deferred transfer (the byte is written back)
 REU_FONT = $1000                ; REU bank 0 : small font $1000, normal font $1800
-CODED   = $DB52                 ; main-only code under I/O ($01 = $34)
+CODED   = $D952                 ; main-only code under I/O ($01 = $34)
 CODEF   = $FA00                 ; resident code at the top
 
 ; ---- zero page

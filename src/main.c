@@ -306,7 +306,8 @@ static dpos suf_len;                    /* octets apres la fenetre, dans le REU 
 static dpos suf_end;                    /* adresse REU de la fin du suffixe */
 #ifdef CMDMODE
 /* 26f-U images (docs/IMAGES-DESIGN.md) : the store (95 slots of 8 KB, a slot header at +IMG_HDR) and the raw area (+IMG_RAW, 2 MB) ;
-   none under a 16 MB REU. In the text an image is the pair IMG_C, n (n = $20..$7E, slot n - $20). */
+   none under a 16 MB REU. In the text an image is IMG_C, n, k, w (n = $20..$7E : slot n - $20 ; k = $20 + its lines,
+   w = $20 + its width / 2 : the image tool writes them, $21 $21 until then). */
 extern unsigned char img_bank, rraw[3];           /* reu.s : the store's REU bank (0 : none), the raw area write offset */
 void r_picbeg(void);                            /* reu.s, OVERLAY1 : a picture starts / a hex digit / it ends (A : slot) */
 void __fastcall__ r_pich(unsigned char c);
@@ -4828,6 +4829,8 @@ static void r_pic(void)
     if (!rnewp) r_put(CR);
     r_put(IMG_C);
     r_put(++rimg);
+    r_put(0x21);                                /* the lines it takes, its width / 2 (+ $20) : the image tool writes them */
+    r_put(0x21);
     rpic = rdepth;
     r_picbeg();
 }
@@ -5180,8 +5183,8 @@ static void rtf_body(void)
             c = wbuf[i];
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
 #ifdef CMDMODE
-            if (ns == 0xFF) { ns = 0; continue; }       /* 26f-U : the image pair is not saved yet (step 5) */
-            if (c == IMG_C) { ns = 0xFF; continue; }
+            if (ns >= 0xFD) { ++ns; continue; }         /* 26f-U : the image (4 bytes) is not saved yet (step 5) */
+            if (c == IMG_C) { ns = 0xFD; continue; }
 #endif
             if (IS_MARK(c)) {
                 if (rtf_txt) continue;
