@@ -36,7 +36,7 @@ def key(*k): e.press([K[x] for x in k]); idle()
 def lineno():
     # lines_before + line_of(cursor) + 1, as the status shows it
     cur = w('cursor'); n = ram[L['nlines']]
-    lsl = [ram[0xDA20 + i] | ram[0xDAC0 + i] << 8 for i in range(n + 1)]
+    lsl = [ram[emu.const("LSL") + i] | ram[emu.const("LSH") + i] << 8 for i in range(n + 1)]
     k = max(i for i in range(n) if lsl[i] <= cur) if n else 0
     return w3('lines_before') + k + 1, ram[L['lines_exact']]
 def tot(): return ram[L['ix_tot']] | ram[L['ix_tot'] + 1] << 8 | ram[L['ix_tot'] + 2] << 16

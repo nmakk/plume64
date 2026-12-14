@@ -2,7 +2,7 @@
 ; PlumE 26f-U image tool (docs/IMAGES-DESIGN.md) : swapped in by the Upic (stub $0108), the whole RAM is its own.
 ; For every image slot marked 1 (raw picture captured by the classic RTF reader) : decode (PNG now, JPEG later),
 ; scale into 160 x 100 by area averaging, Floyd-Steinberg dither to the 16 Pepto colours, write the slot (4 bits a pixel,
-; the left pixel in the high nibble, a row (w + 1) / 2 bytes), header 2 + w, h ; an image it cannot read : header 3.
+; the left pixel in the low nibble (as the Upic's columns), a row (w + 1) / 2 bytes), header 2 + w, h ; an image it cannot read : header 3.
 ; Returns through the stub ($010B) ; the Upic RAM comes back from REU bank 1.
 ; Memory : code $2000-$4FFF, inflate window $5000-$CFFF, buffers $0300-$1FFF and $E000-$E7FF, $FFFA vectors.
 ; ======================================================================================
@@ -2117,19 +2117,19 @@ emit_row:
         sta zvb
         jsr dither                      ; -> A = colour 0..15
         sta zt0
-        lda zdx
+        lda zdx                         ; (the Upic's order : the left pixel in the low nibble)
         lsr a
         tax
-        bcs @lo
+        bcs @hi
         lda zt0
-        asl a
-        asl a
-        asl a
-        asl a
         sta ROWB,x
         jmp @nx
-@lo:    lda ROWB,x
-        ora zt0
+@hi:    lda zt0
+        asl a
+        asl a
+        asl a
+        asl a
+        ora ROWB,x
         sta ROWB,x
 @nx:    inc zdx
         lda zdx

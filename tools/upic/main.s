@@ -544,10 +544,25 @@ move_right:
         bcc @one
         incw r0
         jmp @s
-@one:   incw r0
+@one:   cmp #IMG_C                      ; (26f-U : over an image pair whole)
+        bne :+
+        incw r0
+:       incw r0
 @c:     jsr canonical
         mvw cursor, r0
         rts
+
+; 26f-U : r0 on the second byte of an image pair -> on its first
+pair_back:
+        lda r0
+        ora r0+1
+        beq @x
+        decw r0
+        jsr tget
+        cmp #IMG_C
+        beq @x
+        incw r0
+@x:     rts
 
 move_left:
         lda cursor
@@ -571,7 +586,8 @@ move_left:
         decw r0
         decw r0
         jsr canonical
-@s:     mvw cursor, r0
+@s:     jsr pair_back
+        mvw cursor, r0
 @x:     rts
 
 ; A = +1 / -1 (26d move_vertical)
@@ -588,7 +604,28 @@ move_vertical:
 @up:    txa
         beq @x
         dex
-@go:    lda cur_cx
+@go:    lda LSL,x                       ; 26f-U : over the empty lines under an image (the start of the line after)
+        cmp LSL+1,x
+        bne @g2
+        lda LSH,x
+        cmp LSH+1,x
+        bne @g2
+        lda mv_d
+        bmi @gu
+        inx
+        bne @go
+@gu:    txa
+        beq @x
+        dex
+        jmp @go
+@g2:    jsr pl_pair                     ; an image's line : its start (never inside the pair)
+        bne @g3
+        lda LSL,x
+        sta cursor
+        lda LSH,x
+        sta cursor+1
+        rts
+@g3:    lda cur_cx
         sec
         sbc #<TX0
         sta pa_x
@@ -1086,9 +1123,11 @@ delete_before:
         decw dr_a
         jsr delete_range
         jmp cursor_moved
-@one:   mvw dr_b, cursor
-        mvw dr_a, cursor
-        decw dr_a
+@one:   mvw r0, cursor                  ; (26f-U : an image pair goes whole)
+        decw r0
+        jsr pair_back
+        mvw dr_a, r0
+        mvw dr_b, cursor
         jsr delete_range
         jmp cursor_moved
 @x:     rts
@@ -1113,7 +1152,10 @@ delete_after:
         bcc @g
         incw r0
         jmp @s
-@g:     incw r0
+@g:     cmp #IMG_C                      ; (26f-U : an image pair goes whole)
+        bne :+
+        incw r0
+:       incw r0
         jsr canonical
         mvw dr_b, r0
         mvw dr_a, cursor

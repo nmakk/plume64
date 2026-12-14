@@ -177,6 +177,7 @@ draw_line:
         sta g_y1
         jsr ptr_guard
         jsr draw_line0
+        jsr img_hook                    ; (26f-U : the image rows)
         jmp ptr_unguard
 draw_line0:
         lda dl_L

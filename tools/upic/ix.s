@@ -166,6 +166,7 @@ ixt_ng:    lda ix_rs                       ; start again (after a change)
         z24 XLINE
         lda #0
         sta xa_st
+        sta xa_pad
         lda ix_n
         ora ix_n+1
         beq @s0
@@ -278,8 +279,10 @@ ix_adv: ld24 XPOS
         cp24 XN
         bcs @ok
         jmp @e
-@ok:    lda xa_rec                      ; a checkpoint : ix_n < ix_max and g >= ix_n * 2048
-        beq @nl
+@ok:    lda xa_rec                      ; a checkpoint : ix_n < ix_max and g >= ix_n * 2048 (not between an image and
+        beq @nl                         ; its empty lines)
+        lda xa_pad
+        bne @nl
         lda ix_n
         cmp ix_mx
         lda ix_n+1
@@ -342,6 +345,8 @@ ix_adv: ld24 XPOS
         sta doclen+1
         lda xa_st
         sta nl_st
+        lda xa_pad                      ; (26f-U : the empty lines under an image are lines too, of no length)
+        sta nl_pad
         jsr next_line
         sec
         sbc #<IXREL
@@ -352,6 +357,11 @@ ix_adv: ld24 XPOS
         mvw doclen, xa_dl
         lda nl_st
         sta xa_st
+        lda xa_pad                      ; an empty line : no progress, a line all the same
+        ldy nl_pad
+        sty xa_pad
+        cmp #0
+        bne @pp
         lda xa_p                        ; no progress (cannot be) : the piece goes
         cmp r0
         lda xa_p+1
@@ -398,6 +408,8 @@ ix_get: lda ix_k
         bpl @g
         lda xa_e+7
         sta xa_st
+        lda #0                          ; (no checkpoint is kept between an image and its empty lines)
+        sta xa_pad
         rts
 ; a24 = ix_base + ix_n * 8
 ix_addr:
@@ -446,6 +458,8 @@ st_save:
         bpl @s
         lda xa_st
         sta ix_sty
+        lda xa_pad
+        sta ix_pad
         rts
 st_load:
         ldx #2
@@ -457,6 +471,8 @@ st_load:
         bpl @s
         lda ix_sty
         sta xa_st
+        lda ix_pad
+        sta xa_pad
         rts
 cu_save:
         ldx #2
@@ -468,6 +484,8 @@ cu_save:
         bpl @s
         lda xa_st
         sta cu_st
+        lda xa_pad
+        sta cu_pad
         rts
 cu_load:
         ldx #2
@@ -479,6 +497,8 @@ cu_load:
         bpl @s
         lda cu_st
         sta xa_st
+        lda cu_pad
+        sta xa_pad
         rts
 ix_mx:  .word 0
 ix_n2:  .word 0
@@ -486,12 +506,15 @@ ix_st:  .byte 0
 ix_pos: .res 3
 ix_line: .res 3
 ix_sty: .byte 0
+ix_pad: .byte 0
+cu_pad: .byte 0
 cu_on:  .byte 0
 cu_wb:  .res 3
 cu_pos: .res 3
 cu_line: .res 3
 cu_st:  .byte 0
 xa_st:  .byte 0
+xa_pad: .byte 0                 ; (26f-U : empty lines still to come under an image)
 xa_rec: .byte 0
 xa_n:   .word 0
 xa_p:   .word 0

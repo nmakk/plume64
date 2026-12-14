@@ -22,7 +22,7 @@ def check(name):
     settle()
     call(L['ptr_hide']); call(L['cur_hide'])
     a = e.indices().copy()
-    TB = (0xDA20, 0xDAC0, 0xDB60); lines = [list(ram[b:b + 160]) for b in TB]; n0 = ram[L['nlines']]
+    TB = (emu.const("LSL"), emu.const("LSH"), emu.const("LSTY")); lines = [list(ram[b:b + emu.const("MAXL") + 2]) for b in TB]; n0 = ram[L['nlines']]
     call(L['e_layout_all'])
     same = (n0 == ram[L['nlines']]) and all(lines[k][:n0 + 1] == list(ram[TB[k]:TB[k] + n0 + 1]) for k in range(3))
     call(L['draw_view'])

@@ -57,6 +57,10 @@ class Emu:
         base = data[0] | data[1] << 8
         self.mem.ram[base:base + len(data) - 2] = data[2:]
         self.reu = bytearray(1 << 24); self.reu_armed = False
+        fs = open(os.path.join(HERE, 'fsmall.bin'), 'rb').read()      # the document fonts, as the cartridge start-up leaves them
+        fn = open(os.path.join(HERE, 'fnormal.bin'), 'rb').read()
+        self.reu[0x1000:0x1000 + len(fs)] = fs
+        self.reu[0x1800:0x1800 + len(fn)] = fn
         self.keys = set(); self.btn = 0; self.wheel = 0
         self.potx = 0x40; self.poty = 0x40
         self.dc00 = 0xFF; self.irq_pending = False; self.last_line = 0

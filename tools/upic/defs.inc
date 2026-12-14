@@ -58,20 +58,21 @@ FBITS   = FONT+FNG
 COPYR   = $F900                 ; generated zero-page copy routine
 TEXT    = $D000                 ; document window (RAM under I/O, main code runs with $01 = $34)
 MAXDOC  = $A20                  ; 2592 (the window must hold a screen of text and a paragraph)
-LSL     = $DA20                 ; line starts (low, high), style at the line start : 160 entries each
-LSH     = $DAC0
-LSTY    = $DB60
-MAXL    = 158
+LSL     = $DA20                 ; line starts (low, high), style at the line start : 102 entries each
+LSH     = $DA86
+LSTY    = $DAEC
+MAXL    = 100                   ; (26f-U : 158 -> 100, the room goes to CODED)
 OVL     = $C000                 ; overlay window (4 KB)
 CODEB   = $B800                 ; second resident code area (freed pages $B8-$BF)
 REU_OVL = $80                   ; REU bank 0 : overlay n at $8000 + n * $1000
 TRIG    = $FF00                 ; REU : writing here starts a deferred transfer (the byte is written back)
 REU_FONT = $1000                ; REU bank 0 : small font $1000, normal font $1800
-CODED   = $DC00                 ; main-only code under I/O ($01 = $34)
+CODED   = $DB52                 ; main-only code under I/O ($01 = $34)
 CODEF   = $FA00                 ; resident code at the top
 
 ; ---- zero page
 ; $90..$B9 : renderer zero-page column copies (NZP = 42), never touch
+nl_pad  = $ED                   ; 26f-U : next_line : empty lines still to come under an image (cleared at start)
 zr_ln   = $F0                   ; renderer : raster line
 zr_sr   = $F1                   ; renderer : screen row
 zr_dly  = $F2

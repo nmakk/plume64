@@ -203,7 +203,8 @@ tl_build:
         sbc win_base+1
         lda tl_q+2
         sbc win_base+2
-        bcs @x
+        bcc *+5
+        jmp @x
         ldx #2
 @ca:    lda tl_q,x
         sta a24,x
@@ -217,6 +218,8 @@ tl_build:
         ldw nl_pos, SCR
         lda tl_st
         sta nl_st
+        lda #0                          ; (26f-U : the line starts only : no empty lines under an image)
+        sta nl_pad
         jsr next_line
         sec
         sbc #<SCR
@@ -795,7 +798,8 @@ slide_fwd:
 @fl:    cpx sf_lim
         bcc @l1
         ldx sf_lim
-@l1:    stx sf_l
+@l1:    jsr img_back                    ; (26f-U : an image block is dropped whole or not at all)
+        stx sf_l
         txa
         beq @nodrop
         jsr drop_head

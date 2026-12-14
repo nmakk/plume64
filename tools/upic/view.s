@@ -104,7 +104,13 @@ cwidth: cmp #32
 ; ---------------- line breaking (next_line_asm without the colour pad) ----------------
 ; nl_pos = start, nl_st = style -> A/X = start of the next line, nl_st = style there
 next_line:
+        lda nl_pad                      ; 26f-U : an empty line under an image (img.s)
+        beq @np
+        dec nl_pad
         lda nl_pos
+        ldx nl_pos+1
+        rts
+@np:    lda nl_pos
         sta nl_beg
         clc
         adc #<TEXT
@@ -146,7 +152,9 @@ next_line:
         jsr @inc                        ; CR : the next line starts after it
         jmp @ret
 @w:     cmp #32
-        bcc @next                       ; control code (alignment) : no width
+        bcs @wd
+        jmp @ctl                        ; control code (alignment) : no width
+@wd:
         ldx nl_st
         jsr cwidth
         clc
@@ -210,13 +218,110 @@ next_line:
         bne :+
         inc p0+1
 :       rts
+@ctl:   cmp #IMG_C                      ; an image : its line ends after the pair, k - 1 empty lines follow
+        bne @next
+        ldy #1
+        lda (p0),y
+        ocall OV_IMG, img_k
+        sec
+        sbc #1
+        sta nl_pad
+        jsr @inc
+        jsr @inc
+        jmp @ret
 mk_c:   .byte 0
+
+        .segment "CODEX"
+; X = a line -> X = where a layout may start : not inside an image block (an empty line under an image, or the text
+; line under those : back to the pair line) ; nl_pad = 0
+img_back:
+        ldy #0
+        sty nl_pad
+@l:     cpx #0
+        beq @d
+        lda LSL,x
+        cmp LSL-1,x
+        bne @d
+        lda LSH,x
+        cmp LSH-1,x
+        bne @d
+        dex
+        iny
+        bne @l
+@d:     tya
+        beq @x
+        cpx #0
+        beq @x
+        dex
+@x:     rts
+        .segment "CODED"
+
+; after a line is drawn (draw_line) : its image rows, if it is an image's line (the pair, the first empty line under it,
+; or a line with the start of the one before : the other empty lines, the text line under them)
+img_hook:
+        ldx dl_L
+        cpx nlines
+        bcs @x
+        jsr pl_pair
+        beq @go
+        dex
+        bmi @x
+        jsr pl_pair
+        beq @go
+        lda LSL+1,x
+        cmp LSL,x
+        bne @x
+        lda LSH+1,x
+        cmp LSH,x
+        bne @x
+@go:    lda dl_L
+        ocall OV_IMG, img_line
+@x:     rts
+; relayout : may the new layout join the old one at old line X ? Z = 1 : yes - not while empty lines are due, not on an
+; empty line under an image (the start of the next line) nor on the text line under those (the start of the line before)
+rl_okj: lda nl_pad
+        bne @no
+        lda LSL,x
+        cmp LSL+1,x
+        bne @a
+        lda LSH,x
+        cmp LSH+1,x
+        beq @no
+@a:     lda LSL,x
+        cmp LSL-1,x
+        bne @y
+        lda LSH,x
+        cmp LSH-1,x
+        beq @no
+@y:     lda #0
+        rts
+@no:    lda #1
+        rts
+; does line X start with an image pair (after an alignment code) ? Z = 1 : yes (X kept)
+pl_pair:
+        lda LSL,x
+        clc
+        adc #<TEXT
+        sta p0
+        lda LSH,x
+        adc #>TEXT
+        sta p0+1
+        ldy #0
+        lda (p0),y
+        jsr is_al
+        bcc @c
+        iny
+        lda (p0),y
+@c:     cmp #IMG_C
+        rts
 
 ; ---------------- line table ----------------
 ; layout from line X, starting at r0 with style A (26d layout_from)
 layout_from:
         stx nlines
         sta lf_st
+        ldy #0
+        sty nl_pad
         lda r0
         sta lf_s
         lda r0+1
@@ -393,7 +498,8 @@ relayout:
         txa
         beq @f0
         dex
-@f0:    stx rl_first
+@f0:    jsr img_back                    ; (26f-U : not inside an image block)
+        stx rl_first
         stx rl_from
         lda #0
         sta rl_all
@@ -467,6 +573,8 @@ relayout:
 @gt:    ldx rl_j
         lda LSTY,x
         cmp lf_st
+        bne @nomatch
+        jsr rl_okj                      ; (26f-U : never on an image's empty lines)
         bne @nomatch
         jmp rl_splice
 @nomatch:

@@ -72,9 +72,9 @@ def slot(rgb, W, H):
                     enext[x + 1][k] += 5 * e
                     enext[x + 2][k] += e
                 if x & 1:
-                    row[x >> 1] |= bi
+                    row[x >> 1] |= bi << 4
                 else:
-                    row[x >> 1] = bi << 4
+                    row[x >> 1] = bi
             out[oy * stride:(oy + 1) * stride] = row
             ecur = enext
             enext = [[0, 0, 0] for _ in range(ow + 2)]
@@ -118,5 +118,5 @@ def to_image(ow, oh, data, scale=3):
     for y in range(oh):
         for x in range(ow):
             b = data[y * stride + (x >> 1)]
-            im.putpixel((x, y), PAL[(b >> 4) if not x & 1 else (b & 15)])
+            im.putpixel((x, y), PAL[(b & 15) if not x & 1 else (b >> 4)])
     return im.resize((ow * scale, oh * scale), Image.NEAREST)

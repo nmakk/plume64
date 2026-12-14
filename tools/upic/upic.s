@@ -7,11 +7,12 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__
         .ifdef CRT
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
         .endif
+        .import __CODEX_LOAD__, __CODEX_RUN__, __CODEX_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
@@ -80,6 +81,7 @@ go2:    ldx #0
         .include "dlg.s"
         .include "find.s"
         .include "files.s"
+        .include "img.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -112,9 +114,7 @@ reu_probe:
         lda #0
         sta suf_end
         sta suf_end+1
-        .ifdef CRT
         sta img_bank
-        .endif
         lda suf_end+2                   ; >= 2 MB : 256 KB journal ; smaller : 16 KB
         cmp #$20
         bcc @small
@@ -148,7 +148,6 @@ reu_probe:
         sec
         sbc #$64
         sta a24+2
-        .ifdef CRT                      ; (the images need the classic : only in the cartridge)
         lda suf_end+2                   ; 16 MB : the images (4 MB) above the reserve, under it the document
         cmp #$FC                        ; (img_bank = the new suf_end + $640000 ; the classic : the same)
         bcc @set
@@ -158,7 +157,6 @@ reu_probe:
         clc
         adc #$64
         sta img_bank
-        .endif
         jmp @set
 @small: z24 u_cap
         lda #$40
@@ -436,6 +434,11 @@ init:
         ldw p1, __CODEF_RUN__
         ldx #>(__CODEF_SIZE__+255)
         jsr copyp
+        ldx #<__CODEX_SIZE__            ; (26f-U : the little piece after the font)
+@cx:    lda __CODEX_LOAD__-1,x
+        sta __CODEX_RUN__-1,x
+        dex
+        bne @cx
         .ifdef CRT
         lda $01                         ; the document fonts : cartridge bank FONT_BANK -> REU bank 0 $1000 / $1800 (by DMA
         pha                             ; from the ROM), then the small one -> FONT (they no longer take room in the load area)
@@ -460,34 +463,14 @@ init:
         sta $DE00
         pla
         sta $01
-        .else
-        ldw p0, __DFONTS_LOAD__         ; document font : small
-        ldw p1, FONT
-        ldx #6
-        jsr copyp
-        ldx #0                          ; both document fonts to the REU (bank 0, $1000 / $1800)
+        .else                           ; (the test build : the emulator puts both document fonts into REU bank 0 $1000 / $1800)
+        ldx #0
 @f:     lda fdma,x
         sta $DF02,x
         inx
         cpx #9
         bne @f
-        lda #$90
-        sta $DF01
-        lda #<(__DFONTS_LOAD__+FLEN)
-        sta $DF02
-        lda #>(__DFONTS_LOAD__+FLEN)
-        sta $DF03
-        lda #<(REU_FONT+$800)
-        sta $DF04
-        lda #>(REU_FONT+$800)
-        sta $DF05
-        lda #0
-        sta $DF06
-        lda #<FLEN
-        sta $DF07
-        lda #>FLEN
-        sta $DF08
-        lda #$90
+        lda #$91
         sta $DF01
         .endif
         lda #1
@@ -654,6 +637,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte $A0, <__OV_UNDO_SIZE__, >__OV_UNDO_SIZE__
         .word __OV_IX_LOAD__
         .byte $B0, <__OV_IX_SIZE__, >__OV_IX_SIZE__
+        .word __OV_IMG_LOAD__
+        .byte $C0, <__OV_IMG_SIZE__, >__OV_IMG_SIZE__
         .ifdef CRT
 FONT_BANK = 20
 fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command)
@@ -666,10 +651,10 @@ fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command
         .byte 0, 0, $90
         .word FONT, REU_FONT
         .byte 0
-        .word $600
+        .word FLEN                      ; (not more : CODEX follows the font)
         .byte 0, 0, $91
         .endif
-fdma:   .word __DFONTS_LOAD__, REU_FONT
+fdma:   .word FONT, REU_FONT
         .byte 0
         .word FLEN
         .byte 0, 0
@@ -685,11 +670,7 @@ copyp:  ldy #0
         bne @c
         rts
 
-        .segment "DFONTS"
-        .ifndef CRT                     ; (the cartridge has them in bank 20)
-        .incbin "fsmall.bin"
-        .incbin "fnormal.bin"
-        .endif
+        .segment "DFONTS"               ; (empty : the cartridge has the fonts in bank 20, the emulator puts them into the REU)
         .ifdef CRT
         .segment "STUB"
         .include "stub.inc"
