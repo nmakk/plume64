@@ -15,10 +15,11 @@ for d in pics:
 def code(k):                                            # IMG_C n k w, as the image tool leaves it
     w, h = slots[k][0], slots[k][1]
     return bytes([0x0A, 0x20 + k, 0x20 + (h + 9) // 10, 0x20 + (w + 1) // 2])
+T = b'The little prince lived on a tiny planet, hardly bigger than a house. Every morning he swept his volcanoes. '
 doc = (b'Images in PlumE 26f-U : a test page.\r'
-       + code(0) + b'Under the first image (left), the text goes on.\r'
+       + code(0) + b'Beside the first image (left), the text goes on. ' + T + T + b'\r'
        + b'\x0b' + code(1) + b'Under the second one (centred).\r'
-       + b'\x0c' + code(2) + b'Under the third one (right).\r'
+       + b'\x0c' + code(2) + b'Beside the third one (right). Short.\r'
        + b'The end of the page.\r')
 path = '/tmp/imgview_doc.bin'
 open(path, 'wb').write(doc)
@@ -61,8 +62,7 @@ def check(name, ok, info=''):
 key('DOWN')
 check('down from line 0 : the image line', w('cursor') == 37, w('cursor'))
 key('DOWN')
-check('down again : the text under the image', w('cursor') == 41, w('cursor'))
-key('HOME')
+check('down again : the text beside the image', 81 <= w('cursor') < 119, w('cursor'))
 key('DOWN', 'LSHIFT')
 check('up from there : the image line', w('cursor') == 37, w('cursor'))
 key('RIGHT')
@@ -70,10 +70,14 @@ check('right : over the image code', w('cursor') == 41, w('cursor'))
 key('RIGHT', 'LSHIFT')
 check('left : back before it', w('cursor') == 37, w('cursor'))
 key('RIGHT')
+key('x')
+st = starts()
+check('a letter beside the image : still wrapped', st[2] - st[1] < 50 and w('cursor') == 42, (st[:4], w('cursor')))
+key('DEL')
 dl = w('doclen')
 key('DEL')
 check('backspace after the image : the code goes', w('doclen') == dl - 4 and w('cursor') == 37, '%d %d' % (w('doclen'), w('cursor')))
 st = starts()
-check('no empty lines left', st[2] != st[1] and st.count(st[2]) == 1, st[:6])
+check('no narrow lines left', st[2] - st[1] > 50, st[:6])
 print('failures:', fails)
 e.snapshot('/tmp/imgedit.png')

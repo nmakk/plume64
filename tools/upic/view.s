@@ -129,8 +129,17 @@ next_line:
         lda #0
         sta nl_x
         sta nl_x+1
+        sta nl_al
         lda #$FF
         sta nl_sp+1
+        lda #<TEXTW                     ; 26f-U : the width (narrower beside an image)
+        sta nl_W
+        lda #>TEXTW
+        sta nl_W+1
+        lda nl_band
+        beq @loop
+        dec nl_band
+        jsr nl_narrow
 @loop:  lda p0
         cmp nl_end
         lda p0+1
@@ -150,7 +159,12 @@ next_line:
         cmp #13
         bne @w
         jsr @inc                        ; CR : the next line starts after it
-        jmp @ret
+        lda nl_band                     ; (26f-U : the image goes on : empty lines beside it)
+        beq :+
+        sta nl_pad
+        lda #0
+        sta nl_band
+:       jmp @ret
 @w:     cmp #32
         bcs @wd
         jmp @ctl                        ; control code (alignment) : no width
@@ -163,9 +177,9 @@ next_line:
         lda nl_x+1
         adc #0
         sta v_t+1
-        lda #<TEXTW                     ; too wide if TEXTW < x + w
+        lda nl_W                        ; too wide if W < x + w
         cmp v_t
-        lda #>TEXTW
+        lda nl_W+1
         sbc v_t+1
         bcs @fits
         lda nl_sp+1                     ; break after the last space
@@ -218,88 +232,279 @@ next_line:
         bne :+
         inc p0+1
 :       rts
-@ctl:   cmp #IMG_C                      ; an image (IMG_C n k w) : its line ends after it, k - 1 empty lines follow
-        bne @next
-        ldy #2
+@ctl:   cmp #IMG_C                      ; an image (IMG_C n k w) ; else an alignment code : kept
+        beq @img
+        sta nl_al
+        jmp @next
+@img:   ldy #2
         lda (p0),y
         sec
-        sbc #$21
-        sta nl_pad
-        lda p0                          ; (+ 4)
+        sbc #$21                        ; k - 1 lines more
+        ldx nl_al
+        cpx #AL_C
+        bne @wr
+        sta nl_pad                      ; centred : a block, its line ends after it, empty lines follow
+        jsr @p4
+        jmp @ret
+@wr:    sta nl_band                     ; left / right : the text beside it, k lines narrower (this one too)
+        iny
+        lda (p0),y
+        sec
+        sbc #$20-4
+        sta nl_bw
+        jsr nl_narrow
+        jsr @p4
+        jmp @loop
+@p4:    lda p0                          ; (+ 4)
         clc
         adc #4
         sta p0
         bcc :+
         inc p0+1
-:       jmp @ret
+:       rts
 mk_c:   .byte 0
+nl_al:  .byte 0
+nl_W:   .word 0
+nl_t:   .byte 0
+; the line width beside an image : TEXTW - 2 * nl_bw
+nl_narrow:
+        lda nl_bw
+        asl a
+        sta nl_t
+        lda #<TEXTW
+        sec
+        sbc nl_t
+        sta nl_W
+        lda #>TEXTW
+        sbc #0
+        sta nl_W+1
+        rts
 
+; X = a line -> C = 1 if it is in an image's band (the image's line, the k - 1 under it) : X = the image's line, by_b = the
+; band index, by_n = the slot byte, by_k = its lines, by_w = its width / 2, by_al = the alignment code before it (0 : none)
+; C = 0 : X kept
+band_y: stx by_x
+@l:     lda LSL,x                       ; (an empty line - the start of the next one - is no image's line)
+        cmp LSL+1,x
+        bne @p
+        lda LSH,x
+        cmp LSH+1,x
+        beq @up
+@p:     jsr pl_pair
+        beq @f
+@up:    txa
+        beq @no
+        dex
+        lda by_x
+        stx by_t
+        sec
+        sbc by_t
+        cmp #10
+        bcc @l
+@no:    ldx by_x
+        clc
+        rts
+@f:     lda #0
+        sta by_al
+        cpy #0
+        beq @a
+        ldy #0
+        lda (p0),y
+        sta by_al
+        iny
+@a:     iny
+        lda (p0),y
+        sta by_n
+        iny
+        lda (p0),y
+        sec
+        sbc #$20
+        sta by_k
+        iny
+        lda (p0),y
+        sec
+        sbc #$20
+        sta by_w
+        lda by_x
+        stx by_t
+        sec
+        sbc by_t
+        sta by_b
+        cmp by_k
+        bcs @no
+        sec
+        rts
+by_x:   .byte 0
+by_t:   .byte 0
+by_b:   .byte 0
+by_n:   .byte 0
+by_k:   .byte 0
+by_w:   .byte 0
+by_al:  .byte 0
+
+; line_geom : ln_off and the width gm_W of line gm_n (beside an image : narrower, after a left image) ; A = 0, X = gm_n
+band_of:
+        lda #<TEXTW
+        sta gm_W
+        lda #>TEXTW
+        sta gm_W+1
+        lda #0
+        sta ln_off
+        sta ln_off+1
+        jsr band_y
+        bcc @x
+        lda by_al
+        cmp #AL_C
+        beq @x
+        lda by_w
+        clc
+        adc #4
+        asl a
+        sta by_t
+        lda gm_W
+        sec
+        sbc by_t
+        sta gm_W
+        bcs :+
+        dec gm_W+1
+:       lda by_al
+        cmp #AL_R
+        beq @x
+        lda by_t
+        sta ln_off
+@x:     ldx gm_n
+        lda #0
+        rts
+gm_W:   .word 0
+
+; the 3 bytes after IMG_C are no characters : the scanners step over them (A = the byte just read)
+tk_r0:  cmp #IMG_C
+        bne @x
+        lda #3
+        clc
+        adc r0
+        sta r0
+        bcc @x
+        inc r0+1
+@x:     rts
+tk_dl:  cmp #IMG_C
+        bne @x
+        lda #3
+        clc
+        adc dl_p
+        sta dl_p
+        bcc :+
+        inc dl_p+1
+:       lda #3
+        clc
+        adc dl_tp
+        sta dl_tp
+        bcc @x
+        inc dl_tp+1
+@x:     rts
+
+; relayout's first line X : not inside an image's band ; with images in the window no joining : rl_full from there
+rl_img: jsr img_back
+        stx rl_first
+        stx rl_from
+        jsr win_img
+        bcc @x
+        pla
+        pla
+        jmp rl_full
+@x:     rts
+
+; C = 1 : an image code in the window, or there was one at the last call (relayout : then a full layout from the first line)
+win_img:
+        lda #<TEXT
+        sta p1
+        lda #>TEXT
+        sta p1+1
+        lda doclen
+        sta wi_n
+        lda doclen+1
+        sta wi_n+1
+        ldy #0
+        lda wi_f
+        sta wi_o
+        sty wi_f
+@l:     lda wi_n
+        ora wi_n+1
+        beq @e
+        lda (p1),y
+        cmp #IMG_C
+        bne :+
+        inc wi_f
+        bne @e
+:       inc p1
+        bne :+
+        inc p1+1
+:       lda wi_n
+        bne :+
+        dec wi_n+1
+:       dec wi_n
+        jmp @l
+@e:     lda wi_f
+        ora wi_o
+        cmp #1
+        rts
+wi_n:   .word 0
+wi_f:   .byte 0
+wi_o:   .byte 0
+
+; justification extra after a space -> A
+ln_add: lda ln_done
+        cmp ln_sp
+        bcs @z
+        lda ln_ex
+        ldx ln_done
+        cpx ln_rem
+        inc ln_done
+        bcs @x
+        clc
+        adc #1
+@x:     rts
+@z:     lda #0
+        rts
+; A = line -> v_t = A * 10
+mul10:  sta v_t
+        lda #0
+        sta v_t+1
+        asl v_t
+        rol v_t+1                       ; *2
+        lda v_t
+        ldx v_t+1
+        asl v_t
+        rol v_t+1
+        asl v_t
+        rol v_t+1                       ; *8
+        clc
+        adc v_t
+        sta v_t
+        txa
+        adc v_t+1
+        sta v_t+1
+        rts
         .segment "CODEX"
 ; X = a line -> X = where a layout may start : not inside an image block (an empty line under an image, or the text
 ; line under those : back to the pair line) ; nl_pad = 0
 img_back:
         ldy #0
         sty nl_pad
-@l:     cpx #0
-        beq @d
-        lda LSL,x
-        cmp LSL-1,x
-        bne @d
-        lda LSH,x
-        cmp LSH-1,x
-        bne @d
-        dex
-        iny
-        bne @l
-@d:     tya
-        beq @x
-        cpx #0
-        beq @x
-        dex
-@x:     rts
+        sty nl_band
+        jmp band_y
         .segment "CODED"
 
-; after a line is drawn (draw_line) : its image rows, if it is an image's line (the pair, the first empty line under it,
-; or a line with the start of the one before : the other empty lines, the text line under them)
+; after a line is drawn (draw_line) : its image rows, if it is in an image's band
 img_hook:
         ldx dl_L
         cpx nlines
         bcs @x
-        jsr pl_pair
-        beq @go
-        dex
-        bmi @x
-        jsr pl_pair
-        beq @go
-        lda LSL+1,x
-        cmp LSL,x
-        bne @x
-        lda LSH+1,x
-        cmp LSH,x
-        bne @x
-@go:    lda dl_L
+        jsr band_y
+        bcc @x
+        lda dl_L
         ocall OV_IMG, img_line
 @x:     rts
-; relayout : may the new layout join the old one at old line X ? Z = 1 : yes - not while empty lines are due, not on an
-; empty line under an image (the start of the next line) nor on the text line under those (the start of the line before)
-rl_okj: lda nl_pad
-        bne @no
-        lda LSL,x
-        cmp LSL+1,x
-        bne @a
-        lda LSH,x
-        cmp LSH+1,x
-        beq @no
-@a:     lda LSL,x
-        cmp LSL-1,x
-        bne @y
-        lda LSH,x
-        cmp LSH-1,x
-        beq @no
-@y:     lda #0
-        rts
-@no:    lda #1
-        rts
 ; does line X start with an image pair (after an alignment code) ? Z = 1 : yes (X kept)
 pl_pair:
         lda LSL,x
@@ -325,6 +530,7 @@ layout_from:
         sta lf_st
         ldy #0
         sty nl_pad
+        sty nl_band
         lda r0
         sta lf_s
         lda r0+1
@@ -501,9 +707,7 @@ relayout:
         txa
         beq @f0
         dex
-@f0:    jsr img_back                    ; (26f-U : not inside an image block)
-        stx rl_first
-        stx rl_from
+@f0:    jsr rl_img                      ; (26f-U : rl_first, rl_from ; with images a full layout from there)
         lda #0
         sta rl_all
         sta rl_k
@@ -576,8 +780,6 @@ relayout:
 @gt:    ldx rl_j
         lda LSTY,x
         cmp lf_st
-        bne @nomatch
-        jsr rl_okj                      ; (26f-U : never on an image's empty lines)
         bne @nomatch
         jmp rl_splice
 @nomatch:
@@ -788,9 +990,7 @@ rl_mv:  lda LSL,x                       ; table[Y] = table[X] + delta
 ; X = line -> ln_off, ln_ex, ln_rem, ln_sp (26d line_geom / geom, width TEXTW)
 line_geom:
         stx gm_n
-        lda #0
-        sta ln_off
-        sta ln_off+1
+        jsr band_of                     ; (26f-U : beside an image ; A = 0)
         sta ln_ex
         sta ln_rem
         sta ln_sp
@@ -890,7 +1090,9 @@ line_geom:
         sta gm_tw+1
         lda gm_sp
         sta gm_ns
-@nx:    incw r0
+@nx:    lda gm_c
+        jsr tk_r0
+        incw r0
         jmp @l
 @e:     lda r2                          ; end >= doclen : last line of the paragraph
         cmp doclen
@@ -900,16 +1102,16 @@ line_geom:
         lda #1
         sta gm_last
 @nl:    lda gm_tw                       ; tw >= W : nothing
-        cmp #<TEXTW
+        cmp gm_W
         lda gm_tw+1
-        sbc #>TEXTW
+        sbc gm_W+1
         bcc @fit
         rts
-@fit:   lda #<TEXTW                     ; extra = W - tw
+@fit:   lda gm_W                        ; extra = W - tw
         sec
         sbc gm_tw
         sta gm_x
-        lda #>TEXTW
+        lda gm_W+1
         sbc gm_tw+1
         sta gm_x+1
         lda ln_al
@@ -920,8 +1122,11 @@ line_geom:
 @r:     cmp #3
         beq @j
         lda gm_x
+        clc
+        adc ln_off
         sta ln_off
         lda gm_x+1
+        adc ln_off+1
         sta ln_off+1
         rts
 @j:     lda gm_last                     ; justify : not the last line, at least one space
@@ -949,20 +1154,6 @@ gm_st:  .byte 0
 gm_c:   .byte 0
 gm_sp:  .byte 0
 
-; justification extra after a space -> A
-ln_add: lda ln_done
-        cmp ln_sp
-        bcs @z
-        lda ln_ex
-        ldx ln_done
-        cpx ln_rem
-        inc ln_done
-        bcs @x
-        clc
-        adc #1
-@x:     rts
-@z:     lda #0
-        rts
 
 ; ---------------- colours ----------------
 ; theme : paper, ink, selection ; inkc : CTRL+1..8 colours per theme (26d)

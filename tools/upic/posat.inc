@@ -63,7 +63,9 @@ pos_at: stx pa_l
         sta pa_px
         bcc @n
         inc pa_px+1
-@n:     incw r0
+@n:     lda pa_c                        ; (26f-U : over an image code's bytes)
+        jsr tk_r0
+        incw r0
         jmp @l
 @end:   lda r0                          ; at the end of a wrapped line : before its last space
         cmp r2

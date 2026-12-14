@@ -7,25 +7,7 @@
 BORD0   = $E1                   ; left border bytes : white | blue, blue | black
 BORD1   = $0E
 
-; A = line -> v_t = A * 10
-mul10:  sta v_t
-        lda #0
-        sta v_t+1
-        asl v_t
-        rol v_t+1                       ; *2
-        lda v_t
-        ldx v_t+1
-        asl v_t
-        rol v_t+1
-        asl v_t
-        rol v_t+1                       ; *8
-        clc
-        adc v_t
-        sta v_t
-        txa
-        adc v_t+1
-        sta v_t+1
-        rts
+
 
 ; buffer row of line row 0 for line A -> A
 
@@ -480,7 +462,9 @@ draw_line0:
         sta dl_x
         bcc @next
         inc dl_x+1
-@next:  inc dl_p
+@next:  lda g_ch                        ; (26f-U : over an image code's bytes)
+        jsr tk_dl
+        inc dl_p
         bne @n1
         inc dl_p+1
 @n1:    inc dl_tp
@@ -938,7 +922,9 @@ cur_geom:
         sta cur_cx
         bcc @nx
         inc cur_cx+1
-@nx:    incw r0
+@nx:    lda cg_c
+        jsr tk_r0
+        incw r0
         jmp @l
 @w:     lda #5                          ; block width : the next character (markers skipped), else 5
         sta cur_cw

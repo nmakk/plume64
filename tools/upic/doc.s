@@ -182,6 +182,7 @@ tl_build:
         bpl @c
         lda #0
         sta tl_n
+        sta nl_band                     ; (26f-U : from the paragraph start, the lines beside an image narrower)
         jsr style_at
         sta tl_st
 @l:     lda tl_q                        ; q - p0 -> the table

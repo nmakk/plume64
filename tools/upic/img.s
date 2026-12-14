@@ -87,49 +87,20 @@ ik_rest:
 ; the image rows of line A (a pair line, an empty line under it, or the text line under those) into its ring rows
 img_line:
         sta il_l
-        tax                             ; y : this line if it holds the pair, else back over the lines with the same
-        jsr pl_pair                     ; start (the empty lines) and the one before them
-        beq @y
-@b:     cpx #0
-        beq @bd
-        lda LSL,x
-        cmp LSL-1,x
-        bne @bd
-        lda LSH,x
-        cmp LSH-1,x
-        bne @bd
-        dex
-        jmp @b
-@bd:    txa
-        bne :+
+        tax
+        jsr band_y                      ; X = the image's line, the band, the slot, the alignment
+        bcs :+
         rts
-:       dex
-@y:     stx il_y
-        lda il_l
-        sec
-        sbc il_y
-        sta il_b                        ; the band : rows b * LH ..
-        lda LSL,x                       ; the pair (after an alignment code)
-        clc
-        adc #<TEXT
-        sta p0
-        lda LSH,x
-        adc #>TEXT
-        sta p0+1
+:       stx il_y
+        lda by_b
+        sta il_b
         lda #0
         sta il_al
-        ldy #0
-        lda (p0),y
+        lda by_al
         jsr is_al
-        bcc @c
+        bcc :+
         sta il_al
-        iny
-        lda (p0),y
-@c:     cmp #IMG_C
-        beq :+
-        rts
-:       iny
-        lda (p0),y
+:       lda by_n
         sec
         sbc #$20
         bcc @x

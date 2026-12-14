@@ -73,6 +73,8 @@ CODEF   = $FA00                 ; resident code at the top
 ; ---- zero page
 ; $90..$B9 : renderer zero-page column copies (NZP = 42), never touch
 nl_pad  = $ED                   ; 26f-U : next_line : empty lines still to come under an image (cleared at start)
+nl_band = $EE                   ;   lines still to come beside an image (narrower)
+nl_bw   = $EF                   ;   the image's width / 2 + the gap (4), in columns
 zr_ln   = $F0                   ; renderer : raster line
 zr_sr   = $F1                   ; renderer : screen row
 zr_dly  = $F2
