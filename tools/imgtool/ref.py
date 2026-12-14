@@ -12,6 +12,18 @@ PAL = [(0x00, 0x00, 0x00), (0xFF, 0xFF, 0xFF), (0x68, 0x37, 0x2B), (0x70, 0xA4, 
 MAXW, MAXH = 160, 100
 
 
+def nearest(v):
+    best, bi = None, 0
+    for i, p in enumerate(PAL):
+        d = sum((abs(v[k] - p[k]) >> 1) ** 2 for k in range(3))
+        if best is None or d < best:
+            best, bi = d, i
+    return bi
+
+
+LUT = [nearest((r * 17, g * 17, b * 17)) for r in range(16) for g in range(16) for b in range(16)]
+
+
 def fit(W, H):
     if W <= MAXW and H <= MAXH:
         return W, H
@@ -52,11 +64,7 @@ def slot(rgb, W, H):
                 c = s[3]
                 v = [(s[k] + c // 2) // c for k in range(3)]
                 v = [max(0, min(255, v[k] + (ecur[x + 1][k] >> 4))) for k in range(3)]
-                best, bi = None, 0
-                for i, p in enumerate(PAL):
-                    d = sum((abs(v[k] - p[k]) >> 1) ** 2 for k in range(3))
-                    if best is None or d < best:
-                        best, bi = d, i
+                bi = LUT[(v[0] >> 4) * 256 + (v[1] >> 4) * 16 + (v[2] >> 4)]
                 for k in range(3):
                     e = v[k] - PAL[bi][k]
                     ecur[x + 2][k] += 7 * e

@@ -9,7 +9,8 @@
         .setcpu "6502"
 
 PARAM   = $02C0                 ; from the Upic : +0 the store's physical REU bank
-TOOLBACK = $010B
+RESULT  = $02D4                 ; to the Upic : images decoded, images not read
+TOOLBACK = $0108
 NSLOT   = 95
 MAXW    = 160
 MAXH    = 100
@@ -65,6 +66,7 @@ ENGL    = EC + $A2 * 8
 ENGH    = EC + $A2 * 9
 ENBL    = EC + $A2 * 10
 ENBH    = EC + $A2 * 11
+LUT     = $E800                 ; the nearest colour of (r / 16, g / 16, b / 16) : 4096, built once a run
 WIN     = $5000                 ; 32 KB inflate window
 WINE    = $D0
 
@@ -175,10 +177,49 @@ zl0     = $B0                   ; a chunk length (24 bit)
 zl1     = $B1
 zl2     = $B2
 ztot    = $B3                   ; dynamic : lengths to read (16 bit)
+zok     = $B5                   ; images decoded, not read (next to each other : the result)
+zbad    = $B6
+zlut    = $B7                   ; the LUT is built ; a pointer into it
+zlpt    = $B8
+
+; this row x + 2 : +7e ; the next row x, x + 1, x + 2 : +3e, +5e, +e  (the arrays are indexed x + 1)
+.macro SPREAD cl, ch, nl, nh
+        ldy zdx
+        clc
+        lda cl+2,y
+        adc ze7
+        sta cl+2,y
+        lda ch+2,y
+        adc ze7+1
+        sta ch+2,y
+        clc
+        lda nl,y
+        adc ze3
+        sta nl,y
+        lda nh,y
+        adc ze3+1
+        sta nh,y
+        clc
+        lda nl+1,y
+        adc ze5
+        sta nl+1,y
+        lda nh+1,y
+        adc ze5+1
+        sta nh+1,y
+        clc
+        lda nl+2,y
+        adc zerr
+        sta nl+2,y
+        lda nh+2,y
+        adc zerr+1
+        sta nh+2,y
+.endmacro
 
         .segment "CODE"
 ; ---------------- entry ----------------
 start:  sei
+        ldx #$FF                        ; its own stack from the top : the stub ($0100-$019F) must stay whole for the way back
+        txs
         lda #$35
         sta $01
         lda #<nmi_rti
@@ -190,11 +231,24 @@ start:  sei
         jsr mk_sq
         lda #0
         sta zslot
+        sta zok
+        sta zbad
+        sta zlut
 @s:     jsr do_slot
         inc zslot
         lda zslot
         cmp #NSLOT
         bne @s
+        lda #<RESULT                    ; the counts into the Upic RAM copy (REU bank 1), then back
+        sta zda
+        lda #>RESULT
+        sta zda+1
+        lda #1
+        sta zda+2
+        lda #<zok
+        ldx #>zok
+        ldy #2
+        jsr stashn
         jmp TOOLBACK
 nmi_rti: rti
 
@@ -308,10 +362,12 @@ do_slot:
         ldx #>HDR
         ldy #2
         jsr stashn
+        inc zok
         lda #2
         bne setst
 fail:   ldx zsp
         txs
+        inc zbad
         lda #3
 setst:  sta HDR
         lda #>(HDR_OFS)
@@ -781,7 +837,10 @@ out_geom:
         bne :+
         lda #1
 :       sta zow
-@st:    lda zow                         ; stride, the scaler, the dither, the PNG row state
+@st:    lda zlut
+        bne :+
+        jsr mk_lut
+:       lda zow                         ; stride, the scaler, the dither, the PNG row state
         clc
         adc #1
         lsr a
@@ -2132,11 +2191,40 @@ avg:    sta zq
         sta zq+1
         bcc :+
         inc zq+2
-:       jsr div24
+:       lda zdv+1                       ; (a count of 1 : the sum itself)
+        bne @dv
+        lda zdv
+        cmp #1
+        bne @dv
+        lda zq
+        rts
+@dv:    lda zq+1                        ; the average < 256 : sum < count * 256, 8 quotient bits
+        sta zrm
+        lda zq+2
+        sta zrm+1
+        ldx #8
+@l:     asl zq
+        rol zrm
+        rol zrm+1
+        bcs @s                          ; (17 bits : always >= the divisor)
+        lda zrm
+        cmp zdv
+        lda zrm+1
+        sbc zdv+1
+        bcc @n
+@s:     lda zrm
+        sbc zdv
+        sta zrm
+        lda zrm+1
+        sbc zdv+1
+        sta zrm+1
+        inc zq
+@n:     dex
+        bne @l
         lda zq
         rts
 
-; Floyd-Steinberg at column zdx : zvr / zvg / zvb + error -> the nearest colour, its error spread
+; Floyd-Steinberg at column zdx : zvr / zvg / zvb + error -> the colour of the LUT, its error spread
 dither: lda zvr                         ; (errors at x + 1)
         sta zt0
         ldx zdx
@@ -2161,7 +2249,49 @@ dither: lda zvr                         ; (errors at x + 1)
         ldy ECBH,x
         jsr addclamp
         sta zvb
-        lda #$FF                        ; nearest : the smallest sum of (d / 2) ^ 2, the first on a tie
+        lda zvr                         ; LUT[r / 16][g / 16 * 16 + b / 16]
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #>LUT
+        sta zlpt+1
+        lda #0
+        sta zlpt
+        lda zvb
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta zt0
+        lda zvg
+        and #$F0
+        ora zt0
+        tay
+        lda (zlpt),y
+        sta zbi
+        tax                             ; the errors (value - colour) spread : 7 right, 3 / 5 / 1 below
+        lda zvr
+        ldy pal_r,x
+        jsr errs
+        SPREAD ECRL, ECRH, ENRL, ENRH
+        ldx zbi
+        lda zvg
+        ldy pal_g,x
+        jsr errs
+        SPREAD ECGL, ECGH, ENGL, ENGH
+        ldx zbi
+        lda zvb
+        ldy pal_b,x
+        jsr errs
+        SPREAD ECBL, ECBH, ENBL, ENBH
+        lda zbi
+        rts
+
+; the nearest colour to zvr, zvg, zvb : the smallest sum of (d / 2) ^ 2, the first on a tie -> zbi
+nearest:
+        lda #$FF
         sta zbd
         sta zbd+1
         ldx #0
@@ -2217,53 +2347,54 @@ dither: lda zvr                         ; (errors at x + 1)
 @nk:    inx
         cpx #16
         bne @k
-        ldx zbi                         ; the errors (value - colour) spread : 7 right, 3 / 5 / 1 below
-        lda zvr
-        ldy pal_r,x
-        ldx #0
-        jsr spread
-        ldx zbi
-        lda zvg
-        ldy pal_g,x
-        ldx #1
-        jsr spread
-        ldx zbi
-        lda zvb
-        ldy pal_b,x
-        ldx #2
-        jsr spread
+        rts
+
+; the LUT : for r, g, b = 0..15 the colour nearest to (r * 17, g * 17, b * 17)
+mk_lut: lda #>LUT
+        sta zlpt+1
+        lda #0
+        sta zlpt
+        sta zt2                         ; r
+@r:     lda zt2
+        jsr x17
+        sta zvr
+        ldy #0                          ; g * 16 + b
+@gb:    tya
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        jsr x17
+        sta zvg
+        tya
+        and #15
+        jsr x17
+        sta zvb
+        sty zt1
+        jsr nearest
+        ldy zt1
         lda zbi
-        rts
-
-; zt0 + (A/Y >> 4) (signed, the shift rounds down) -> A, clamped to 0..255
-addclamp:
-        sta zt1
-        sty zt2
-        ldx #4
-@s:     lda zt2
-        cmp #$80
-        ror zt2
-        ror zt1
-        dex
-        bne @s
-        clc
-        lda zt1
-        adc zt0
-        sta zt1
+        sta (zlpt),y
+        iny
+        bne @gb
+        inc zlpt+1
+        inc zt2
         lda zt2
-        adc #0
-        beq @ok
-        bmi @z
-        lda #255
+        cmp #16
+        bne @r
+        lda #1
+        sta zlut
         rts
-@z:     lda #0
-        rts
-@ok:    lda zt1
+x17:    sta zt0                         ; A * 17
+        asl a
+        asl a
+        asl a
+        asl a
+        ora zt0
         rts
 
-; X = 0 / 1 / 2 (r, g, b), A = value, Y = the colour's value : err = A - Y ;
-; this row x + 2 : +7e ; the next row x, x + 1, x + 2 : +3e, +5e, +e  (the arrays are indexed x + 1)
-spread: sty zt0
+; A = value, Y = the colour's value -> zerr = A - Y, ze3, ze5, ze7
+errs:   sty zt0
         sec
         sbc zt0
         sta zerr
@@ -2299,62 +2430,33 @@ spread: sty zt0
         lda ze2+1
         adc ze3+1
         sta ze7+1
-        txa
-        asl a
-        tax
-        lda arr_lo,x
-        sta zep0
-        lda arr_hi,x
-        sta zep0+1
-        lda arr_lo+1,x
-        sta zep1
-        lda arr_hi+1,x
-        sta zep1+1
-        ldy zdx
-        iny
-        iny
-        clc
-        lda (zep0),y
-        adc ze7
-        sta (zep0),y
-        lda (zep1),y
-        adc ze7+1
-        sta (zep1),y
-        lda arr_lo+6,x
-        sta zep0
-        lda arr_hi+6,x
-        sta zep0+1
-        lda arr_lo+7,x
-        sta zep1
-        lda arr_hi+7,x
-        sta zep1+1
-        ldy zdx
-        clc
-        lda (zep0),y
-        adc ze3
-        sta (zep0),y
-        lda (zep1),y
-        adc ze3+1
-        sta (zep1),y
-        iny
-        clc
-        lda (zep0),y
-        adc ze5
-        sta (zep0),y
-        lda (zep1),y
-        adc ze5+1
-        sta (zep1),y
-        iny
-        clc
-        lda (zep0),y
-        adc zerr
-        sta (zep0),y
-        lda (zep1),y
-        adc zerr+1
-        sta (zep1),y
         rts
-arr_lo: .byte <ECRL, <ECRH, <ECGL, <ECGH, <ECBL, <ECBH, <ENRL, <ENRH, <ENGL, <ENGH, <ENBL, <ENBH
-arr_hi: .byte >ECRL, >ECRH, >ECGL, >ECGH, >ECBL, >ECBH, >ENRL, >ENRH, >ENGL, >ENGH, >ENBL, >ENBH
+
+; zt0 + (A/Y >> 4) (signed, the shift rounds down) -> A, clamped to 0..255
+addclamp:
+        sta zt1
+        sty zt2
+        ldx #4
+@s:     lda zt2
+        cmp #$80
+        ror zt2
+        ror zt1
+        dex
+        bne @s
+        clc
+        lda zt1
+        adc zt0
+        sta zt1
+        lda zt2
+        adc #0
+        beq @ok
+        bmi @z
+        lda #255
+        rts
+@z:     lda #0
+        rts
+@ok:    lda zt1
+        rts
 
 pal_r:  .byte $00, $FF, $68, $70, $6F, $58, $35, $B8, $6F, $43, $9A, $44, $6C, $9A, $6C, $95
 pal_g:  .byte $00, $FF, $37, $A4, $3D, $8D, $28, $C7, $4F, $39, $67, $44, $6C, $D2, $5E, $95

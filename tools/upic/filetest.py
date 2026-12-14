@@ -28,8 +28,23 @@ def classic(e):
         r[0x3000C:0x30020] = bytes(20); r[0x30024:0x3002C] = bytes(8)
         r[0x3002C] = 0; title = b'new.rtf'
     r[0x30032:0x30032 + 28] = title.ljust(28, b'\0')
+SIMBACK = '--simback' in sys.argv
+TRACE = '--trace' in sys.argv
+it = open('../imgtool/it.bin', 'rb').read()     # 26f-U : the image tool in REU bank 3 $2000 (the cartridge would put it there)
+e.reu[0x32000:0x32000 + len(it)] = it
 def step(orig=e.step):
     m = e.mpu
+    if TRACE and m.pc in (0x2000, 0x0108, 0x0113, 0x0119):
+        print('pc %04X sp %02X $01 %02X ram2000 %s' % (m.pc, m.sp, ram[1], bytes(ram[0x2000:0x2004]).hex()))
+    if m.pc == 0x0108 and SIMBACK:              # the stub's tool_back : the Upic RAM from bank 1, rts with sp_sv
+        ram[0:0xD000] = e.reu[0x10000:0x1D000]
+        ram[0xE000:0x10000] = e.reu[0x1E000:0x20000]
+        m.sp = ram[L['sp_sv']]
+        m.pc = (ram[m.sp + 0x101] | ram[m.sp + 0x102] << 8) + 1
+        m.sp = (m.sp + 2) & 255
+        ram[1] = 0x35
+        log.append('tool %d %d' % (ram[0x2D4], ram[0x2D5]))
+        return
     if m.pc == 0x0100:
         classic(e)
         m.pc = (m.memory[m.sp + 0x101] | m.memory[m.sp + 0x102] << 8) + 1

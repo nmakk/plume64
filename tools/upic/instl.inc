@@ -7,17 +7,24 @@ inst:   lda #$37
         ldx #4
 @sg:    lda $8004,x             ; the classic starts with the BASIC line "SYS 2061"
         cmp is_sig,x
-        bne @no
+        bne is_no
         dex
         bpl @sg
         lda #CLS_PAGES
         sta is_n
         lda #CLS_BANK0
         sta is_b
-        lda #$80
-        sta @cp+2
         lda #$08
         sta is_d
+        lda #2
+        sta is_r
+        lda #1                  ; (the classic image starts at $0801)
+        sta is_o
+; is_n pages from cartridge bank is_b $8000 on -> REU bank is_r, page is_d on, + is_o (26f-U : the image tool too)
+icopy:  lda #$37
+        sta $01
+        lda #$80
+        sta @cp+2
 @pg:    lda is_b
         sta $DE00
         ldy #0
@@ -31,12 +38,13 @@ inst:   lda #$37
         sta $DF0A
         lda #4
         sta $DF03
-        lda #1
+        lda is_o
         sta $DF04
+        lda #1
         sta $DF08
         lda is_d
         sta $DF05
-        lda #2
+        lda is_r
         sta $DF06
         lda #$90
         sta $DF01
@@ -51,9 +59,9 @@ inst:   lda #$37
 @nb:    dec is_n
         bne @pg
         sec
-        bcs @x
-@no:    clc
-@x:     lda #$80                ; the cartridge off
+        bcs is_x
+is_no:    clc
+is_x:     lda #$80                ; the cartridge off
         sta $DE00
         lda #$35
         sta $01
@@ -62,3 +70,5 @@ is_sig: .byte $9E, "2061"
 is_n:   .byte 0
 is_b:   .byte 0
 is_d:   .byte 0
+is_r:   .byte 0
+is_o:   .byte 0

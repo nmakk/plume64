@@ -94,6 +94,9 @@ file_cmd:
         lda $DC0D
         lda $DD0D
         jsr $0100
+        .ifdef CRT
+        jsr run_tool                    ; 26f-U : pictures the classic read -> the image slots
+        .endif
         jsr hw_init                     ; back : the Upic hardware state again (I = 1, $01 = $35)
         io_off
         cli
@@ -187,6 +190,44 @@ file_cmd:
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jmp cur_show
+
+        .ifdef CRT
+; 26f-U : the image tool (tools/imgtool, REU bank 3 $2000) decodes the slots the classic marked ; only with the image store
+; (16 MB). I = 1, $01 = $35. The Upic RAM goes to bank 1 (as for the classic), the tool comes in over $2000.. and returns
+; through the stub ($0108), which brings the Upic RAM back and returns from here.
+run_tool:
+        lda img_bank
+        beq @x
+        tsx
+        stx sp_sv
+        ldx #0
+@r:     ldy #0
+@c:     lda rt_rows,x
+        sta $DF02,y
+        inx
+        iny
+        cpy #7
+        bne @c
+        lda #0
+        sta $DF09
+        sta $DF0A
+        lda rt_rows,x
+        sta $DF01
+        inx
+        cpx #24
+        bne @r
+        lda img_bank                    ; (written after the save : the Upic's own byte comes back)
+        clc
+        adc #4
+        sta $02C0
+        lda #$91                        ; the tool
+        sta $DF01
+        jmp $2000
+@x:     rts
+rt_rows: .byte $00, $00, $00, $00, 1, $00, $D0, $90     ; $0000-$CFFF -> bank 1
+        .byte $00, $E0, $00, $E0, 1, $00, $20, $90      ; $E000-$FFFF -> bank 1
+        .byte $00, $20, $00, $20, 3, $00, TOOL_PAGES, $00         ; bank 3 $2000 -> $2000 (set here, started above)
+        .endif
 
 ; the File menu rows (26d rc_rows) : New, Open, the recent files (the classic leaves them in the mailbox +$200 :
 ; a count, then 5 names of 28 bytes), Reload, Restore, Quick save, Save, Save as -> REU bank 3 $0300 ; A = their count

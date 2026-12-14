@@ -267,7 +267,19 @@ classic:
         lda #0
         rol
         sta has_cls
-        beq @x
+        bne :+
+        jmp @x
+:       lda #TOOL_PAGES                 ; 26f-U : the image tool -> REU bank 3 $2000 (files.s run_tool)
+        sta is_n
+        lda #TOOL_BANK0
+        sta is_b
+        lda #$20
+        sta is_d
+        lda #3
+        sta is_r
+        lda #0
+        sta is_o
+        jsr icopy
         lda #0                          ; bank 2 $0400-$07FF (the screen) : zero from a cleared page
         tax
 @zp:    sta $0400,x

@@ -64,7 +64,7 @@ def run(raws):
     mpu.sp = 0xF0
     t = time.time()
     n = 0
-    while mpu.pc != 0x010B:
+    while mpu.pc != 0x0108:
         mpu.step()
         n += 1
         if n > 2_000_000_000:
