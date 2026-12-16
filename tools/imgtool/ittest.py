@@ -37,10 +37,13 @@ class Reu:
             ra = g[4] | g[5] << 8 | g[6] << 16
             n = (g[7] | g[8] << 8) or 0x10000
             ram = self.m._subject
-            if v & 3 == 0:
-                self.reu[ra:ra + n] = bytes(ram[c64:c64 + n])
-            elif v & 3 == 1:
-                ram[c64:c64 + n] = self.reu[ra:ra + n]
+            bank = ra & 0xFF0000                    # (as the C64U : no carry into the bank byte, the address wraps in its bank)
+            for i in range(n):
+                a = bank | ((ra + i) & 0xFFFF)
+                if v & 3 == 0:
+                    self.reu[a] = ram[(c64 + i) & 0xFFFF]
+                elif v & 3 == 1:
+                    ram[(c64 + i) & 0xFFFF] = self.reu[a]
         return v
 
 
@@ -105,6 +108,17 @@ def samples():
     s.append(('pal4 37x25', enc(pic(37, 25, 7).quantize(16), bits=4)))
     s.append(('koala', c64pic(1)))
     s.append(('artstudio', c64pic(0)))
+    def jpg(im, **kw):
+        b = io.BytesIO()
+        im.save(b, 'JPEG', quality=85, **kw)
+        return b.getvalue()
+    s.append(('jpeg420 64x48', jpg(pic(64, 48, 1))))
+    s.append(('jpeg444 40x30', jpg(pic(40, 30, 2), subsampling=0)))
+    s.append(('jpeg422 50x26', jpg(pic(50, 26, 3), subsampling=1)))
+    s.append(('jpegL 36x20', jpg(pic(36, 20, 4).convert('L'))))
+    s.append(('jpegodd 23x17', jpg(pic(23, 17, 5))))
+    s.append(('jpegrst 48x32', jpg(pic(48, 32, 6), restart_marker_blocks=2)))
+    s.append(('jpegprog 40x30', jpg(pic(40, 30, 7), progressive=True)))
     return s
 
 
@@ -138,7 +152,13 @@ def main():
     print('%d instructions, %d cycles (%.2f s at 64 MHz), %.1f s emulated' % (n, cyc, cyc / 64e6, dt))
     bad = 0
     for (name, data), (st, w, h, px) in zip(items, out):
-        rgb, W, H = ref.any_rgb(data)
+        r = ref.any_rgb(data)
+        if r is None:                                       # (a picture it does not read : state 3)
+            ok = st == 3
+            print('%s  %-14s not read (state %d)' % ('ok ' if ok else 'FAIL', name, st))
+            bad += not ok
+            continue
+        rgb, W, H = r
         ow, oh, exp = ref.slot(rgb, W, H)
         ok = st == 2 and (w, h) == (ow, oh) and px == exp
         if not ok:
@@ -148,8 +168,8 @@ def main():
         else:
             print('ok   %-14s %dx%d -> %dx%d' % (name, W, H, w, h))
         if st == 2:
-            ref.to_image(w, h, px).save('/tmp/it_%s.png' % name.split()[0])
-    print('failed:', bad)
+            ref.to_image(w, h, px).save('/tmp/it_%s.png' % os.path.basename(name.split()[0]))
+    print('failures:', bad)
     sys.exit(1 if bad else 0)
 
 

@@ -185,6 +185,9 @@ zsa     = $BA                   ; patch : the piece's REU address (3), bytes lef
 zsl     = $BD
 zps     = $C0
 zna     = $C1
+zxk     = $D5                   ; xfer : the bytes to the bank's end, the command
+zxc     = $D7
+zxx     = $FD                   ; (xfer keeps X)
 
 ; this row x + 2 : +7e ; the next row x, x + 1, x + 2 : +3e, +5e, +e  (the arrays are indexed x + 1)
 .macro SPREAD cl, ch, nl, nh
@@ -383,8 +386,12 @@ do_slot:
         jmp @dn
 @pn:    jsr rdb
         cmp #$89
-        bne fail                        ; (JPEG : FF D8 -> later)
-        jsr png
+        beq @pg
+        cmp #$FF
+        bne fail
+        jsr jpeg
+        jmp @dn
+@pg:    jsr png
 @dn:    lda #>(HDR_OFS+7)               ; done : w, h, then the state
         ldy #<(HDR_OFS+7)
         jsr slot_at
@@ -607,7 +614,55 @@ xfern:  sta zdc
         stx zdc+1
         lda #0
         sta zdl+1
-xfer:   lda zdc
+; (the C64U REU does not carry into the bank byte : a transfer over a 64 KB boundary goes in two)
+xfer:   sty zxc
+        stx zxx
+@ag:    sec                             ; k = $10000 - the REU address (0 : the whole bank)
+        lda #0
+        sbc zda
+        sta zxk
+        lda #0
+        sbc zda+1
+        sta zxk+1
+        ora zxk
+        beq @one
+        lda zdl                         ; (length 0 : 64 KB)
+        ora zdl+1
+        beq @sp
+        lda zxk+1
+        cmp zdl+1
+        bcc @sp
+        bne @one
+        lda zxk
+        cmp zdl
+        bcs @one
+@sp:    lda zxk                         ; the first part : k bytes
+        ldx zxk+1
+        jsr @go
+        clc                             ; C64 += k, length -= k, the next bank from 0
+        lda zdc
+        adc zxk
+        sta zdc
+        lda zdc+1
+        adc zxk+1
+        sta zdc+1
+        sec
+        lda zdl
+        sbc zxk
+        sta zdl
+        lda zdl+1
+        sbc zxk+1
+        sta zdl+1
+        lda #0
+        sta zda
+        sta zda+1
+        inc zda+2
+        jmp @ag
+@one:   lda zdl
+        ldx zdl+1
+@go:    sta $DF07
+        stx $DF08
+        lda zdc
         sta $DF02
         lda zdc+1
         sta $DF03
@@ -617,14 +672,12 @@ xfer:   lda zdc
         sta $DF05
         lda zda+2
         sta $DF06
-        lda zdl
-        sta $DF07
-        lda zdl+1
-        sta $DF08
         lda #0
         sta $DF09
         sta $DF0A
+        ldy zxc
         sty $DF01
+        ldx zxx
         rts
 
 ; the next raw byte (keeps X, Y) ; past the end : the image is broken
@@ -2860,6 +2913,16 @@ zpd     = $E2                   ; a digit printed (no leading zeros)
 zblp    = $E3                   ; 0 : png, 1 : jpeg
 zbig    = $E4                   ; the size to print : w, h (as shown)
 zbih    = $E5
+zenc    = $E6                   ; 1 : the PNG is made from the slot (C64 pictures)
+zc32    = $E7                   ; CRC-32 (4)
+zs1     = $EB                   ; Adler-32 : s1, s2 (16 bit each)
+zs2     = $ED
+zad     = $EF                   ; Adler on
+zry     = $F0                   ; rows left
+zsx2    = $F2                   ; sv_pb : X, Y
+zsy2    = $F3
+zpbv    = $F4
+zrx     = $F1                   ; byte in the row
 
 sv_prep:
         lda #0
@@ -2965,16 +3028,24 @@ sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
         cmp #2
         bcc @r
 :       jsr sv_raw
+        lda #0
+        sta zenc
         jsr rdb
         cmp #$89
         beq @png
         cmp #$FF
-        bne @r
+        bne @enc
         jsr rdb
         cmp #$D8
-        bne @r
+        bne @enc
         lda #1
         bne @bl
+@enc:   lda HDR                         ; another file (a C64 picture), decoded : a PNG of the slot
+        cmp #2
+        bne @r
+        lda HDR+7
+        beq @r
+        inc zenc
 @png:   lda #0
         beq @bl
 @r:     rts
@@ -3025,32 +3096,20 @@ sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
         ldx #<sv_t1
         ldy #>sv_t1
         jsr sv_tmpl
-        jsr sv_raw                      ; the picture in hex, 32 bytes a line
-@ln:    lda #10
-        jsr sv_put
-        lda #32
+        lda #0                          ; the picture in hex, 32 bytes a line
         sta zhc
+        lda zenc
+        beq :+
+        jsr sv_enc
+        jmp @end
+:       jsr sv_raw
 @hx:    lda zrem
         ora zrem+1
         ora zrem+2
         beq @end
         jsr rdb
-        pha
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        tax
-        lda hexd,x
-        jsr sv_put
-        pla
-        and #15
-        tax
-        lda hexd,x
-        jsr sv_put
-        dec zhc
-        bne @hx
-        beq @ln
+        jsr sv_hx
+        jmp @hx
 @end:   ldx #<sv_t2
         ldy #>sv_t2
         jsr sv_tmpl
@@ -3066,6 +3125,331 @@ sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
         sbc zt3+2
         sta HDR+14
 @x:     rts
+
+; A -> two hex digits in the text (a new line every 32 bytes ; keeps Y)
+sv_hx:  pha
+        lda zhc
+        bne :+
+        lda #10
+        jsr sv_put
+        lda #32
+        sta zhc
+:       dec zhc
+        pla
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda hexd,x
+        jsr sv_put
+        pla
+        and #15
+        tax
+        lda hexd,x
+        jmp sv_put
+
+; ---- the slot as a PNG (4-bit palette, the 16 colours ; zlib "stored" : no compression), straight into the text in hex
+sv_enc: lda #0
+        sta zad
+        tax                             ; signature, IHDR length and type
+@s:     lda png_h,x
+        cpx #12
+        bne :+
+        jsr crc_0                       ; (the CRC from the chunk type on)
+        lda png_h,x
+:       jsr sv_pb
+        inx
+        cpx #16
+        bne @s
+        lda #0                          ; width, height (32 bit, big end)
+        jsr sv_pb
+        jsr sv_pb
+        jsr sv_pb
+        lda HDR+7
+        jsr sv_pb
+        lda #0
+        jsr sv_pb
+        jsr sv_pb
+        jsr sv_pb
+        lda HDR+8
+        jsr sv_pb
+        ldx #0                          ; depth 4, palette, deflate, filter 0, no interlace
+@i:     lda png_i,x
+        jsr sv_pb
+        inx
+        cpx #5
+        bne @i
+        jsr crc_out
+        ldx #0                          ; PLTE : 48
+@p0:    lda png_p,x
+        cpx #4
+        bne :+
+        jsr crc_0
+        lda png_p,x
+:       jsr sv_pb
+        inx
+        cpx #8
+        bne @p0
+        ldx #0
+@p:     lda pal_r,x
+        jsr sv_pb
+        lda pal_g,x
+        jsr sv_pb
+        lda pal_b,x
+        jsr sv_pb
+        inx
+        cpx #16
+        bne @p
+        jsr crc_out
+        lda HDR+7                       ; stride (w + 1) / 2, n = h * (stride + 1)
+        clc
+        adc #1
+        lsr a
+        sta zstr
+        lda #0
+        sta zq
+        sta zq+1
+        ldx HDR+8
+@m:     lda zq
+        sec                             ; (+ stride + 1)
+        adc zstr
+        sta zq
+        bcc :+
+        inc zq+1
+:       dex
+        bne @m
+        lda #0                          ; IDAT length = n + 11 (zlib 2, stored block 5, Adler 4)
+        jsr sv_pb
+        jsr sv_pb
+        lda zq
+        clc
+        adc #11
+        pha
+        lda zq+1
+        adc #0
+        jsr sv_pb
+        pla
+        jsr sv_pb
+        jsr crc_0
+        ldx #0
+@t:     lda png_d,x                     ; "IDAT", zlib $78 $01, the final stored block
+        jsr sv_pb
+        inx
+        cpx #7
+        bne @t
+        lda zq                          ; LEN, NLEN (little end)
+        jsr sv_pb
+        lda zq+1
+        jsr sv_pb
+        lda zq
+        eor #$FF
+        jsr sv_pb
+        lda zq+1
+        eor #$FF
+        jsr sv_pb
+        lda #1                          ; Adler-32 = 1
+        sta zs1
+        lda #0
+        sta zs1+1
+        sta zs2
+        sta zs2+1
+        inc zad
+        lda #0
+        sta zoy
+        lda HDR+8
+        sta zry
+@row:   lda #0                          ; filter 0, then the row (the left pixel in the high nibble)
+        jsr sv_pb
+        lda zoy                         ; the row from the slot : + y * stride
+        sta zq
+        lda #0
+        sta zq+1
+        ldx zstr
+        lda #0
+        sta zv16
+        sta zv16+1
+@mr:    clc
+        lda zv16
+        adc zq
+        sta zv16
+        lda zv16+1
+        adc #0
+        sta zv16+1
+        dex
+        bne @mr
+        lda zv16+1
+        ldy zv16
+        jsr slot_at
+        lda #<ROWB
+        ldx #>ROWB
+        ldy zstr
+        jsr fetchn
+        lda #0
+        sta zrx
+@b:     ldx zrx
+        lda ROWB,x
+        asl a                           ; swap the nibbles
+        adc #$80
+        rol a
+        asl a
+        adc #$80
+        rol a
+        jsr sv_pb
+        inc zrx
+        lda zrx
+        cmp zstr
+        bne @b
+        inc zoy
+        dec zry
+        bne @row
+        lda #0
+        sta zad
+        lda zs2+1                       ; Adler-32 (big end), the CRC, IEND
+        jsr sv_pb
+        lda zs2
+        jsr sv_pb
+        lda zs1+1
+        jsr sv_pb
+        lda zs1
+        jsr sv_pb
+        jsr crc_out
+        ldx #0
+@e:     lda png_e,x
+        jsr sv_pb
+        inx
+        cpx #12
+        bne @e
+        rts
+
+; A -> the PNG : the CRC (and the Adler sum while zad), then hex (keeps A, X, Y)
+sv_pb:  stx zsx2
+        sty zsy2
+        sta zpbv
+        pha
+        eor zc32                        ; CRC-32 (reflected, $EDB88320), a bit at a time
+        sta zc32
+        ldy #8
+@c:     lsr zc32+3
+        ror zc32+2
+        ror zc32+1
+        ror zc32
+        bcc @n
+        lda zc32+3
+        eor #$ED
+        sta zc32+3
+        lda zc32+2
+        eor #$B8
+        sta zc32+2
+        lda zc32+1
+        eor #$83
+        sta zc32+1
+        lda zc32
+        eor #$20
+        sta zc32
+@n:     dey
+        bne @c
+        pla
+        pha
+        ldy zad
+        beq @h
+        clc                             ; s1 = (s1 + b) mod 65521, s2 = (s2 + s1) mod 65521
+        adc zs1
+        sta zs1
+        bcc :+
+        inc zs1+1
+        bne :+
+        jsr ad_s1w                      ; (past 65535 : + 15)
+:       jsr ad_s1m
+        clc
+        lda zs2
+        adc zs1
+        sta zs2
+        lda zs2+1
+        adc zs1+1
+        sta zs2+1
+        bcc :+
+        lda zs2                         ; (past 65535 : + 15, then mod)
+        adc #14                         ; (C = 1 : + 15)
+        sta zs2
+        bcc :+
+        inc zs2+1
+:       lda zs2+1                       ; >= 65521 : - 65521
+        cmp #$FF
+        bcc @h
+        lda zs2
+        cmp #$F1
+        bcc @h
+        sbc #$F1
+        sta zs2
+        lda #0
+        sta zs2+1
+@h:     pla
+        jsr sv_hx
+        ldx zsx2
+        ldy zsy2
+        lda zpbv
+        rts
+ad_s1w: lda zs1
+        clc
+        adc #15
+        sta zs1
+        rts
+ad_s1m: lda zs1+1
+        cmp #$FF
+        bcc :+
+        lda zs1
+        cmp #$F1
+        bcc :+
+        sbc #$F1
+        sta zs1
+        lda #0
+        sta zs1+1
+:       rts
+
+; the CRC from here : $FFFFFFFF ; out : its complement, big end
+crc_0:  pha
+        lda #$FF
+        sta zc32
+        sta zc32+1
+        sta zc32+2
+        sta zc32+3
+        pla
+        rts
+crc_out:
+        lda zc32+3
+        eor #$FF
+        pha
+        lda zc32+2
+        eor #$FF
+        pha
+        lda zc32+1
+        eor #$FF
+        pha
+        lda zc32
+        eor #$FF
+        pha
+        pla                             ; (the bytes go through sv_pb : the CRC changes, it is out already)
+        sta zt0
+        pla
+        sta zt1
+        pla
+        sta zt2
+        pla
+        jsr sv_pb
+        lda zt2
+        jsr sv_pb
+        lda zt1
+        jsr sv_pb
+        lda zt0
+        jmp sv_pb
+
+png_h:  .byte $89, "PNG", $0D, $0A, $1A, $0A, 0, 0, 0, 13, "IHDR"
+png_i:  .byte 4, 3, 0, 0, 0
+png_p:  .byte 0, 0, 0, 48, "PLTE"
+png_d:  .byte "IDAT", $78, $01, $01
+png_e:  .byte 0, 0, 0, 0, "IEND", $AE, $42, $60, $82
 
 ; a template (Y:X) : 4 / 5 the width / height in twips, 6 the blip name, 0 the end ; other bytes as they are
 sv_tmpl:
@@ -3222,3 +3606,1459 @@ sv_t1:  .byte "{\shp{\*\shpinst\shpleft0\shptop0\shpright", 4, "\shpbottom", 5
         .byte "{\sp{\sn pib}{\sv {\pict\", 6
         .byte "blip\picwgoal", 4, "\pichgoal", 5, 0
 sv_t2:  .byte "}}}}{\shprslt{\*\do\dobxcolumn\dobypara}}}", 0
+
+; ======================================================================================
+; JPEG : baseline (SOF0 / SOF1), Huffman, 8-bit ; 1 or 3 components, H / V 1 or 2 (4:4:4, 4:2:2, 4:2:0) ; restart markers.
+; The integer model : ref.py jpeg_rgb (IJG "ifast" IDCT, every step 16 bits ; the chroma by the nearest sample).
+; A big picture (W >= 8 ow and H >= 8 oh) : only the DC of each block, a pixel each (fast, a small plane).
+; Progressive / arithmetic / 12-bit : not read (state 3). Planes : one MCU row a component, $5400-$CFFF.
+; ======================================================================================
+JQT     = $1000                 ; quantisation table t : + t * 128 : lo 64, hi 64 (zigzag order, AAN prescaled)
+JHB     = $1200                 ; Huffman table t (0 DC0, 1 DC1, 2 AC0, 3 AC1) : + t * 64 : bound lo 16, hi 16, delta 16
+JCBG    = $1340                 ; G : 0.344 (Cb - 128) + 64, 0.714 (Cr - 128) + 128
+JCRG    = $1440
+JBLKL   = $1800                 ; the block (natural order), the IDCT workspace
+JBLKH   = $1840
+JWSL    = $1880
+JWSH    = $18C0
+JCRRL   = $1C00                 ; R : 1.402 (Cr - 128), B : 1.772 (Cb - 128) (16 bit)
+JCRRH   = $1D00
+JCBBL   = $1E00
+JCBBH   = $1F00
+JHV     = $5000                 ; Huffman values, t * 256
+JPL     = $5400                 ; the planes
+JPLE    = $D0
+jbuf    = $15                   ; bit reader : byte, bits left, a marker met
+jbn     = $16
+jmark   = $17
+jdc     = $18                   ; 1 : DC only
+jcode   = $19
+jl      = $1B
+jk      = $1C
+jrs     = $1D
+jv      = $1E
+jmx     = $20                   ; MCUs across, down ; this one
+jmy     = $22
+jcx     = $24
+jci     = $26
+IV      = $2A                   ; IDCT : the 8 inputs / outputs (16 bit) ; the pixel pointers in the output phase
+jp0     = $2A
+jp1     = $2C
+jp2     = $2E
+ja      = $3A                   ; a segment's bytes left ; multiply : a, b, result
+jb      = $3C
+jr      = $3E
+jt1     = $40
+IO      = $45                   ; t7, t11, z5, t10, t12, t6, t5, t4
+jt2     = $55
+jt3     = $56
+jy      = $5B
+jt4     = $5C
+jhb     = $5D
+jnc     = $5E
+IE      = $D8                   ; t0 .. t3
+IA      = $E0                   ; t10 .. t13
+IZ      = $E8                   ; z10 .. z13
+jhvp    = $F0                   ; the Huffman values of the table
+jp      = $F2                   ; the block's place in its plane
+mcx     = $F5                   ; x * c >> 8 : x (24), the sum (24), c (16)
+mcs     = $F8
+mcc     = $FB
+
+jpeg:   jsr rdb
+        cmp #$D8
+        beq :+
+        jmp fail
+:       lda #0
+        sta jdri
+        sta jdri+1
+        sta jnc
+        sta jmark
+        jsr j_tabs
+@mk:    jsr rdb                         ; the next marker
+        cmp #$FF
+        bne @mk
+@ff:    jsr rdb
+        cmp #$FF
+        beq @ff
+        cmp #$D8
+        beq @mk
+        cmp #$01
+        beq @mk
+        cmp #$D9
+        beq @bad
+        tax
+        and #$F8
+        cmp #$D0
+        beq @mk
+        stx jt1
+        jsr rdb                         ; the segment length - 2
+        sta ja+1
+        jsr rdb
+        sec
+        sbc #2
+        sta ja
+        bcs :+
+        dec ja+1
+:       lda jt1
+        cmp #$C0
+        beq @sof
+        cmp #$C1
+        beq @sof
+        cmp #$C4
+        beq @dht
+        cmp #$DB
+        beq @dqt
+        cmp #$DD
+        beq @dri
+        cmp #$DA
+        beq @sos
+        cmp #$C8
+        beq @sk
+        cmp #$CC
+        beq @sk
+        and #$F0
+        cmp #$C0
+        beq @bad                        ; (progressive, lossless, arithmetic)
+@sk:    jsr jskip
+        jmp @mk
+@bad:   jmp fail
+@sof:   jsr j_sof
+        jmp @mk
+@dht:   jsr j_dht
+        jmp @mk
+@dqt:   jsr j_dqt
+        jmp @mk
+@dri:   jsr jrd
+        sta jdri+1
+        jsr jrd
+        sta jdri
+        jsr jskip
+        jmp @mk
+@sos:   jmp j_sos
+
+; a byte of the segment
+jrd:    jsr rdb
+        pha
+        lda ja
+        bne :+
+        dec ja+1
+:       dec ja
+        pla
+        rts
+jskip:  lda ja
+        ora ja+1
+        beq :+
+        jsr jrd
+        jmp jskip
+:       rts
+
+j_sof:  jsr jrd
+        cmp #8
+        bne @bad
+        jsr jrd
+        sta zh+1
+        jsr jrd
+        sta zh
+        jsr jrd
+        sta zw+1
+        jsr jrd
+        sta zw
+        ora zw+1
+        beq @bad
+        lda zh
+        ora zh+1
+        beq @bad
+        jsr jrd
+        sta jnc
+        cmp #1
+        beq :+
+        cmp #3
+        bne @bad
+:       ldx #0
+@c:     jsr jrd
+        sta jcid,x
+        jsr jrd
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta jch,x
+        pla
+        and #15
+        sta jcv,x
+        jsr jrd
+        and #3
+        sta jctq,x
+        lda jnc
+        cmp #1
+        bne :+
+        lda #1
+        sta jch
+        sta jcv
+:       lda jch,x                       ; H, V : 1 or 2
+        beq @bad
+        cmp #3
+        bcs @bad
+        lda jcv,x
+        beq @bad
+        cmp #3
+        bcs @bad
+        inx
+        cpx jnc
+        bne @c
+        jmp jskip
+@bad:   jmp fail
+
+j_dqt:  lda ja
+        ora ja+1
+        bne :+
+        rts
+:       jsr jrd
+        cmp #4
+        bcs @bad                        ; (16-bit tables)
+        lsr a                           ; t * 128 -> X
+        ror a
+        sta jt2
+        lda #0
+        sta jk
+@q:     jsr jrd                         ; (q * aan[zz[k]] + 2048) >> 12
+        sta jt3
+        ldx jk
+        lda #0
+        sta dq_p
+        sta dq_p+1
+        sta dq_p+2
+        ldy #8
+@m:     asl dq_p
+        rol dq_p+1
+        rol dq_p+2
+        asl jt3
+        bcc @n
+        clc
+        lda dq_p
+        adc aanzl,x
+        sta dq_p
+        lda dq_p+1
+        adc aanzh,x
+        sta dq_p+1
+        bcc @n
+        inc dq_p+2
+@n:     dey
+        bne @m
+        clc
+        lda dq_p+1
+        adc #>2048
+        sta dq_p+1
+        bcc :+
+        inc dq_p+2
+:       lda dq_p+1                      ; >> 12
+        lsr dq_p+2
+        ror a
+        lsr dq_p+2
+        ror a
+        lsr dq_p+2
+        ror a
+        lsr dq_p+2
+        ror a
+        pha
+        txa
+        ora jt2
+        tax
+        pla
+        sta JQT,x
+        lda dq_p+2
+        sta JQT+64,x
+        inc jk
+        lda jk
+        cmp #64
+        bne @q
+        jmp j_dqt
+@bad:   jmp fail
+dq_p:   .res 3
+
+j_dht:  lda ja
+        ora ja+1
+        bne :+
+        rts
+:       jsr jrd                         ; t = class * 2 + id
+        cmp #2
+        bcc @t
+        cmp #$10
+        bcc @bd
+        cmp #$12
+        bcs @bd
+        sec                             ; ($10 -> 2, $11 -> 3)
+        sbc #$0E
+        jmp @t
+@bd:    jmp fail
+@t:     sta jt2
+        asl a                           ; X = t * 64
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sta jhb
+        ldx #0
+@b:     jsr jrd
+        sta jbits,x
+        inx
+        cpx #16
+        bne @b
+        lda #0                          ; code = k = 0 (16 bit)
+        sta jcode
+        sta jcode+1
+        sta jk
+        sta jt3
+        ldx jhb
+        ldy #0
+@l:     clc                             ; bound = code + bits, delta = k - code
+        lda jcode
+        adc jbits,y
+        sta JHB,x
+        lda jcode+1
+        adc #0
+        sta JHB+16,x
+        lda jk
+        sec
+        sbc jcode
+        sta JHB+32,x
+        lda jk                          ; k += bits (n : 256 at most)
+        clc
+        adc jbits,y
+        sta jk
+        bcc :+
+        inc jt3
+:       lda JHB,x                       ; code = bound << 1
+        asl a
+        sta jcode
+        lda JHB+16,x
+        rol a
+        sta jcode+1
+        inx
+        iny
+        cpy #16
+        bne @l
+        lda jt3                         ; n -> the values (k = 256 : jt3 = 1, k = 0)
+        beq :+
+        lda jk
+        bne @bad
+:       lda jt2
+        clc
+        adc #>JHV
+        sta jhvp+1
+        lda #0
+        sta jhvp
+        ldy #0
+@v:     cpy jk
+        bne :+
+        lda jt3
+        beq @d
+        dec jt3
+:       jsr jrd
+        sta (jhvp),y
+        iny
+        bne @v
+@d:     jmp j_dht
+@bad:   jmp fail
+jbits:  .res 16
+
+j_sos:  lda jnc
+        beq @bad
+        jsr jrd
+        cmp jnc
+        bne @bad
+        sta jt2
+@c:     jsr jrd                         ; a component : its id -> its tables
+        ldx #0
+@f:     cmp jcid,x
+        beq @g
+        inx
+        cpx jnc
+        bne @f
+        beq @bad
+@g:     jsr jrd
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        and #1
+        sta jctd,x
+        pla
+        and #1
+        ora #2
+        sta jcta,x
+        dec jt2
+        bne @c
+        jsr jskip
+        jmp j_scan
+@bad:   jmp fail
+
+; ---- the scan
+j_scan: lda #0                          ; hm, vm
+        sta jhm
+        sta jvm
+        ldx #0
+@hv:    lda jch,x
+        cmp jhm
+        bcc :+
+        sta jhm
+:       lda jcv,x
+        cmp jvm
+        bcc :+
+        sta jvm
+:       inx
+        cpx jnc
+        bne @hv
+        ldx #0                          ; the chroma shifts
+@sh:    lda #0
+        ldy jch,x
+        cpy jhm
+        beq :+
+        lda #1
+:       sta jcsx,x
+        lda #0
+        ldy jcv,x
+        cpy jvm
+        beq :+
+        lda #1
+:       sta jcsy,x
+        inx
+        cpx jnc
+        bne @sh
+        lda jhm                         ; mx = (W + hm*8 - 1) / (hm*8) ; my likewise
+        ldx zw
+        ldy zw+1
+        jsr j_cnt
+        stx jmx
+        sty jmx+1
+        lda jvm
+        ldx zh
+        ldy zh+1
+        jsr j_cnt
+        stx jmy
+        sty jmy+1
+        lda zw                          ; DC only : W >= 8 ow and H >= 8 oh
+        sta jw
+        lda zw+1
+        sta jw+1
+        lda zh
+        sta jh
+        lda zh+1
+        sta jh+1
+        jsr out_geom
+        lda #0
+        sta jdc
+        lda zow
+        jsr j_x8
+        lda jw
+        cmp jt16
+        lda jw+1
+        sbc jt16+1
+        bcc @full
+        lda zoh
+        jsr j_x8
+        lda jh
+        cmp jt16
+        lda jh+1
+        sbc jt16+1
+        bcc @full
+        inc jdc
+        lda jw                          ; the picture : (W + 7) / 8 x (H + 7) / 8
+        ldx jw+1
+        jsr j_d8
+        sta zw
+        stx zw+1
+        lda jh
+        ldx jh+1
+        jsr j_d8
+        sta zh
+        stx zh+1
+        jsr out_geom
+@full:  lda #8                          ; bs
+        ldx jdc
+        beq :+
+        lda #1
+:       sta jbs
+        lda #<JPL                       ; the planes : stride = mx * h * bs, rows v * bs
+        sta jt16
+        lda #>JPL
+        sta jt16+1
+        ldx #0
+@pl:    lda jt16
+        sta jcbl,x
+        lda jt16+1
+        sta jcbh,x
+        lda jch,x                       ; h * bs
+        ldy jbs
+        cpy #1
+        beq :+
+        asl a
+        asl a
+        asl a
+:       sta jcw,x                       ; (a block row's columns : h * bs)
+        sta jt2
+        lda #0
+        sta jcsl,x
+        sta jcsh,x
+        lda jmx                         ; stride = mx * (h * bs)
+        sta jt4
+        lda jmx+1
+        sta jt3
+@ms:    lsr jt2
+        bcc :+
+        clc
+        lda jcsl,x
+        adc jt4
+        sta jcsl,x
+        lda jcsh,x
+        adc jt3
+        sta jcsh,x
+:       asl jt4
+        rol jt3
+        lda jt2
+        bne @ms
+        lda jcsl,x                      ; a block row : bs * stride
+        sta jcrl,x
+        lda jcsh,x
+        sta jcrh,x
+        lda jbs
+        cmp #1
+        beq @r1
+        ldy #3
+@r8:    asl jcrl,x
+        rol jcrh,x
+        dey
+        bne @r8
+@r1:    lda jcv,x                       ; the plane : v * bs * stride
+        tay
+@pv:    clc
+        lda jt16
+        adc jcrl,x
+        sta jt16
+        lda jt16+1
+        adc jcrh,x
+        sta jt16+1
+        bcs @big
+        dey
+        bne @pv
+        inx
+        cpx jnc
+        beq :+
+        jmp @pl
+:       lda jt16+1
+        cmp #JPLE
+        bcc :+
+        bne @big
+        lda jt16
+        beq :+
+@big:   jmp fail
+:       lda #0
+        sta jbn
+        sta jmark
+        sta jcy
+        sta jcy+1
+        sta jgy
+        sta jgy+1
+        ldx #5
+@z:     sta jpred,x
+        dex
+        bpl @z
+        lda jdri
+        sta jleft
+        lda jdri+1
+        sta jleft+1
+@row:   lda #0                          ; an MCU row
+        sta jcx
+        sta jcx+1
+        ldx #5
+@zc:    sta jcol,x                      ; the columns : 0
+        dex
+        bpl @zc
+@mcu:   lda jdri
+        ora jdri+1
+        beq @nr
+        lda jleft
+        ora jleft+1
+        bne @lt
+        jsr j_rst
+        lda jdri
+        sta jleft
+        lda jdri+1
+        sta jleft+1
+@lt:    lda jleft
+        bne :+
+        dec jleft+1
+:       dec jleft
+@nr:    lda #0
+        sta jci
+@cmp:   ldx jci                         ; a component's blocks
+        lda #0
+        sta jby
+@by:    lda #0
+        sta jbx
+@bx:    jsr j_blk
+        ldx jci
+        inc jbx
+        lda jbx
+        cmp jch,x
+        bne @bx
+        inc jby
+        lda jby
+        cmp jcv,x
+        bne @by
+        lda jcw,x                       ; its column += h * bs
+        clc
+        adc jcol,x
+        sta jcol,x
+        bcc :+
+        inc jcol+3,x
+:       inc jci
+        lda jci
+        cmp jnc
+        bne @cmp
+        inc jcx
+        bne :+
+        inc jcx+1
+:       lda jcx
+        cmp jmx
+        bne @mcu
+        lda jcx+1
+        cmp jmx+1
+        bne @mcu
+        jsr j_out                       ; the rows -> the scaler ; C = 1 : all done
+        bcs @done
+        inc jcy
+        bne :+
+        inc jcy+1
+:       lda jcy
+        cmp jmy
+        bne @row2
+        lda jcy+1
+        cmp jmy+1
+        beq @done
+@row2:  jmp @row
+@done:  rts
+
+; A = hm (or vm), Y:X = W -> Y:X = (W + A*8 - 1) / (A*8)
+j_cnt:  stx jt16
+        sty jt16+1
+        sta jt2
+        cmp #2
+        php
+        lda jt16                        ; + 7 (+ 8 more for 2)
+        clc
+        adc #7
+        sta jt16
+        bcc :+
+        inc jt16+1
+:       plp
+        bne :+
+        lda jt16
+        clc
+        adc #8
+        sta jt16
+        bcc :+
+        inc jt16+1
+:       ldy #3                          ; / 8, / 16 for 2
+        lda jt2
+        cmp #2
+        bne @s
+        iny
+@s:     lsr jt16+1
+        ror jt16
+        dey
+        bne @s
+        ldx jt16
+        ldy jt16+1
+        rts
+; A -> jt16 = A * 8
+j_x8:   sta jt16
+        lda #0
+        sta jt16+1
+        ldx #3
+:       asl jt16
+        rol jt16+1
+        dex
+        bne :-
+        rts
+; X:A -> X:A = (X:A + 7) / 8
+j_d8:   clc
+        adc #7
+        sta jt16
+        txa
+        adc #0
+        sta jt16+1
+        ldx #3
+:       lsr jt16+1
+        ror jt16
+        dex
+        bne :-
+        lda jt16
+        ldx jt16+1
+        rts
+
+; a restart : the bits go, to the marker (if not met yet), the DC predictions 0
+j_rst:  lda #0
+        sta jbn
+        ldx #5
+@z:     sta jpred,x
+        dex
+        bpl @z
+        lda jmark
+        bne @x
+@f:     jsr rdb
+        cmp #$FF
+        bne @f
+@g:     jsr rdb
+        cmp #$FF
+        beq @g
+        cmp #0
+        beq @f
+@x:     lda #0
+        sta jmark
+        rts
+
+; ---- the bit reader
+jbyte:  lda jmark
+        bne @z
+        jsr rdb
+        cmp #$FF
+        bne @x
+        jsr rdb
+        cmp #0
+        beq @ff
+        sta jmark
+@z:     lda #0
+        rts
+@ff:    lda #$FF
+@x:     rts
+jbit:   dec jbn
+        bpl @g
+        jsr jbyte
+        sta jbuf
+        lda #7
+        sta jbn
+@g:     asl jbuf
+        rts
+; A = s -> jv : s bits, then extended (keeps nothing)
+jgetx:  sta jt1
+        tax
+        lda #0
+        sta jv
+        sta jv+1
+        cpx #0
+        beq @x
+@l:     jsr jbit
+        rol jv
+        rol jv+1
+        dex
+        bne @l
+        ldx jt1                         ; the top bit 0 : v - 2^s + 1
+        lda p2l-1,x
+        and jv
+        sta jt4
+        lda p2h-1,x
+        and jv+1
+        ora jt4
+        bne @x
+        sec
+        lda jv
+        sbc p2l,x
+        sta jv
+        lda jv+1
+        sbc p2h,x
+        sta jv+1
+        inc jv
+        bne @x
+        inc jv+1
+@x:     rts
+; table jhb (offset t * 64), jhvp -> A = the symbol
+jdec:   lda #0
+        sta jcode
+        sta jcode+1
+        ldx jhb
+@l:     jsr jbit
+        rol jcode
+        rol jcode+1
+        lda jcode+1
+        cmp JHB+16,x
+        bcc @f
+        bne @n
+        lda jcode
+        cmp JHB,x
+        bcc @f
+@n:     inx
+        txa
+        and #15
+        bne @l
+        lda #0
+        rts
+@f:     lda jcode
+        clc
+        adc JHB+32,x
+        tay
+        lda (jhvp),y
+        rts
+; jr = ja * jb (low 16 bits ; jb unsigned)
+jmul:   lda #0
+        sta jr
+        sta jr+1
+@l:     lsr jb+1
+        ror jb
+        bcc @s
+        clc
+        lda jr
+        adc ja
+        sta jr
+        lda jr+1
+        adc ja+1
+        sta jr+1
+@s:     asl ja
+        rol ja+1
+        lda jb
+        ora jb+1
+        bne @l
+        rts
+
+; ---- a block of component jci (block jbx, jby of this MCU) into its plane
+j_blk:  ldx jci
+        lda jcbl,x                      ; jp = base + col + bx * bs + (by ? bs * stride : 0)
+        clc
+        adc jcol,x
+        sta jp
+        lda jcbh,x
+        adc jcol+3,x
+        sta jp+1
+        lda jbx
+        beq :+
+        lda jbs
+        clc
+        adc jp
+        sta jp
+        bcc :+
+        inc jp+1
+:       lda jby
+        beq :+
+        clc
+        lda jp
+        adc jcrl,x
+        sta jp
+        lda jp+1
+        adc jcrh,x
+        sta jp+1
+:       lda jctq,x                      ; the quantisation table : jqt = t * 128
+        lsr a
+        ror a
+        sta jqt
+        lda jdc
+        bne @dc0
+        lda #0                          ; the block : 0
+        ldy #63
+:       sta JBLKL,y
+        sta JBLKH,y
+        dey
+        bpl :-
+@dc0:   ldx jci                         ; DC
+        lda jctd,x
+        jsr j_tab
+        jsr jdec
+        jsr jgetx
+        ldx jci
+        clc
+        lda jpred,x
+        adc jv
+        sta jpred,x
+        sta ja
+        lda jpred+3,x
+        adc jv+1
+        sta jpred+3,x
+        sta ja+1
+        ldy jqt
+        lda JQT,y
+        sta jb
+        lda JQT+64,y
+        sta jb+1
+        jsr jmul
+        lda jr
+        sta JBLKL
+        lda jr+1
+        sta JBLKH
+        ldx jci                         ; AC
+        lda jcta,x
+        jsr j_tab
+        lda #1
+        sta jk
+@ac:    jsr jdec
+        sta jrs
+        and #15
+        bne @nz
+        lda jrs
+        cmp #$F0
+        bne @eob
+        lda jk
+        clc
+        adc #16
+        sta jk
+        cmp #64
+        bcc @ac
+        bcs @eob
+@nz:    pha
+        lda jrs
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc jk
+        sta jk
+        pla
+        jsr jgetx
+        lda jk
+        cmp #64
+        bcs @nx
+        lda jdc
+        bne @nx
+        lda jv
+        sta ja
+        lda jv+1
+        sta ja+1
+        lda jk
+        ora jqt
+        tay
+        lda JQT,y
+        sta jb
+        lda JQT+64,y
+        sta jb+1
+        jsr jmul
+        ldx jk
+        ldy zzt,x
+        lda jr
+        sta JBLKL,y
+        lda jr+1
+        sta JBLKH,y
+@nx:    inc jk
+        lda jk
+        cmp #64
+        bcc @ac
+@eob:   lda jdc
+        beq @idct
+        lda JBLKL                       ; DC only : (v >> 5) + 128, clamped
+        sta IV
+        lda JBLKH
+        sta IV+1
+        ldx #0
+        jsr j_pix
+        ldy #0
+        sta (jp),y
+        rts
+@idct:  jmp j_idct
+; A = the table (0..3) -> jhb, jhvp
+j_tab:  pha
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sta jhb
+        pla
+        clc
+        adc #>JHV
+        sta jhvp+1
+        lda #0
+        sta jhvp
+        rts
+; IV + X (16 bit) -> A = (v >> 5) + 128, clamped
+j_pix:  lda IV+1,x
+        sta jt4
+        lda IV,x
+        ldy #5
+@s:     lsr jt4                         ; (arithmetic)
+        ror a
+        dey
+        bne @s
+        sta jt3
+        lda IV+1,x                      ; the sign back in the top bits
+        bpl :+
+        lda jt4
+        ora #$F8
+        sta jt4
+:       clc
+        lda jt3
+        adc #128
+        tay
+        lda jt4
+        adc #0
+        beq @y
+        bmi @z
+        lda #255
+        rts
+@z:     lda #0
+        rts
+@y:     tya
+        rts
+
+; ---- the IDCT (jidctfst) : columns -> the workspace, rows -> the plane (stride of component jci)
+j_idct: lda #0
+        sta jt2
+@col:   ldx jt2                         ; the column : all AC 0 -> the DC down it
+        ldy #7
+@zt:    txa
+        clc
+        adc #8
+        tax
+        lda JBLKL,x
+        ora JBLKH,x
+        bne @full
+        dey
+        bne @zt
+        jmp @cfill
+@full:  ldx jt2                         ; v[r] = blk[r * 8 + c]
+        ldy #0
+@ld:    lda JBLKL,x
+        sta IV,y
+        lda JBLKH,x
+        sta IV+1,y
+        txa
+        clc
+        adc #8
+        tax
+        iny
+        iny
+        cpy #16
+        bne @ld
+        jsr idct1
+        ldx jt2
+        ldy #0
+@st:    lda IV,y
+        sta JWSL,x
+        lda IV+1,y
+        sta JWSH,x
+        txa
+        clc
+        adc #8
+        tax
+        iny
+        iny
+        cpy #16
+        bne @st
+        jmp @cn
+@cfill: ldx jt2                         ; ws[r * 8 + c] = blk[c]
+        lda JBLKL,x
+        sta jt3
+        lda JBLKH,x
+        sta jt4
+        ldy #8
+@cf:    lda jt3
+        sta JWSL,x
+        lda jt4
+        sta JWSH,x
+        txa
+        clc
+        adc #8
+        tax
+        dey
+        bne @cf
+@cn:    inc jt2
+        lda jt2
+        cmp #8
+        beq :+
+        jmp @col
+:       lda #0                          ; the rows
+        sta jt2
+@row:   lda jt2
+        asl a
+        asl a
+        asl a
+        tax
+        ldy #0
+@lr:    lda JWSL,x
+        sta IV,y
+        lda JWSH,x
+        sta IV+1,y
+        inx
+        iny
+        iny
+        cpy #16
+        bne @lr
+        jsr idct1
+        ldx #0
+@o:     stx jt1
+        jsr j_pix
+        pha
+        lda jt1
+        lsr a
+        tay
+        pla
+        sta (jp),y
+        ldx jt1
+        inx
+        inx
+        cpx #16
+        bne @o
+        ldx jci                         ; the next row of the plane
+        clc
+        lda jp
+        adc jcsl,x
+        sta jp
+        lda jp+1
+        adc jcsh,x
+        sta jp+1
+        inc jt2
+        lda jt2
+        cmp #8
+        bne @row
+        rts
+
+; the 8-point IDCT on IV (16 bit each, 0..7) in place
+.macro ADD16 pd, pa, pb
+        clc
+        lda pa
+        adc pb
+        sta pd
+        lda pa+1
+        adc pb+1
+        sta pd+1
+.endmacro
+.macro SUB16 pd, pa, pb
+        sec
+        lda pa
+        sbc pb
+        sta pd
+        lda pa+1
+        sbc pb+1
+        sta pd+1
+.endmacro
+.macro MC pd, pa, pc
+        lda pa
+        ldx pa+1
+        ldy #<pc
+        sty mcc
+        ldy #>pc
+        sty mcc+1
+        jsr mulc
+        sta pd
+        stx pd+1
+.endmacro
+idct1:  ADD16 IA, IV, IV+8              ; t10 = v0 + v4, t11 = v0 - v4
+        SUB16 IA+2, IV, IV+8
+        ADD16 IA+6, IV+4, IV+12         ; t13 = v2 + v6
+        SUB16 IZ, IV+4, IV+12           ; t12 = mc(v2 - v6, 362) - t13
+        MC IZ, IZ, 362
+        SUB16 IA+4, IZ, IA+6
+        ADD16 IE, IA, IA+6              ; t0 = t10 + t13, t3 = t10 - t13, t1 = t11 + t12, t2 = t11 - t12
+        SUB16 IE+6, IA, IA+6
+        ADD16 IE+2, IA+2, IA+4
+        SUB16 IE+4, IA+2, IA+4
+        ADD16 IZ+6, IV+10, IV+6         ; z13 = v5 + v3, z10 = v5 - v3, z11 = v1 + v7, z12 = v1 - v7
+        SUB16 IZ, IV+10, IV+6
+        ADD16 IZ+2, IV+2, IV+14
+        SUB16 IZ+4, IV+2, IV+14
+        ADD16 IO, IZ+2, IZ+6            ; t7 = z11 + z13
+        SUB16 IO+2, IZ+2, IZ+6          ; t11 = mc(z11 - z13, 362)
+        MC IO+2, IO+2, 362
+        ADD16 IO+4, IZ, IZ+4            ; z5 = mc(z10 + z12, 473)
+        MC IO+4, IO+4, 473
+        MC IO+6, IZ+4, 277              ; t10 = mc(z12, 277) - z5
+        SUB16 IO+6, IO+6, IO+4
+        MC IO+8, IZ, 669                ; t12 = z5 - mc(z10, 669)
+        SUB16 IO+8, IO+4, IO+8
+        SUB16 IO+10, IO+8, IO           ; t6 = t12 - t7, t5 = t11 - t6, t4 = t10 + t5
+        SUB16 IO+12, IO+2, IO+10
+        ADD16 IO+14, IO+6, IO+12
+        ADD16 IV, IE, IO                ; the outputs
+        SUB16 IV+14, IE, IO
+        ADD16 IV+2, IE+2, IO+10
+        SUB16 IV+12, IE+2, IO+10
+        ADD16 IV+4, IE+4, IO+12
+        SUB16 IV+10, IE+4, IO+12
+        SUB16 IV+6, IE+6, IO+14
+        ADD16 IV+8, IE+6, IO+14
+        rts
+; X:A (signed) * mcc >> 8 -> X:A (the product's bits 8..23 : 24-bit sums are enough)
+mulc:   sta mcx
+        stx mcx+1
+        txa
+        and #$80
+        beq :+
+        lda #$FF
+:       sta mcx+2
+        lda #0
+        sta mcs
+        sta mcs+1
+        sta mcs+2
+@l:     lsr mcc+1
+        ror mcc
+        bcc @s
+        clc
+        lda mcs
+        adc mcx
+        sta mcs
+        lda mcs+1
+        adc mcx+1
+        sta mcs+1
+        lda mcs+2
+        adc mcx+2
+        sta mcs+2
+@s:     asl mcx
+        rol mcx+1
+        rol mcx+2
+        lda mcc
+        ora mcc+1
+        bne @l
+        lda mcs+1
+        ldx mcs+2
+        rts
+
+; ---- an MCU row's pixel rows -> the scaler ; C = 1 : the last picture row done
+j_out:  lda #0
+        sta jy0
+@r:     lda jgy                         ; done ?
+        cmp zh
+        lda jgy+1
+        sbc zh+1
+        bcc :+
+        rts                             ; (C = 1)
+:       ldx #0                          ; the row pointers : base + (y >> sy) * stride
+@p:     lda jcbl,x
+        sta jt16
+        lda jcbh,x
+        sta jt16+1
+        lda jy0
+        ldy jcsy,x
+        beq :+
+        lsr a
+:       tay
+        beq @pz
+@pm:    clc
+        lda jt16
+        adc jcsl,x
+        sta jt16
+        lda jt16+1
+        adc jcsh,x
+        sta jt16+1
+        dey
+        bne @pm
+@pz:    txa
+        asl a
+        tay
+        lda jt16
+        sta jp0,y
+        lda jt16+1
+        sta jp0+1,y
+        inx
+        cpx jnc
+        bne @p
+        lda #0
+        sta jx
+        sta jx+1
+@px:    ldy #0
+        lda (jp0),y
+        sta zr
+        sta zg
+        sta zb
+        lda jnc
+        cmp #1
+        beq @put
+        lda zr
+        sta jy
+        lda (jp1),y
+        tax
+        lda (jp2),y
+        tay
+        clc                             ; R = Y + crr[Cr]
+        lda jy
+        adc JCRRL,y
+        sta jt3
+        lda #0
+        adc JCRRH,y
+        jsr @cl
+        sta zr
+        clc                             ; B = Y + cbb[Cb]
+        lda jy
+        adc JCBBL,x
+        sta jt3
+        lda #0
+        adc JCBBH,x
+        jsr @cl
+        sta zb
+        clc                             ; G = Y + 192 - cbg'[Cb] - crg'[Cr]
+        lda jy
+        adc #192
+        sta jt3
+        lda #0
+        adc #0
+        sta jt4
+        sec
+        lda jt3
+        sbc JCBG,x
+        sta jt3
+        lda jt4
+        sbc #0
+        sta jt4
+        sec
+        lda jt3
+        sbc JCRG,y
+        sta jt3
+        lda jt4
+        sbc #0
+        jsr @cl
+        sta zg
+@put:   jsr put_px
+        inc jx                          ; x + 1 : the pointers (a halved component : on even x)
+        bne :+
+        inc jx+1
+:       ldx #0
+@ad:    lda jcsx,x
+        beq @inc
+        lda jx
+        lsr a
+        bcs @na
+@inc:   txa
+        asl a
+        tay
+        lda jp0,y
+        clc
+        adc #1
+        sta jp0,y
+        bcc @na
+        lda jp0+1,y
+        adc #0
+        sta jp0+1,y
+@na:    inx
+        cpx jnc
+        bne @ad
+        lda jx
+        cmp zw
+        lda jx+1
+        sbc zw+1
+        bcs :+
+        jmp @px
+:       jsr pix_rowend
+        inc jgy
+        bne :+
+        inc jgy+1
+:       inc jy0
+        lda jvm                         ; the MCU row's rows : vm * bs
+        ldx jbs
+        cpx #1
+        beq :+
+        asl a
+        asl a
+        asl a
+:       cmp jy0
+        beq :+
+        jmp @r
+:       clc
+        rts
+@cl:    beq @y                          ; A = hi, jt3 = lo -> 0..255
+        bmi @z
+        lda #255
+        rts
+@z:     lda #0
+        rts
+@y:     lda jt3
+        rts
+
+; the colour tables : v = ((c - 128) * K + 128) >> 8, c = 0..255
+j_tabs: ldx #11
+@i:     lda jtab0,x
+        sta jacc,x
+        dex
+        bpl @i
+        ldx #0
+@c:     lda jacc+1                      ; R : 1.402 (359)
+        sta JCRRL,x
+        lda jacc+2
+        sta JCRRH,x
+        lda jacc+4                      ; B : 1.772 (454)
+        sta JCBBL,x
+        lda jacc+5
+        sta JCBBH,x
+        lda jacc+7                      ; G : 0.344 (88) + 64, 0.714 (183) + 128
+        clc
+        adc #64
+        sta JCBG,x
+        lda jacc+10
+        clc
+        adc #128
+        sta JCRG,x
+        ldy #0
+@a:     clc
+        lda jacc,y
+        adc jtk,y
+        sta jacc,y
+        lda jacc+1,y
+        adc jtk+1,y
+        sta jacc+1,y
+        lda jacc+2,y
+        adc #0
+        sta jacc+2,y
+        iny
+        iny
+        iny
+        cpy #12
+        bne @a
+        inx
+        bne @c
+        rts
+jtab0:  .byte <(-128*359+128), >(-128*359+128), ^(-128*359+128)
+        .byte <(-128*454+128), >(-128*454+128), ^(-128*454+128)
+        .byte <(-128*88+128), >(-128*88+128), ^(-128*88+128)
+        .byte <(-128*183+128), >(-128*183+128), ^(-128*183+128)
+jtk:    .byte <359, >359, 0, <454, >454, 0, <88, >88, 0, <183, >183, 0
+jacc:   .res 12
+
+jdri:   .res 2
+jleft:  .res 2
+jhm:    .res 1
+jvm:    .res 1
+jbs:    .res 1
+jqt:    .res 1
+jbx:    .res 1
+jby:    .res 1
+jy0:    .res 1
+jx:     .res 2
+jcy:    .res 2
+jgy:    .res 2
+jw:     .res 2
+jh:     .res 2
+jt16:   .res 2
+jcid:   .res 3                  ; the components : id, H, V, quantisation table, DC / AC table, chroma shifts
+jch:    .res 3
+jcv:    .res 3
+jctq:   .res 3
+jctd:   .res 3
+jcta:   .res 3
+jcsx:   .res 3
+jcsy:   .res 3
+jcw:    .res 3                  ; h * bs
+jcbl:   .res 3                  ; plane base, stride, block-row (bs * stride)
+jcbh:   .res 3
+jcsl:   .res 3
+jcsh:   .res 3
+jcrl:   .res 3
+jcrh:   .res 3
+jcol:   .res 6                  ; this MCU's column in the plane (lo 3, hi 3)
+jpred:  .res 6                  ; DC predictions (lo 3, hi 3)
+
+aanzl:  .byte $00, $C5, $C5, $9F, $21, $9F, $42, $FC, $FC, $42, $00, $62, $41, $62, $00, $49
+        .byte $C5, $54, $54, $C5, $49, $A3, $BF, $9F, $7E, $9F, $BF, $A3, $A8, $0B, $B3, $42
+        .byte $42, $B3, $0B, $A8, $7E, $41, $21, $00, $21, $41, $7E, $12, $BA, $49, $49, $BA
+        .byte $12, $C3, $A3, $82, $A3, $C3, $A8, $37, $37, $A8, $E0, $BF, $E0, $8E, $8E, $DF
+aanzh:  .byte $40, $58, $58, $53, $7B, $53, $4B, $73, $73, $4B, $40, $68, $6D, $68, $40, $32
+        .byte $58, $62, $62, $58, $32, $22, $45, $53, $58, $53, $45, $22, $11, $30, $41, $4B
+        .byte $4B, $41, $30, $11, $18, $2D, $3B, $40, $3B, $2D, $18, $17, $28, $32, $32, $28
+        .byte $17, $14, $22, $27, $22, $14, $11, $1B, $1B, $11, $0D, $12, $0D, $09, $09, $04
+zzt:    .byte $00, $01, $08, $10, $09, $02, $03, $0A, $11, $18, $20, $19, $12, $0B, $04, $05
+        .byte $0C, $13, $1A, $21, $28, $30, $29, $22, $1B, $14, $0D, $06, $07, $0E, $15, $1C
+        .byte $23, $2A, $31, $38, $39, $32, $2B, $24, $1D, $16, $0F, $17, $1E, $25, $2C, $33
+        .byte $3A, $3B, $34, $2D, $26, $1F, $27, $2E, $35, $3C, $3D, $36, $2F, $37, $3E, $3F
+p2l:    .byte $01, $02, $04, $08, $10, $20, $40, $80, $00, $00, $00, $00, $00, $00, $00, $00
+        .byte $00
+p2h:    .byte $00, $00, $00, $00, $00, $00, $00, $00, $01, $02, $04, $08, $10, $20, $40, $80
+        .byte $00

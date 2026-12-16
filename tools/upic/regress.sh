@@ -23,6 +23,7 @@ run sbpage sbpage.py
 run imgedit imgview.py /tmp/imgview.png --edit
 run imgdown imgview.py /tmp/imgdown.png --down
 run svtest ../imgtool/svtest.py
+run ittest ../imgtool/ittest.py
 run glide glidetest.py
 run paste30k pastetest.py 30000
 if [ "${1:-}" != quick ]; then

@@ -315,6 +315,8 @@ void __fastcall__ r_picend(unsigned char n);
 void __fastcall__ r_imgbeg(unsigned v);         /* reu.s, OVERLAY6 : the shape text of slot code v & 255, the side v >> 8 */
 unsigned char r_imgget(void);                   /* its next piece -> outbuf, the length (0 : the end) */
 #define IMG_C    0x0A
+#define IIA(o) (((dpos)img_bank << 16) + (o))   /* an offset in the image store's REU bank (its raw area : + $200000) */
+static unsigned char rpic, rnop, rimg;          /* \pict group depth, \nonshppict / \shprslt depth, the last slot */
 #endif
 static unsigned char win_style;         /* style au debut de la fenetre */
 static dpos lines_before;               /* lignes avant la fenetre (estimation apres un saut) */
@@ -3068,6 +3070,19 @@ static void save_doc(void)
 }
 #endif
 
+#ifdef CMDMODE
+/* 26f-U (resident : called from the overlays and the commands) : an empty image store (a new document, an RTF / text opened, the start) : the slots from the first, the raw area
+   from 0, every slot header's state 0 (the REU keeps old ones : the image tool would count their raw data as used) */
+static void img_clear(void)
+{
+    static const unsigned char z = 0;
+    unsigned char k;
+    rimg = 0x1F;
+    rraw[0] = rraw[1] = rraw[2] = 0;
+    if (img_bank)
+        for (k = 0; k < 95; ++k) reu_move(0, (void *)&z, IIA(0x1F40UL) + ((dpos)k << 13), 1);
+}
+#endif
 #ifdef REU
 #pragma code-name (push, "OVERLAY8")
 #pragma rodata-name (push, "OVERLAY8")
@@ -3104,7 +3119,14 @@ static void new_doc_(void)
 #ifdef REU
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static void new_doc(void) { ovl_load(8); new_doc_(); }
+static void new_doc(void)
+{
+    ovl_load(8);
+    new_doc_();
+#ifdef CMDMODE
+    img_clear();                                /* 26f-U : the image store emptied too (also at the start) */
+#endif
+}
 #else
 #define new_doc new_doc_
 #endif
@@ -4765,7 +4787,6 @@ static unsigned rnum, rcp;                      /* rcp : \ansicpg (1250 : a Wind
 static unsigned char rstack[24], rstack2[24], rword[8];
 static unsigned char rcol, rhl, rctbl, rcn, rseen, rctab[32], rrgb[3];     /* szin (0 nincs, 1..8 : rpal+1), kiemeles, szintabla */
 #ifdef CMDMODE
-static unsigned char rpic, rnop, rimg;          /* \pict group depth, \nonshppict / \shprslt depth, the last slot */
 #endif
 
 static void r_flush(void)
@@ -5083,8 +5104,7 @@ static void load_rtf_a(void)
     rcur = remit = rdepth = rfirst = rst = rskip = rfull = rhex = rneg = rcol = rhl = rctbl = rcn = rseen = ral = 0;
 #ifdef CMDMODE
     rpic = rnop = 0;
-    rimg = 0x1F;                                /* a new document : the image slots from the first */
-    rraw[0] = rraw[1] = rraw[2] = 0;
+    img_clear();                                /* a new document : the image slots from the first */
 #endif
     rnewp = 1;
     ruc = 1;
@@ -6369,7 +6389,6 @@ static unsigned char fr_ui_(void)
 /* 26f-U Edit > Insert image... (the Upic's item 96) : the picture file raw into the next image slot (state 1 : the image tool
    decodes it) ; the document's file name and place stay. op 9 : before the chooser (the name, the place saved) ; then op = the
    chooser's answer (1 : a file). The chooser's title : the Upic leaves it in cr.title. Mailbox +$2F2 : the slot code, 0 cancelled, $FF not read. */
-#define IIA(o) (((dpos)img_bank << 16) + (o))
 static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n);
 static void ii_sv(unsigned char f)
 {

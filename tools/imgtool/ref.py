@@ -137,6 +137,8 @@ def c64_rgb(data):
 
 
 def any_rgb(data):
+    if data[:2] == b'\xff\xd8':
+        return jpeg_rgb(data)
     return c64_rgb(data) or png_rgb(data)
 
 
@@ -149,3 +151,242 @@ def to_image(ow, oh, data, scale=3):
             b = data[y * stride + (x >> 1)]
             im.putpixel((x, y), PAL[(b & 15) if not x & 1 else (b >> 4)])
     return im.resize((ow * scale, oh * scale), Image.NEAREST)
+
+
+# ---------------- JPEG (baseline) : the integer model of it.s (IJG "ifast" IDCT, 16-bit wrapping arithmetic) ----------------
+ZZ = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21,
+      28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61,
+      54, 47, 55, 62, 63]
+AAN = [16384, 22725, 21407, 19266, 16384, 12873, 8867, 4520, 22725, 31521, 29692, 26722, 22725, 17855, 12299, 6270,
+       21407, 29692, 27969, 25172, 21407, 16819, 11585, 5906, 19266, 26722, 25172, 22654, 19266, 15137, 10426, 5315,
+       16384, 22725, 21407, 19266, 16384, 12873, 8867, 4520, 12873, 17855, 16819, 15137, 12873, 10114, 6967, 3552,
+       8867, 12299, 11585, 10426, 8867, 6967, 4799, 2446, 4520, 6270, 5906, 5315, 4520, 3552, 2446, 1247]
+
+
+def s16(x):
+    x &= 0xFFFF
+    return x - 0x10000 if x & 0x8000 else x
+
+
+def _mc(x, c):
+    return s16((x * c) >> 8)
+
+
+def _idct1(v):
+    """one 8-point pass (jidctfst), every result 16 bits"""
+    t10 = s16(v[0] + v[4]); t11 = s16(v[0] - v[4])
+    t13 = s16(v[2] + v[6]); t12 = s16(_mc(s16(v[2] - v[6]), 362) - t13)
+    t0 = s16(t10 + t13); t3 = s16(t10 - t13); t1 = s16(t11 + t12); t2 = s16(t11 - t12)
+    z13 = s16(v[5] + v[3]); z10 = s16(v[5] - v[3]); z11 = s16(v[1] + v[7]); z12 = s16(v[1] - v[7])
+    t7 = s16(z11 + z13)
+    t11 = _mc(s16(z11 - z13), 362)
+    z5 = _mc(s16(z10 + z12), 473)
+    t10 = s16(_mc(z12, 277) - z5)
+    t12 = s16(z5 - _mc(z10, 669))
+    t6 = s16(t12 - t7); t5 = s16(t11 - t6); t4 = s16(t10 + t5)
+    return [s16(t0 + t7), s16(t1 + t6), s16(t2 + t5), s16(t3 - t4), s16(t3 + t4), s16(t2 - t5), s16(t1 - t6),
+            s16(t0 - t7)]
+
+
+def idct(blk):
+    ws = [0] * 64
+    for c in range(8):
+        o = _idct1([blk[r * 8 + c] for r in range(8)])
+        for r in range(8):
+            ws[r * 8 + c] = o[r]
+    out = [0] * 64
+    for r in range(8):
+        o = _idct1(ws[r * 8:r * 8 + 8])
+        for c in range(8):
+            out[r * 8 + c] = max(0, min(255, (o[c] >> 5) + 128))
+    return out
+
+
+CRR = [((c - 128) * 359 + 128) >> 8 for c in range(256)]
+CBB = [((c - 128) * 454 + 128) >> 8 for c in range(256)]
+CBG = [((c - 128) * 88 + 128) >> 8 for c in range(256)]
+CRG = [((c - 128) * 183 + 128) >> 8 for c in range(256)]
+
+
+def ycc(y, cb, cr):
+    cl = lambda v: max(0, min(255, v))
+    return cl(y + CRR[cr]), cl(y - CBG[cb] - CRG[cr]), cl(y + CBB[cb])
+
+
+class _Bits:
+    def __init__(self, d, p):
+        self.d, self.p, self.buf, self.n, self.mark = d, p, 0, 0, None
+
+    def byte(self):
+        if self.mark is not None or self.p >= len(self.d):
+            return 0
+        b = self.d[self.p]; self.p += 1
+        if b == 0xFF:
+            c = self.d[self.p] if self.p < len(self.d) else 0
+            if c == 0:
+                self.p += 1
+            else:
+                self.mark = c; self.p += 1
+                return 0
+        return b
+
+    def bit(self):
+        if self.n == 0:
+            self.buf, self.n = self.byte(), 8
+        self.n -= 1
+        return (self.buf >> self.n) & 1
+
+    def get(self, s):
+        v = 0
+        for _ in range(s):
+            v = v * 2 + self.bit()
+        return v
+
+    def restart(self):
+        self.n = 0
+        if self.mark is None:                      # (to the next marker)
+            while self.p < len(self.d) - 1 and not (self.d[self.p] == 0xFF and self.d[self.p + 1] not in (0, 0xFF)):
+                self.p += 1
+            self.p += 2
+        self.mark = None
+
+
+def _huff(bits, vals):
+    """canonical table : for each length 1..16 the bound (mincode + count) and vals index - mincode (low byte)"""
+    code, k, bound, delta = 0, 0, [], []
+    for l in range(16):
+        bound.append(code + bits[l]); delta.append((k - code) & 255)
+        k += bits[l]; code = (code + bits[l]) << 1
+    return bound, delta, vals
+
+
+def _dec(b, h):
+    bound, delta, vals = h
+    code = 0
+    for l in range(16):
+        code = code * 2 + b.bit()
+        if code < bound[l]:
+            return vals[(code + delta[l]) & 255]
+    return 0
+
+
+def _ext(v, s):
+    return v - (1 << s) + 1 if s and v < (1 << (s - 1)) else v
+
+
+def jpeg_rgb(data):
+    """-> (rgb rows, W, H) as it.s feeds its scaler (a big picture : one pixel per 8 x 8 block, DC only) ; None : not one it reads"""
+    d = data
+    if d[:2] != b'\xff\xd8':
+        return None
+    p, q, hts, comps, dri = 2, {}, {}, None, 0
+    while True:
+        while p < len(d) and d[p] != 0xFF:
+            p += 1
+        while p < len(d) and d[p] == 0xFF:
+            p += 1
+        if p >= len(d):
+            return None
+        m = d[p]; p += 1
+        if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
+            continue
+        if m == 0xD9:
+            return None
+        ln = d[p] << 8 | d[p + 1]; seg = d[p + 2:p + ln]; p += ln
+        if m in (0xC0, 0xC1):
+            if seg[0] != 8:
+                return None
+            H, W, nf = seg[1] << 8 | seg[2], seg[3] << 8 | seg[4], seg[5]
+            if nf not in (1, 3) or not W or not H:
+                return None
+            comps = [(seg[6 + i * 3], seg[7 + i * 3] >> 4, seg[7 + i * 3] & 15, seg[8 + i * 3]) for i in range(nf)]
+            if nf == 1:
+                comps = [(comps[0][0], 1, 1, comps[0][3])]
+            hm = max(c[1] for c in comps); vm = max(c[2] for c in comps)
+            for c in comps:
+                if c[1] not in (1, 2) or c[2] not in (1, 2) or hm // c[1] not in (1, 2) or hm % c[1] or vm // c[2] not in (1, 2) or vm % c[2]:
+                    return None
+        elif 0xC2 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+            return None
+        elif m == 0xDB:
+            i = 0
+            while i < len(seg):
+                if seg[i] >> 4:
+                    return None
+                q[seg[i] & 3] = list(seg[i + 1:i + 65]); i += 65
+        elif m == 0xC4:
+            i = 0
+            while i < len(seg):
+                tc, th = seg[i] >> 4, seg[i] & 3
+                bits = list(seg[i + 1:i + 17]); n = sum(bits)
+                hts[(tc, th)] = _huff(bits, list(seg[i + 17:i + 17 + n]) + [0] * (256 - n)); i += 17 + n
+        elif m == 0xDD:
+            dri = seg[0] << 8 | seg[1]
+        elif m == 0xDA:
+            if comps is None or seg[0] != len(comps):
+                return None
+            sel = {seg[1 + i * 2]: seg[2 + i * 2] for i in range(seg[0])}
+            break
+    hm = max(c[1] for c in comps); vm = max(c[2] for c in comps)
+    mx = (W + hm * 8 - 1) // (hm * 8); my = (H + vm * 8 - 1) // (vm * 8)
+    ow, oh = fit(W, H)
+    dc = W >= 8 * ow and H >= 8 * oh
+    qs = {t: [(v[k] * AAN[ZZ[k]] + 2048) >> 12 for k in range(64)] for t, v in q.items()}
+    b = _Bits(d, p)
+    pred = [0] * len(comps)
+    bs = 1 if dc else 8
+    planes = [[[0] * (mx * c[1] * bs) for _ in range(my * c[2] * bs)] for c in comps]
+    left = dri
+    for mr in range(my):
+        for mcx in range(mx):
+            if dri:
+                if not left:
+                    b.restart(); pred = [0] * len(comps); left = dri
+                left -= 1
+            for ci, (cid, ch, cv, tq) in enumerate(comps):
+                hd = hts.get((0, sel[cid] >> 4)); ha = hts.get((1, sel[cid] & 15))
+                if hd is None or ha is None or tq not in qs:
+                    return None
+                for by in range(cv):
+                    for bx in range(ch):
+                        blk = [0] * 64
+                        s = _dec(b, hd)
+                        pred[ci] = s16(pred[ci] + _ext(b.get(s), s))
+                        blk[0] = s16(pred[ci] * qs[tq][0])
+                        k = 1
+                        while k < 64:
+                            rs = _dec(b, ha); r, s = rs >> 4, rs & 15
+                            if s == 0:
+                                if r != 15:
+                                    break
+                                k += 16
+                                continue
+                            k += r
+                            v = _ext(b.get(s), s)
+                            if k < 64:
+                                blk[ZZ[k]] = s16(v * qs[tq][k])
+                            k += 1
+                        X = (mcx * ch + bx) * bs; Y = (mr * cv + by) * bs
+                        pl = planes[ci]
+                        if dc:
+                            pl[Y][X] = max(0, min(255, (blk[0] >> 5) + 128))
+                        else:
+                            o = idct(blk)
+                            for r in range(8):
+                                pl[Y + r][X:X + 8] = o[r * 8:r * 8 + 8]
+    if dc:
+        W2, H2 = (W + 7) // 8, (H + 7) // 8
+    else:
+        W2, H2 = W, H
+    sh = [(1 if hm // c[1] == 2 else 0, 1 if vm // c[2] == 2 else 0) for c in comps]
+    rows = []
+    for y in range(H2):
+        row = []
+        for x in range(W2):
+            yv = planes[0][y >> sh[0][1]][x >> sh[0][0]]
+            if len(comps) == 1:
+                row.append((yv, yv, yv))
+            else:
+                row.append(ycc(yv, planes[1][y >> sh[1][1]][x >> sh[1][0]], planes[2][y >> sh[2][1]][x >> sh[2][0]]))
+        rows.append(row)
+    return rows, W2, H2

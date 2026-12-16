@@ -539,7 +539,7 @@ _r_picend:
         .bss
 rimga:     .res 3                       ; the text's REU address, then bytes left (fetched together)
 rimgn:     .res 3
-rimgs:     .res 1                       ; the side : 0 left, 3 centred, 6 right
+rimgs:     .res 2                       ; the side : 0 left, 3 centred, 6 right ; (a scratch byte)
         .segment "OVERLAY6"
 ; A = the slot code ($20..), X = the side
 _r_imgbeg:
@@ -582,14 +582,26 @@ _r_imgbeg:
 
 ; the next piece -> outbuf ($0540) ; A = its length (0 : the end)
 _r_imgget:
-        ldx #128                        ; n = min(128, left)
+        ldx #128                        ; n = min(128, left, to the bank's end : the C64U REU does not carry into the bank)
         lda rimgn+1
         ora rimgn+2
         bne @n
         cpx rimgn
         bcc @n
         ldx rimgn
-@n:     txa
+@n:     lda rimga+1
+        cmp #$FF
+        bne @n2
+        lda rimga
+        beq @n2
+        eor #$FF                        ; $100 - low
+        clc
+        adc #1
+        stx rimgs+1
+        cmp rimgs+1
+        bcs @n2
+        tax
+@n2:    txa
         bne :+
         rts
 :       stx _reu_len

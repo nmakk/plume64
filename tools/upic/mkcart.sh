@@ -14,7 +14,7 @@ rm -f $ROOT/build/plumecmd-hu.prg                 # (never a stale classic : its
     || { grep -v "Warning" $ROOT/build/plumecmd-hu.log; echo "CLASSIC BUILD FAILED"; exit 1; }
 CLS=$ROOT/build/plumecmd-hu.prg
 ../imgtool/build.sh >/dev/null                   # 26f-U : the image tool (banks 21.., REU bank 3 $2000 ; at most 12 KB : $2000-$4FFF)
-rm -f $ROOT/build/cls/cls*.bin
+rm -f $ROOT/build/cls/cls*.bin $ROOT/build/cls/it*.bin
 python3 - <<PY
 body = open("$CLS", "rb").read()[2:]
 BANK = 0x2000
@@ -24,6 +24,9 @@ assert tp <= 48, "the image tool is over 12 KB"
 open("cls.inc", "w").write("CLS_BANK0 = 8\nCLS_PAGES = %d\nTOOL_BANK0 = 21\nTOOL_PAGES = %d\n" % ((len(body) + 255) // 256, tp))
 for k in range(0, len(body), BANK):
     open("$ROOT/build/cls/cls%d.bin" % (k // BANK), "wb").write(body[k:k + BANK])
+it = open("../imgtool/it.bin", "rb").read()      # (the image tool : banks 21, 22 ; icopy goes on into the next bank)
+open("$ROOT/build/cls/it0.bin", "wb").write(it[:BANK])
+open("$ROOT/build/cls/it1.bin", "wb").write(it[BANK:] or b"\0")
 print("classic image:", len(body), "bytes")
 PY
 UOPT="-D CRT $*" ./build.sh >/dev/null
@@ -37,5 +40,5 @@ for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); do
 for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
 cat fsmall.bin fnormal.bin > $ROOT/build/ufonts.bin
 python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26E-U HU" md \
-    20=$ROOT/build/ufonts.bin 21=../imgtool/it.bin 59=$ROOT/build/font-normal.bin 60=$ROOT/build/font-small.bin 61=$ROOT/build/sd.bin 62=$ROOT/build/led.bin 63=$ROOT/build/pr.bin $EXTRA
+    20=$ROOT/build/ufonts.bin 21=$ROOT/build/cls/it0.bin 22=$ROOT/build/cls/it1.bin 59=$ROOT/build/font-normal.bin 60=$ROOT/build/font-small.bin 61=$ROOT/build/sd.bin 62=$ROOT/build/led.bin 63=$ROOT/build/pr.bin $EXTRA
 ls -l $ROOT/build/plume-upic-hu.crt

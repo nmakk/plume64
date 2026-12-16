@@ -106,14 +106,16 @@ class Emu:
             rom = self.fonts_rom
             self.reu[ra:ra + n] = rom[c64 - 0x8000:c64 - 0x8000 + n].ljust(n, b'\0')
             return
-        if not fix and c64 + n <= 0x10000 and ra + n <= 0x1000000 and (not io_vis or c64 + n <= 0xD000 or c64 >= 0xE000):
+        if not fix and c64 + n <= 0x10000 and (ra & 0xFFFF) + n <= 0x10000 and (not io_vis or c64 + n <= 0xD000 or c64 >= 0xE000):
             if cmd & 3 == 0: self.reu[ra:ra + n] = self.mem.ram[c64:c64 + n]          # (plain RAM : a slice)
             elif cmd & 3 == 1: self.mem.ram[c64:c64 + n] = self.reu[ra:ra + n]
             return
+        bank = ra & 0xFF0000                    # (as the C64U : no carry into the bank byte, the address wraps in its bank)
         for i in range(n):
             ca = c64 if fix else (c64 + i) & 0xFFFF
-            if cmd & 3 == 0: self.reu[(ra + i) & 0xFFFFFF] = self.mem[ca]
-            elif cmd & 3 == 1: self.mem[ca] = self.reu[(ra + i) & 0xFFFFFF]
+            a = bank | ((ra + i) & 0xFFFF)
+            if cmd & 3 == 0: self.reu[a] = self.mem[ca]
+            elif cmd & 3 == 1: self.mem[ca] = self.reu[a]
     def step(self):
         m = self.mpu
         if m.pc == lbl['render']:              # the picture : skip its lines
