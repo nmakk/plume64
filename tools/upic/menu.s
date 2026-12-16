@@ -8,7 +8,8 @@ M_STYLE = 2
 M_COLOR = 3
 M_ALIGN = 4
 M_PRINT = 5
-M_HELP  = 6
+M_TABLE = 6                             ; 26f-U
+M_HELP  = 7
 MN_ROW  = 10
 MN_Y0   = 11
         .segment "OV_MENU"
@@ -281,7 +282,7 @@ mn_title:
         lda mn_names+1,x
         sta p0+1
         jmp mnu::utext
-mn_names: .word mt1, mt2, mt3, mt4, mt5, mt6, mt7
+mn_names: .word mt1, mt2, mt3, mt4, mt5, mt6, mt8, mt7
 mt1:    .byte "File", 0
 mt2:    .byte "Edit", 0
 mt3:    .byte "Style", 0
@@ -289,6 +290,7 @@ mt4:    .byte "Color", 0
 mt5:    .byte "Align", 0
 mt6:    .byte "Print", 0
 mt7:    .byte "?", 0
+mt8:    .byte "Table", 0
 
 ; item mn_i : background (white, or the theme colour when lit), mark, text, key name
 mn_item:
@@ -955,7 +957,10 @@ do_menu:
         sta mn_j+1
         lda mn_ch
         jmp (mn_j)
-mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_help
+mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_table, cm_help
+cm_table:                               ; 26f-U : the table commands (OV_TB2)
+        ocall OV_TB2, tbl_cmd
+        rts
 cm_print:
         ora #$50                        ; (straight to the command : the File menu's renumbering is not for it)
         ocall OV_FILE, file_cmd
@@ -995,30 +1000,9 @@ cm_edit:
         ocall OV_ED, handle_pet
         rts
 ek_tab: .byte $94, $13, $09, $FB, $F9
-cm_style:
-        cmp #4
-        bcs @s4
-        tax                             ; plain, bold, italic, underline
-        lda st_bits,x
-        jmp @ap
-@s4:    cmp #4
-        bne @s5
-        lda #$80
-        bne @ap
-@s5:    cmp #5
-        bne @s6
-        lda #$20
-@ap:    ocall OV_STY, apply_style_a
+cm_style:                               ; (26f-U : the commands in OV_STY, the room here for the Table menu)
+        ocall OV_STY, style_cmd
         rts
-@s6:    cmp #6
-        bne @s7
-        ocall OV_STY, theme_next
-        rts
-@s7:    cmp #7
-        bne @x
-        ocall OV_STY, font_toggle
-@x:     rts
-st_bits: .byte 0, 1, 2, 4
 cm_color:
         ora #$40
         ocall OV_STY, apply_style_a
@@ -1026,34 +1010,12 @@ cm_color:
 cm_align:
         ocall OV_STY, set_align_a
         rts
-cm_help:
-        cmp #4                          ; Screen position : the keys
-        bne @h0
-        lda #MSG_POS
-        ocall OV_DLG, dlg_show
+cm_help:                                ; (26f-U : in OV_UI)
+        ocall OV_UI, help_cmd
         rts
-@h0:    cmp #0
-        bne @h1
-        lda #MSG_ABOUT
-        ocall OV_DLG, dlg_show
-        rts
-@h1:    cmp #1
-        bne @h2
-        lda hun_on
-        eor #1
-        sta hun_on
-        uidirty UI_STAT
-        rts
-@h2:    cmp #2                          ; Key click : on / off (a click when it comes on)
-        bne @x
-        lda snd_off
-        eor #1
-        sta snd_off
-        ocall OV_ED, key_click
-@x:     rts
 
 ; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
-mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_help
+mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_table, ml_help
 MFBUF   = $CF00                         ; the File list with the recent files (OV_FILE builds it ; above this overlay)
 ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
           .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
@@ -1065,6 +1027,8 @@ ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTR
           .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
 ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
 ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
+ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
+          .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, $FF
 ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, "Screen position...", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0

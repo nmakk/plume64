@@ -1278,3 +1278,27 @@ as_need: .word 0
 as_se:  .word 0
 as_w:   .word 0
         .segment "CODE"
+        .segment "OV_STY"
+style_cmd:                              ; (26f-U : from menu.s cm_style)
+        cmp #4
+        bcs @s4
+        tax                             ; plain, bold, italic, underline
+        lda sc_bits,x
+        jmp @ap
+@s4:    cmp #4
+        bne @s5
+        lda #$80
+        bne @ap
+@s5:    cmp #5
+        bne @s6
+        lda #$20
+@ap:    jmp apply_style_a
+@s6:    cmp #6
+        bne @s7
+        jmp theme_next
+@s7:    cmp #7
+        bne @x
+        jmp font_toggle
+@x:     rts
+sc_bits: .byte 0, 1, 2, 4
+        .segment "CODE"

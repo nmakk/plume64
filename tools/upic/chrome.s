@@ -210,7 +210,7 @@ frame_list:
         .byte 0
 
 ; ---------------- menu bar ----------------
-MENUS   = 7
+MENUS   = 8
 draw_menubar:
         jsr use_ufont
         lda #C_BLACK
@@ -275,7 +275,7 @@ draw_menubar:
         lda #0
         sta g_st
         rts
-menu_names: .word s_m1, s_m2, s_m3, s_m4, s_m5, s_m6, s_m7
+menu_names: .word s_m1, s_m2, s_m3, s_m4, s_m5, s_m6, s_m8, s_m7
 
 ; ---------------- title bar : document name, '*' when changed ----------------
 draw_title:
@@ -932,5 +932,33 @@ mul16x8:
         bne @l
         mvw r0, v_t
         rts
+
+        .segment "CODE"
+        .segment "OV_UI"
+help_cmd:                               ; (26f-U : from menu.s cm_help)
+        cmp #4                          ; Screen position : the keys
+        bne @h0
+        lda #MSG_POS
+        ocall OV_DLG, dlg_show
+        rts
+@h0:    cmp #0
+        bne @h1
+        lda #MSG_ABOUT
+        ocall OV_DLG, dlg_show
+        rts
+@h1:    cmp #1
+        bne @h2
+        lda hun_on
+        eor #1
+        sta hun_on
+        uidirty UI_STAT
+        rts
+@h2:    cmp #2                          ; Key click : on / off (a click when it comes on)
+        bne @x
+        lda snd_off
+        eor #1
+        sta snd_off
+        ocall OV_ED, key_click
+@x:     rts
 
         .segment "CODE"

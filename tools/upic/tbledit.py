@@ -145,5 +145,78 @@ key('i', 'CTRL', 'LSHIFT')
 check('Shift+Tab : back to the last cell above', w('cursor') == t.index(b'Size'), (w('cursor'), t.index(b'Size')))
 at(t.index(b'Colour') + 2); key('RET')
 check('Return in a cell : down, no new paragraph', txt() == t and w('cursor') > t.index(b'Colour') + 10, w('cursor'))
+def menu(m, i):                                     # RUN/STOP, m menus to the right, i items down, RETURN
+    ram[L['m_x']] = 40; ram[L['m_x'] + 1] = 0; ram[L['m_y']] = 250
+    e.press([K['STOP']]); e.run_frames(4)
+    for _ in range(m):
+        e.press([K['RIGHT']]); e.run_frames(2)
+    for _ in range(i):
+        e.press([K['DOWN']]); e.run_frames(2)
+    e.press([K['RET']]); e.run_frames(30)
+t = txt()
+at(t.index(b'After.') + 6)                          # the end of the last paragraph
+menu(6, 0)                                          # Table > Insert table...
+e.press([K['RIGHT']]); e.run_frames(8)             # 4 columns
+e.press([K['DOWN']]); e.run_frames(8)              # 3 rows
+e.snapshot('/tmp/tbldlg.png', 1)
+e.press([K['RET']]); e.run_frames(40)
+t2 = txt()
+new = t2[len(t):]
+w4 = bytes([0x20 + 76 // 4])
+want = b'\r' + (B + b'$' + w4 * 4 + b'\r') + (C * 4 + b'\r' + B + b'$' + w4 * 4 + b'\r') * 3
+check('Insert table : 4 columns, 3 rows after the text', t2 == t[:-1] + want + b'\r', (t2[len(t) - 10:]))
+check('the cursor in the first cell', t2[w('cursor') - 1] == C[0] and t2[w('cursor') - 2] == 13, w('cursor'))
+def rows_cols(t):                                   # the last table : (rows, columns of its first border)
+    ls = t.split(b'\r'); i = len(ls) - 1
+    while i >= 0 and not ls[i].startswith(B): i -= 1
+    j = i
+    while j - 1 >= 0 and (ls[j - 1].startswith(B) or ls[j - 1].startswith(C)): j -= 1
+    tl = ls[j:i + 1]
+    return sum(1 for l in tl if l.startswith(B)) - 1, tl[0][1] - 0x20, tl
+t_before = t                                        # (the document before Insert table)
+typ('x')
+menu(6, 2)                                          # Insert row below
+r, c, tl = rows_cols(txt())
+check('Insert row below : 4 rows', r == 4, (r, tl))
+menu(6, 1)                                          # Insert row above
+check('Insert row above : 5 rows', rows_cols(txt())[0] == 5)
+menu(6, 3)                                          # Delete row
+check('Delete row : 4 rows', rows_cols(txt())[0] == 4)
+menu(6, 5)                                          # Insert column right
+r, c, tl = rows_cols(txt())
+check('Insert column right : 5 columns, equal widths', c == 5 and tl[0][2:7] == bytes([0x20 + 76 // 5]) * 5 and all(l.count(C) == 5 for l in tl if l.startswith(C)), tl[:3])
+menu(6, 6)                                          # Delete column
+r, c, tl = rows_cols(txt())
+check('Delete column : 4 columns', c == 4 and all(l.count(C) == 4 for l in tl if l.startswith(C)), tl[:3])
+check('the cell text kept', b'x' in b''.join(tl), tl[:4])
+t3 = txt()
+setw('anchor', 0); setw('cursor', 8); call(L['cursor_moved']); e.run_frames(3)   # 'Before.' and its CR selected
+menu(1, 3)                                          # Edit > Copy
+x0 = t3.rindex(b'\xbfx') + 2
+at(x0)
+menu(1, 4)                                          # Edit > Paste : into the cell
+t4 = txt()
+r, c, tl = rows_cols(t4)
+check('Paste in a cell : the CR a space, in the cell', b'xBefore. ' in tl[1] and tl[1].count(C) == 4, tl[1])
+at(x0)
+t5 = txt()
+menu(1, 12)                                         # Edit > Insert image... : not in a table
+e.press([K['RET']]); e.run_frames(20)
+check('Insert image in a table : refused', txt() == t5)
+menu(6, 7)                                          # Delete table
+t6 = txt()
+check('Delete table : the text around it stays', t6.endswith(b'After.\r\r') and B not in t6[t6.index(b'After.'):], t6[-20:])
+for nc in (2, 1):                                   # 2 and 1 columns : the whole width (76 units, the right edge at x 312)
+    at(txt().rindex(b'After.') + 6)
+    menu(6, 0)
+    for _ in range(4 - nc):
+        e.press([K['RIGHT'], K['LSHIFT']]); e.run_frames(8)
+    e.press([K['RET']]); e.run_frames(40)
+    r, c, tl = rows_cols(txt())
+    call(L['cur_geom'])
+    n = ram[L['tc_n']]
+    edge = ram[L['tc_el'] + n] | ram[L['tc_eh'] + n] << 8
+    check('%d columns : widths %d, the right edge at 312' % (nc, 76 // nc), c == nc and tl[0][2:2 + nc] == bytes([0x20 + 76 // nc]) * nc and edge == 312, (c, tl[0], edge))
+    menu(6, 7)                                      # (deleted again)
 print('failures:', fails)
 sys.exit(1 if fails else 0)

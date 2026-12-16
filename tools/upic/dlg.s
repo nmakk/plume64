@@ -109,6 +109,8 @@ dlg_msg:
         ldx kq_h
         cpx kq_t
         beq @ms
+        lda KEYQ+16,x                   ; (the modifiers : the table dialog's Shift)
+        sta dg_km
         lda KEYQ,x
         inx
         pha
@@ -124,7 +126,10 @@ dlg_msg:
         beq @yes
         cmp #39
         beq @no
-        jmp @l
+        ldy dg_kh                       ; (26f-U : the table dialog : its keys)
+        beq :+
+        jsr tbl_dk
+:       jmp @l
 @ms:    lda m_btn
         cmp dg_btn
         beq @l
@@ -166,6 +171,94 @@ dlg_msg:
         lda #$91
         jsr dg_cols
         jmp ptr_show
+
+; ---------------- 26f-U : Insert table (tb_nc columns 1..10, tb_nr rows 1..30 ; dm_res 1 : insert) ----------------
+tbl_dlg:
+        jsr td_str
+        ldw dm_t, st_tins
+        ldw dm_1, st_tc
+        ldw dm_2, st_tr
+        ldw dm_3, st_th
+        lda #1
+        sta dm_yn
+        sta dg_kh
+        jsr dlg_msg
+        lda #0
+        sta dg_kh
+        rts
+; a key (A : the matrix index ; dg_km : Shift) : RIGHT / LEFT the columns, DOWN / UP the rows
+tbl_dk: ldx #0
+        cmp #2
+        beq @c
+        cmp #7
+        beq :+
+        rts
+:       inx
+@c:     lda dg_km
+        and #1
+        bne @dec
+        lda tb_nc,x
+        cmp td_max,x
+        bcs @x
+        inc tb_nc,x
+        bne @d
+@dec:   lda tb_nc,x
+        cmp #2
+        bcc @x
+        dec tb_nc,x
+@d:     jsr td_str
+        jsr ptr_hide
+        ldw r0, DX+8
+        ldw r1, DW-16
+        lda #DY+16
+        sta t1
+        lda #23
+        sta t2
+        lda #C_LGRY
+        jsr dlu::box
+        jsr dlu::use_ufont
+        lda #C_BLACK
+        jsr pen
+        lda #0
+        sta g_st
+        ldw g_x, DX+10
+        lda #DY+18
+        sta t1
+        ldw p0, st_tc
+        jsr dlu::utext
+        ldw g_x, DX+10
+        lda #DY+29
+        sta t1
+        ldw p0, st_tr
+        jsr dlu::utext
+        jsr dlu::font_restore
+        jsr ptr_show
+@x:     rts
+td_max: .byte 10, 30
+; the two numbers into the lines (2 digits, a leading space)
+td_str: lda tb_nc
+        ldx #10
+        jsr td_n
+        lda tb_nr
+        ldx #10+st_tr-st_tc
+td_n:   ldy #' '
+        cmp #10
+        bcc :+
+        ldy #'0'
+:       cmp #10
+        bcc :+
+        iny
+        sbc #10
+        bcs :-
+:       pha
+        tya
+        sta st_tc,x
+        pla
+        ora #'0'
+        sta st_tc+1,x
+        rts
+dg_kh:  .byte 0
+dg_km:  .byte 0
 
 ; a black frame round r0 / r1 / t1 / t2
 dg_frame:
@@ -320,6 +413,7 @@ MSG_POS   = 126
 MSG_NOIMG = 135
 MSG_BADIMG = 144
 MSG_CELL  = 153
+MSG_TIMG  = 162
 dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
         .word st_undo, st_nundo, 0, 0
@@ -356,12 +450,19 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_tbl, st_cfl, 0, 0
         .byte 0
+        .word st_tbl, st_tim, 0, 0
+        .byte 0
 st_img:   .byte "Insert image", 0
 st_ni1:   .byte "Images need a 16 MB REU.", 0
 st_bi1:   .byte "The picture cannot be read.", 0
 st_bi2:   .byte "PNG, JPEG, Koala, Art Studio", 0
 st_tbl:   .byte "Table", 0
+st_tins:  .byte "Insert table", 0
+st_tc:    .byte "Columns:   3   (LEFT / RIGHT)", 0
+st_tr:    .byte "Rows:      2   (UP / DOWN)", 0
+st_th:    .byte "RETURN : insert", 0
 st_cfl:   .byte "Cell full (5 lines).", 0
+st_tim:   .byte "No pictures in a table.", 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0
 st_bd2:   .byte "Delete anyway?", 0

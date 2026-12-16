@@ -92,7 +92,6 @@ sl_nc:  .res 2
 idle:   .res 1
 kn_h:   .res 1
 kn_y:   .res 1
-pa_x:   .res 2
 act:    .res 1
 hun_on: .res 1
 overwrite: .res 1
@@ -107,8 +106,8 @@ fr_n2:  .res 2
 has_cls: .res 1
 reu_banks: .res 1
 ; chrome
-menu_x: .res 8
-menu_xh: .res 8
+menu_x: .res 9
+menu_xh: .res 9
 ui_dirty: .res 1
 ovl_cur: .res 1
 ch_p:   .res 2

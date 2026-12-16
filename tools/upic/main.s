@@ -515,7 +515,16 @@ restore_key:
         and #1
 ; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
 edit_cmd:
-        asl
+        cmp #4                          ; (26f-U : Paste in a table : into the cell, OV_TB2)
+        bne @np
+        pha
+        jsr tb_curt
+        bne @nt
+        pla
+        ocall OV_TB2, tbl_paste
+        rts
+@nt:    pla
+@np:    asl
         tax
         lda #OV_DOC2
         cpx #4
@@ -1411,6 +1420,7 @@ s_m4:   .byte "Color", 0
 s_m5:   .byte "Align", 0
 s_m6:   .byte "Print", 0
 s_m7:   .byte "?", 0
+s_m8:   .byte "Table", 0
 s_plum: .byte "Plum", 0
 s_e:    .byte "E", 0
 s_star: .byte "*", 0

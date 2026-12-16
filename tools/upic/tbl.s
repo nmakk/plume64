@@ -120,14 +120,18 @@ tbl_geom:
         lda #>TB_X0
         sta tc_eh
         ldx #0
-@e:     lda tc_wd,x
+@e:     lda #0                          ; (4 w : up to 304, 16 bit)
+        sta tc_w
+        lda tc_wd,x
         asl a
+        rol tc_w
         asl a
+        rol tc_w
         clc
         adc tc_el,x
         sta tc_el+1,x
         lda tc_eh,x
-        adc #0
+        adc tc_w
         sta tc_eh+1,x
         inx
         cpx tc_n
@@ -313,6 +317,10 @@ tbh_post:
         ocall OV_TBL, tbl_fix
 @x:     rts
 tb_dirty: .byte 0
+tb_ins: .byte 0                         ; the bytes just put into a cell (typed : 1, pasted : n) : a full cell takes them back
+pa_x:   .word 0                         ; (pos_at's x : from vars.inc, the room there for the 8th menu)
+tb_nc:  .byte 3                         ; the Insert table dialog : columns, rows
+tb_nr:  .byte 2
 ; the hooks : the table code in OV_TBL
 tbh_cur:                                ; cur_geom on a content line : cur_cx, cur_cw, X = the line
         ocall OV_TBL, tbl_cur
@@ -677,7 +685,13 @@ tbl_key:
         sta key
         clc
         rts
-@t:     cmp #$09                        ; Tab : the next cell (Shift : the previous one)
+@t:     cmp #$F9                        ; Insert image : not in a table
+        bne @t2
+        lda #MSG_TIMG
+        ocall OV_DLG, dlg_show
+        sec
+        rts
+@t2:    cmp #$09                        ; Tab : the next cell (Shift : the previous one)
         bne @d
         lda key_m
         and #1
@@ -716,7 +730,12 @@ tbl_key:
         bcs @x
 @pr:    jsr tk_sel
         bcs @no
-@dirty: lda #1
+        lda #1
+        sta tb_ins
+        bne @dt
+@dirty: lda #0
+        sta tb_ins
+@dt:    lda #1
         sta tb_dirty
 @x:     clc
         rts
@@ -1016,12 +1035,19 @@ tf_put: ldy #0
 ; the lines of cell tf_c : tf_kc (1..9), breaks tf_bk (offsets in CTB, lo / hi), index tf_c * 10 + j
 tf_wrapc:
         ldx tf_c
-        lda tc_wd,x                     ; inner width = 4 w - 6
+        lda #0                          ; inner width = 4 w - 6 (16 bit)
+        sta tf_in+1
+        lda tc_wd,x
         asl a
+        rol tf_in+1
         asl a
+        rol tf_in+1
         sec
         sbc #6
         sta tf_in
+        bcs :+
+        dec tf_in+1
+:
         lda tf_c
         asl a
         sta tf_bi
@@ -1087,12 +1113,14 @@ tf_wrapc:
         lda tf_i+1
         cmp tf_s+1
         beq @fit
-:       lda tf_x
+:       lda tf_x                        ; x + w > inner : break
         clc
         adc tf_w
         tax
         lda tf_x+1
         adc #0
+        cmp tf_in+1
+        bcc @fit
         bne @brk
         cpx tf_in
         beq @fit
@@ -1474,18 +1502,22 @@ tf_out: pha
         rts
 ; the cell would need a 6th line : the typed character goes, "Cell full"
 tf_full:
-        lda tk_k
-        cmp #$20
-        bcc @x
-        cmp #$14
+        lda tb_ins                      ; (a deletion never fills a cell)
         beq @x
         mvw rp_b, cursor
-        mvw rp_a, cursor
-        decw rp_a
+        sec
+        lda cursor
+        sbc tb_ins
+        sta rp_a
+        sta cursor
+        lda cursor+1
+        sbc #0
+        sta rp_a+1
+        sta cursor+1
         lda #0
         sta rp_n
+        sta tb_ins
         jsr replace
-        decw cursor
         jsr cursor_moved
         lda #MSG_CELL
         ocall OV_DLG, dlg_show
@@ -1504,7 +1536,7 @@ tf_k:   .byte 0
 tf_K:   .byte 0
 tf_K0:  .byte 0
 tf_len: .word 0
-tf_in:  .byte 0
+tf_in:  .word 0
 tf_bi:  .byte 0
 tf_j:   .byte 0
 tf_x:   .word 0
@@ -1538,4 +1570,624 @@ tu_c:   .byte 0
 tu_k:   .byte 0
 tu_w:   .byte 0
 tu_l:   .byte 0
+        .segment "CODE"
+
+; ======================================================================================
+; OV_TB2 : the Table menu (step 3) : A = the item
+; ======================================================================================
+        .segment "OV_TB2"
+tbl_cmd:
+        sta tb_it
+        cmp #0
+        bne :+
+        jmp ti_ins
+:       jsr tb_curt                     ; the rest : only inside a table
+        beq :+
+        rts
+:       jsr tb_rowof                    ; the cursor's row : its border lines tb_ba, tb_bb ; the table tb_t0 .. tb_t1
+        bcc :+
+        lda #MSG_FAR                    ; (the row's border out of the window)
+        ocall OV_DLG, dlg_show
+        rts
+:       ldx tb_ba
+        jsr tbl_geom                    ; (tc_n, the widths)
+        lda tb_it
+        cmp #3
+        bcs :+
+        jmp ti_row                      ; 1, 2 : a row above / below
+:       bne :+
+        jmp td_row                      ; 3 : delete the row
+:       cmp #7
+        bne :+
+        jmp td_tab                      ; 7 : delete the table
+:       jmp tc_col                      ; 4, 5, 6 : columns
+
+; Insert table : the dialog, then border + (content + border) x rows at the cursor (a new paragraph : a CR first
+; when the cursor is inside one) ; the cursor in the first cell
+ti_ins: jsr tb_curt                     ; (not inside a table)
+        bne :+
+        rts
+:       ocall OV_DLG, tbl_dlg
+        lda dm_res
+        bne :+
+        rts
+:       lda #0
+        sta tb_n
+        sta tb_n+1
+        lda cursor                      ; inside a paragraph : a CR first
+        ora cursor+1
+        beq @nc
+        mvw r0, cursor
+        decw r0
+        jsr tget
+        cmp #13
+        beq @nc
+        lda #13
+        jsr tb_out
+@nc:    lda tb_n                        ; the first cell : after the border line and the first $BF
+        clc
+        adc tb_nc
+        adc #4
+        sta tb_cur
+        lda #0                          ; w = 76 / n
+        sta tb_w
+        lda #76
+@dv:    cmp tb_nc
+        bcc :+
+        sbc tb_nc
+        inc tb_w
+        bne @dv
+:       jsr tb_bord
+        lda tb_nr
+        sta tb_k
+@r:     ldx tb_nc
+@c:     lda #TB_CELL
+        jsr tb_out
+        dex
+        bne @c
+        lda #13
+        jsr tb_out
+        jsr tb_bord
+        dec tb_k
+        bne @r
+        mvw rp_a, cursor                ; insert
+        ldw rp_src, TB
+        mvw tb_m, tb_n
+        jsr tb_put
+        lda cursor
+        clc
+        adc tb_cur
+        sta cursor
+        bcc :+
+        inc cursor+1
+:       jmp cursor_moved
+; a border line : $BE, n, n widths, CR
+tb_bord:
+        lda #TB_BORD
+        jsr tb_out
+        lda tb_nc
+        ora #$20
+        jsr tb_out
+        ldx tb_nc
+@w:     lda tb_w
+        clc
+        adc #$20
+        jsr tb_out
+        dex
+        bne @w
+        lda #13
+        jmp tb_out
+; A -> TB + tb_n (keeps X)
+tb_out: stx tb_xs
+        pha
+        lda #<TB
+        clc
+        adc tb_n
+        sta p1
+        lda #>TB
+        adc tb_n+1
+        sta p1+1
+        pla
+        ldy #0
+        sta (p1),y
+        incw tb_n
+        ldx tb_xs
+        rts
+; insert tb_m bytes from rp_src at rp_a (255 a time, one journal block each)
+tb_put: mvw rp_b, rp_a
+@ch:    lda tb_m+1
+        bne @255
+        lda tb_m
+        bne :+
+        rts
+:       jmp :+
+@255:   lda #255
+:       sta rp_n
+        lda #2
+        sta jr_blk
+        jsr replace
+        lda #0
+        sta jr_blk
+        sec
+        lda tb_m
+        sbc rp_n
+        sta tb_m
+        bcs :+
+        dec tb_m+1
+:       clc
+        lda rp_a
+        adc rp_n
+        sta rp_a
+        sta rp_b
+        bcc :+
+        inc rp_a+1
+:       lda rp_a+1
+        sta rp_b+1
+        clc
+        lda rp_src
+        adc rp_n
+        sta rp_src
+        bcc @ch
+        inc rp_src+1
+        jmp @ch
+
+; the cursor's row and table : tb_ba / tb_bb the border lines above / below the row, tb_t0 / tb_t1 the table's lines
+tb_rowof:
+        mvw r0, cursor
+        jsr line_of
+@u:     txa                             ; up to the border above (C = 1 : not in the window)
+        beq @no
+        dex
+        jsr tb_isb
+        bne @u
+        stx tb_ba
+@d:     inx                             ; down to the border below
+        cpx nlines
+        bcs @no
+        jsr tb_isb
+        bne @d
+        stx tb_bb
+        ldx tb_ba                       ; the table : up while table lines
+@tu:    stx tb_t0
+        dex
+        cpx #$FF
+        beq @td
+        jsr tb_istab
+        beq @tu
+@td:    ldx tb_bb
+@tl:    stx tb_t1
+        inx
+        cpx nlines
+        bcs @x
+        jsr tb_istab
+        beq @tl
+@x:     clc
+        rts
+@no:    sec
+        rts
+; X = a line -> Z = 1 : a table line (border or content)
+tb_istab:
+        jsr tb_first
+        cmp #TB_BORD
+        beq @y
+        cmp #TB_CELL
+@y:     rts
+; X = a line -> tb_p (its start : LSL, or doclen past the last line)
+tb_lp:  lda LSL,x
+        sta tb_p
+        lda LSH,x
+        sta tb_p+1
+        cpx nlines
+        bcc :+
+        mvw tb_p, doclen
+:       rts
+
+; Insert row above / below : a border line and an empty content line, at the border above / below the row
+ti_row: ldx tb_ba
+        lda tb_it
+        cmp #1
+        beq :+
+        ldx tb_bb
+:       jsr tb_lp
+        lda #0
+        sta tb_n
+        sta tb_n+1
+        lda tc_n
+        sta tb_nc
+        jsr tb_cw                       ; (the widths : as they are)
+        jsr tb_bord
+        ldx tc_n
+@c:     lda #TB_CELL
+        jsr tb_out
+        dex
+        bne @c
+        lda #13
+        jsr tb_out
+        mvw rp_a, tb_p
+        ldw rp_src, TB
+        mvw tb_m, tb_n
+        jsr tb_put
+        lda tb_p                        ; the cursor : the new row's first cell
+        clc
+        adc tc_n
+        adc #4
+        sta cursor
+        lda tb_p+1
+        adc #0
+        sta cursor+1
+        jmp cursor_moved
+; tb_w : the widths as a table's (equal : tc_wd[0])
+tb_cw:  lda tc_wd
+        sta tb_w
+        rts
+
+; Delete row : the border above and the content lines (the only row : the table)
+td_row: lda tb_bb                       ; one row : bb is the table's last line and ba its first
+        cmp tb_t1
+        bne @r
+        lda tb_ba
+        cmp tb_t0
+        bne @r
+        jmp td_tab
+@r:     ldx tb_ba
+        jsr tb_lp
+        mvw rp_a, tb_p
+        ldx tb_bb
+        jsr tb_lp
+        mvw rp_b, tb_p
+        jmp td_go
+; Delete table : its lines
+td_tab: ldx tb_t0
+        jsr tb_lp
+        mvw rp_a, tb_p
+        ldx tb_t1
+        inx
+        jsr tb_lp
+        mvw rp_b, tb_p
+td_go:  lda #0
+        sta rp_n
+        lda #2
+        sta jr_blk
+        jsr replace
+        lda #0
+        sta jr_blk
+        mvw cursor, rp_a                ; the cursor : there, set right (a border : the next cell)
+        mvw r0, rp_a
+        jsr canonical
+        mvw cursor, r0
+        jsr clear_selection
+        jmp cursor_moved
+
+; Insert column left / right, delete column : the whole table rewritten (equal widths), every row rewrapped
+tc_col: lda tb_t0                       ; the whole table in the window
+        bne :+
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        bne @far
+:       ldx tb_t1
+        inx
+        cpx nlines
+        bcc :+
+        lda suf_len
+        ora suf_len+1
+        ora suf_len+2
+        bne @far
+:       mvw r0, cursor                  ; the cursor's cell (its index), its row (borders above it in the table)
+        jsr line_of
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta tb_cc
+@cc:    lda r0
+        cmp cursor
+        lda r0+1
+        sbc cursor+1
+        bcs @cd
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inc tb_cc
+:       incw r0
+        jmp @cc
+@far:   lda #MSG_FAR
+        ocall OV_DLG, dlg_show
+        rts
+@cd:    lda #0                          ; the row : the border lines above its own in the table
+        sta tb_rw
+        ldx tb_t0
+@rc:    cpx tb_ba
+        beq @rd
+        jsr tb_isb
+        bne :+
+        inc tb_rw
+:       inx
+        bne @rc
+@rd:
+        ldx tc_n                        ; the new count and the column : insert at c (left) / c + 1 (right), delete c
+        lda tb_it
+        cmp #6
+        beq @dl
+        cpx #10
+        bcc :+
+        rts
+:       inx
+        lda tb_cc
+        ldy tb_it
+        cpy #5
+        bne :+
+        clc
+        adc #1
+:       sta tb_col
+        jmp @nn
+@dl:    cpx #2
+        bcs :+
+        jmp td_tab
+:       dex
+        lda tb_cc
+        sta tb_col
+@nn:    stx tb_nc
+        lda #0                          ; w = 76 / n
+        sta tb_w
+        lda #76
+@dv:    cmp tb_nc
+        bcc :+
+        sbc tb_nc
+        inc tb_w
+        bne @dv
+:       lda #0                          ; the new table into TB
+        sta tb_n
+        sta tb_n+1
+        lda tb_t0
+        sta tb_l
+@ln:    ldx tb_l
+        jsr tb_first
+        cmp #TB_BORD
+        bne @ct
+        jsr tb_bord
+        jmp @nx
+@ct:    lda LSL,x                       ; a content line : its pieces, one more (empty) / one less
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #0
+        sta tb_k
+@pc:    jsr tget
+        cmp #13
+        beq @pe
+        cmp #TB_CELL
+        bne @ch
+        lda tb_it                       ; a cell starts : tb_k
+        cmp #6
+        beq @dc
+        lda tb_k                        ; insert : before cell col an empty one
+        cmp tb_col
+        bne :+
+        lda #TB_CELL
+        jsr tb_out
+:       lda #TB_CELL
+        jsr tb_out
+        inc tb_k
+        jmp @nb
+@dc:    lda tb_k                        ; delete : cell col's $BF and text dropped
+        inc tb_k
+        cmp tb_col
+        bne :+
+        lda #1
+        sta tb_dr
+        jmp @nb
+:       lda #0
+        sta tb_dr
+        lda #TB_CELL
+        jsr tb_out
+        jmp @nb
+@ch:    lda tb_it
+        cmp #6
+        bne @cw
+        lda tb_dr
+        bne @nb
+@cw:    jsr tget
+        jsr tb_out
+@nb:    incw r0
+        jmp @pc
+@pe:    lda tb_it                       ; the line's end : insert at the end (right of the last)
+        cmp #6
+        beq :+
+        lda tb_k
+        cmp tb_col
+        bne :+
+        lda #TB_CELL
+        jsr tb_out
+:       lda #13
+        jsr tb_out
+@nx:    inc tb_l
+        lda tb_l
+        cmp tb_t1
+        beq :+
+        bcs @rp
+:       jmp @ln
+@rp:    ldx tb_t0                       ; replace the table : the old one goes, the new one in
+        jsr tb_lp
+        mvw rp_a, tb_p
+        ldx tb_t1
+        inx
+        jsr tb_lp
+        mvw rp_b, tb_p
+        mvw tb_a0, rp_a
+        lda #0
+        sta rp_n
+        lda #2
+        sta jr_blk
+        jsr replace
+        mvw rp_a, tb_a0
+        ldw rp_src, TB
+        mvw tb_m, tb_n
+        jsr tb_put
+        mvw r0, tb_a0                   ; every row rewrapped : the cursor into each content line in turn
+        jsr line_of
+        stx tb_l
+@rw:    ldx tb_l
+        cpx nlines
+        bcs @fin
+        jsr tb_istab
+        bne @fin
+        jsr tb_isc
+        bne @rn
+        lda LSL,x
+        clc
+        adc #1
+        sta cursor
+        lda LSH,x
+        adc #0
+        sta cursor+1
+        lda #0
+        sta tb_ins
+        ocall OV_TBL, tbl_fix
+        mvw r0, cursor                  ; to the row's border below
+        jsr line_of
+@rb:    inx
+        jsr tb_isb
+        bne @rb
+        stx tb_l
+        jmp @rw
+@rn:    inc tb_l
+        jmp @rw
+@fin:   mvw r0, tb_a0                   ; the cursor : the row it was in, the column's cell
+        jsr line_of
+        lda tb_rw
+        sta tb_k
+@fr:    jsr tb_isb                      ; (the row's border : the tb_rw-th, counted from 0)
+        bne @fn
+        lda tb_k
+        beq @fo
+        dec tb_k
+@fn:    inx
+        cpx nlines
+        bcc @fr
+        rts
+@fo:    inx                             ; the row's first content line
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda tb_col
+        cmp tb_nc
+        bcc :+
+        lda tb_nc
+        sec
+        sbc #1
+:       sta tb_k
+@fc:    jsr tget                        ; after the (k+1)th $BF
+        incw r0
+        cmp #TB_CELL
+        bne @fc
+        lda tb_k
+        beq :+
+        dec tb_k
+        jmp @fc
+:       mvw cursor, r0
+        jsr clear_selection
+        jmp cursor_moved
+
+; Paste in a cell : the clipboard's text (at most 255 bytes ; CR, pictures, table codes -> a space ; alignment codes
+; dropped), put in, the row rewrapped ; a cell it overfills : taken back, "Cell full"
+tbl_paste:
+        lda cliplen
+        ora cliplen+1
+        ora cliplen+2
+        bne :+
+        rts
+:       jsr clear_selection
+        lda cliplen+1
+        ora cliplen+2
+        beq :+
+        lda #255
+        bne :++
+:       lda cliplen
+:       sta tb_m
+        lda #0
+        sta tb_m+1
+        ldw r0, TB+256                  ; the bytes
+        mvw r2, tb_m
+        ld24 c_base
+        lda #$91
+        jsr reu_move
+        lda #0
+        sta tb_n
+        sta tb_n+1
+        ldy #0
+@l:     cpy tb_m
+        beq @put
+        lda TB+256,y
+        iny
+        cmp #IMG_C
+        bne :+
+        iny                             ; (a picture : its 3 bytes)
+        iny
+        iny
+        lda #' '
+:       cmp #13
+        beq @sp
+        cmp #TB_BORD
+        bcc @a
+        cmp #$C0
+        bcc @sp
+        bcs @o
+@a:     cmp #$09
+        beq @l
+        cmp #$0B
+        beq @l
+        cmp #$0C
+        beq @l
+        bne @o
+@sp:    lda #' '
+@o:     sty tb_ys
+        jsr tb_out
+        ldy tb_ys
+        jmp @l
+@put:   lda tb_n
+        beq @x
+        sta tb_ins
+        mvw rp_a, cursor
+        mvw rp_b, cursor
+        lda tb_n
+        sta rp_n
+        ldw rp_src, TB
+        lda #2
+        sta jr_blk
+        jsr replace
+        lda #0
+        sta jr_blk
+        lda cursor
+        clc
+        adc tb_n
+        sta cursor
+        bcc :+
+        inc cursor+1
+:       ocall OV_TBL, tbl_fix
+        jsr cursor_moved
+@x:     rts
+
+tb_it:  .byte 0
+tb_ys:  .byte 0
+tb_ba:  .byte 0
+tb_bb:  .byte 0
+tb_t0:  .byte 0
+tb_t1:  .byte 0
+tb_p:   .word 0
+tb_a0:  .word 0
+tb_cc:  .byte 0
+tb_col: .byte 0
+tb_rw:  .byte 0
+tb_l:   .byte 0
+tb_dr:  .byte 0
+tb_n:   .word 0
+tb_m:   .word 0
+tb_w:   .byte 0
+tb_k:   .byte 0
+tb_xs:  .byte 0
+tb_cur: .byte 0
+TB:     .res 2100
         .segment "CODE"

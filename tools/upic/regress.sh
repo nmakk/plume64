@@ -13,7 +13,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 run() { n=$1; shift; ( timeout 4000 "$PY" "$@" >"$OUT/$n.txt" 2>&1; echo "exit $?" >>"$OUT/$n.txt" ) & }
 run edtest edtest.py
 run slidetest slidetest.py
-for i in 0 1 2 3 4 5 6; do run menu$i menutest.py $i; done
+for i in 0 1 2 3 4 5 6 7; do run menu$i menutest.py $i; done
 for i in 1 2 3 4; do run menusel$i menutest.py $i sel; done
 run align3k aligntest.py 3000
 run index ixtest.py 12000
