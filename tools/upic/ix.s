@@ -199,6 +199,9 @@ ixt_ng:    lda ix_rs                       ; start again (after a change)
         ldw r2, 1
         jsr ixr::dread
 @t0:    ld24 XLINE                      ; (after the last CR one more empty line)
+        lda xa_pad                      ; (26f-U : an image at the end : its empty lines)
+        ldy #0
+        jsr add24w
         lda IXBUF
         cmp #13
         bne @t1

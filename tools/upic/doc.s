@@ -120,7 +120,10 @@ tl_walk:
         lda bk_s0+1
         sbc tl_p0+1
         sta r1+1
-        lda win_base                    ; win_base - p0
+        bcs @tp
+        ldx #0                          ; T before the paragraph (the piece longer than it) : its start, a true
+        beq @set                        ; line start (a start from the table would lie past win_base)
+@tp:    lda win_base                    ; win_base - p0
         sec
         sbc tl_p0
         sta r3
@@ -842,8 +845,7 @@ slide_back:
         ldx #(bk_s0-V24)
         jsr sub24
         lda a24+2
-        beq *+5
-        jmp @long
+        bne @long
         lda a24
         ora a24+1
         bne *+5
@@ -908,22 +910,29 @@ slide_back:
         lda a24
         ora a24+1
         ora a24+2
-        bne *+5
-        jmp @fz
+        beq @fz
         jsr tl_walk                     ; a true line start of the paragraph (no reflow when its start comes in)
-        bcc *+5
-        jmp @fz
+        bcs @fz
         ld24 bk_s0
         ldw r0, FBUF
         ldw r2, 64
         jsr dread
+        ldx #64                         ; (the space within the piece : min(64, len - 1), else the start went past
+        lda bk_len+1                    ; the window's and the length below 0 - a wrapped fetch over all RAM)
+        bne @sl
+        ldx bk_len
+        dex
+@sl:    stx v_t
         ldy #0
 @sp:    lda FBUF,y
         cmp #' '
         beq @fs
         iny
+        cpy v_t
+        beq @nf
         cpy #64
         bne @sp
+@nf:
         ldy #$FF
 @fs:    iny
         ld24 bk_s0
@@ -1280,7 +1289,7 @@ ms_core:
         beq @n2
         jsr view_top
         clc
-        adc #VISIBLE+4
+        adc #VISIBLE+2
         bcs @fw
         cmp nlines
         bcc @n2

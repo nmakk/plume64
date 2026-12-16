@@ -124,9 +124,12 @@ ms_t:   .byte 0
 ; ---------------- the text ----------------
 ; position under the pointer -> r0 (26d pos_at_mouse ; above / below the text : the line before / after the view)
 pos_mouse:
+        lda #0
+        sta pm_d
         lda m_y
         cmp #TOPB
         bcs @a
+        dec pm_d                        ; (26f-U : above : over an image's empty lines backwards)
         lda vp                          ; above : the line before the top
         sec
         sbc #LH
@@ -141,6 +144,7 @@ pos_mouse:
         beq @l
 @a:     cmp #BOT0
         bcc @in
+        inc pm_d                        ; (below : over them forwards)
         lda vp                          ; below : the line after the bottom
         clc
         adc #<RR
@@ -164,7 +168,9 @@ pos_mouse:
         dex
         txa
 @ok:    tax
-        lda m_x                         ; x - TX0 (0 if left of it)
+        lda pm_d
+        jsr pad_skip
+@pk:    lda m_x                         ; x - TX0 (0 if left of it)
         sec
         sbc #TX0
         sta pa_x
@@ -176,6 +182,30 @@ pos_mouse:
         sta pa_x
         sta pa_x+1
 @p:     jmp msp::pos_at
+
+; X = a line, A = the direction ($FF up, 1 down, 0 none) -> X : not an empty line under an image (26f-U : its start
+; is the next line's, so the cursor there sits on the line after the image : a drag or a page would not move)
+pad_skip:
+        sta pm_d
+@pd:    lda pm_d
+        beq @pk
+        lda LSL,x
+        cmp LSL+1,x
+        bne @pk
+        lda LSH,x
+        cmp LSH+1,x
+        bne @pk
+        lda pm_d
+        bmi @pb
+        inx
+        cpx nlines
+        bcc @pd
+        dex
+        rts
+@pb:    dex
+        bpl @pd
+        inx
+@pk:    rts
 
 ms_text:
         jsr pos_mouse
@@ -249,6 +279,7 @@ ms_text:
         sta click_hold
         rts
 ms_p:   .word 0
+pm_d:   .byte 0                 ; pos_mouse : the mouse above the text ($FF), below it (1), inside (0)
 ; agl = win_base + anchor
 set_agl:
         ld24 win_base
@@ -842,7 +873,11 @@ page_step:
         sta vt
         sta vt+1
 @mv:    jsr clamp_vt
+        ldx ps_dn                       ; (not onto an image's empty line : up to the image, down past it)
+        lda ps_sk,x
         ldx ps_ni
+        jsr pad_skip
+        stx ps_ni
         jsr msp::pos_at
         mvw cursor, r0
         jsr need_slide
@@ -853,6 +888,7 @@ page_step:
         jmp @part
         jmp cursor_moved
 ps_dn:  .byte 0
+ps_sk:  .byte $FF, 1
 ps_part: .byte 0
 ps_n:   .byte 0
 ps_i:   .byte 0

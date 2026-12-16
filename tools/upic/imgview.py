@@ -22,7 +22,7 @@ doc = (b'Images in PlumE 26f-U : a test page.\r'
        + b'\x0c' + code(2) + b'Beside the third one (right). Short.\r'
        + b'The end of the page.\r')
 path = '/tmp/imgview_doc.bin'
-open(path, 'wb').write(doc)
+with open(path, 'wb') as f_: f_.write(doc)        # (closed now : PyPy flushes late)
 emu.DOC0 = path
 
 e = emu.Emu()
@@ -81,3 +81,4 @@ st = starts()
 check('no narrow lines left', st[2] - st[1] > 50, st[:6])
 print('failures:', fails)
 e.snapshot('/tmp/imgedit.png')
+sys.exit(1 if fails else 0)

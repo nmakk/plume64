@@ -111,6 +111,35 @@ def png_rgb(data):
     return [px[y * W:(y + 1) * W] for y in range(H)], W, H
 
 
+def c64_rgb(data):
+    """Koala (10003..10010 bytes) / Art Studio hires (9002..9010) -> 320 x 200 rgb ; None : not one"""
+    n = len(data)
+    koala = 10003 <= n <= 10010
+    if not koala and not 9002 <= n <= 9010:
+        return None
+    bm, sc, co = data[2:8002], data[8002:9002], data[9002:10002]
+    bg = data[10002] & 15 if koala else 0
+    rows = []
+    for y in range(200):
+        row = []
+        for cx in range(40):
+            c = (y >> 3) * 40 + cx
+            b = bm[c * 8 + (y & 7)]
+            if koala:
+                cols = (bg, sc[c] >> 4, sc[c] & 15, co[c] & 15)
+                for i in range(4):
+                    row += [PAL[cols[(b >> (6 - 2 * i)) & 3]]] * 2
+            else:
+                for i in range(8):
+                    row.append(PAL[sc[c] >> 4 if b & (0x80 >> i) else sc[c] & 15])
+        rows.append(row)
+    return rows, 320, 200
+
+
+def any_rgb(data):
+    return c64_rgb(data) or png_rgb(data)
+
+
 def to_image(ow, oh, data, scale=3):
     from PIL import Image
     stride = (ow + 1) // 2

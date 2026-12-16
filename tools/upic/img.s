@@ -7,27 +7,8 @@
 ; ======================================================================================
 IMG_C   = $0A
 IMG_HDR = $1F40
-        .segment "OV_IMG"
-
-; A = the slot byte n -> A = the lines the image takes (1..10 ; 1 when not decoded)
-img_k:  sec
-        sbc #$20
-        jsr ik_hdr
-        bcs @one
-        lda ikh
-        cmp #2
-        bne @one
-        lda ikh+8                       ; ceil(h / LH)
-        ldx #0
-@d:     inx
-        sec
-        sbc #LH
-        beq @x
-        bcs @d
-@x:     txa
-        rts
-@one:   lda #1
-        rts
+IROW    = NEWBUF                ; (80 : a pixel row from the REU ; the relayout buffer is free while drawing)
+        .segment "OV_ED"                ; (26f-U : with the editing code : no overlay switch for each image line drawn)
 
 ; A = slot index -> ikh = its header (9 bytes), ik_t0 / ik_r1 = its REU place ; C = 1 : no image store
 ik_hdr: sta ik_s
@@ -35,13 +16,7 @@ ik_hdr: sta ik_s
         bne :+
         sec
         rts
-:       ldx #6                          ; (r0, r1, r2, t0 are the caller's)
-@sv:    lda r0,x
-        sta ik_sv,x
-        dex
-        bpl @sv
-        lda t0
-        sta ik_sv+7
+:       jsr ik_save                     ; (r0, r1, r2, t0 are the caller's)
         lda ik_s
         lsr a
         lsr a
@@ -58,9 +33,6 @@ ik_hdr: sta ik_s
         asl a
         asl a
         sta ik_r1+1
-        lda #0
-        sta ik_r1
-        lda ik_r1+1
         ora #>IMG_HDR
         sta r1+1
         lda #<IMG_HDR
@@ -73,6 +45,15 @@ ik_hdr: sta ik_s
         jsr dma
         jsr ik_rest
         clc
+        rts
+ik_save:
+        ldx #6
+@sv:    lda r0,x
+        sta ik_sv,x
+        dex
+        bpl @sv
+        lda t0
+        sta ik_sv+7
         rts
 ik_rest:
         ldx #6
@@ -89,18 +70,15 @@ img_line:
         sta il_l
         tax
         jsr band_y                      ; X = the image's line, the band, the slot, the alignment
-        bcs :+
-        rts
-:       stx il_y
+        bcc @x
         lda by_b
         sta il_b
-        lda #0
-        sta il_al
-        lda by_al
+        lda by_al                       ; (is_al : C = 1, A = 1 / 2 / 3 ; else 0)
         jsr is_al
-        bcc :+
-        sta il_al
-:       lda by_n
+        bcs :+
+        lda #0
+:       sta il_al
+        lda by_n
         sec
         sbc #$20
         bcc @x
@@ -135,9 +113,17 @@ img_line:
         lda #C_MGRY
         jmp fillb
 @x:     rts
-@dec:   lda il_b                        ; b * LH >= h : the text line under the image
+@dec:   lda ikh+7                       ; (a header the tool did not write : w <= 160, h <= 100, else nothing drawn,
+        cmp #161                        ; never rows outside the picture)
+        bcs @x
+        lda ikh+8
+        cmp #101
+        bcs @x
+        lda il_b                        ; b * LH >= h : the text line under the image
         jsr mul10
-        lda v_t
+        lda v_t                         ; (+ the first row drawn : only the visible rows dl_ra .. dl_rb - 1, as the
+        clc                             ; text : the top and the bottom line of a glide share a ring slot)
+        adc dl_ra
         cmp ikh+8
         bcs @x
         sta il_iy
@@ -184,18 +170,14 @@ img_line:
         dex
         bne @m
         lda #0
+        sta p1                          ; (the column page's low byte : 0 for every row)
+        lda dl_ra
         sta il_r
 @row:   lda il_iy                       ; the rows of this line while inside the image
         cmp ikh+8
         bcc :+
         rts
-:       ldx #6
-@sv:    lda r0,x
-        sta ik_sv,x
-        dex
-        bpl @sv
-        lda t0
-        sta ik_sv+7
+:       jsr ik_save
         lda il_off
         sta r1
         lda il_off+1
@@ -216,8 +198,6 @@ img_line:
         clc
         adc il_r
         tay
-        lda #0
-        sta p1
         ldx #0
 @px:    stx il_i
         txa
@@ -254,10 +234,10 @@ img_line:
 :       inc il_iy
         inc il_r
         lda il_r
-        cmp #LH
-        beq :+
+        cmp dl_rb
+        beq @done
         jmp @row
-:       rts
+@done:  rts
 
 ik_s:   .byte 0
 ik_t0:  .byte 0
@@ -265,7 +245,6 @@ ik_r1:  .word 0
 ik_sv:  .res 8
 ikh:    .res 9
 il_l:   .byte 0
-il_y:   .byte 0
 il_b:   .byte 0
 il_al:  .byte 0
 il_row: .byte 0
@@ -276,5 +255,6 @@ il_off: .word 0
 il_r:   .byte 0
 il_i:   .byte 0
 il_v:   .byte 0
-IROW:   .res 80
+        .segment "OV_IMG"               ; (kept, one byte : the install copies every overlay ; a REU length 0 is 64 KB)
+        .byte 0
         .segment "CODE"

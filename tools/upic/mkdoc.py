@@ -45,5 +45,5 @@ for k in range(1, 46):
 t("„Typographic” ‘quotes’ – dashes — and • bullets.\n")
 import sys
 if 'empty' in sys.argv: out = bytearray()       # the cartridge build starts with an empty document
-open('doc0.bin', 'wb').write(out)
+with open('doc0.bin', 'wb') as f_: f_.write(out)        # (closed now : PyPy flushes late)
 print('doc0.bin', len(out), 'bytes')

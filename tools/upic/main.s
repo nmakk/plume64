@@ -125,7 +125,7 @@ need_slide:
         beq @n2
         lda ns_t
         clc
-        adc #VISIBLE+4
+        adc #VISIBLE+2                  ; (the same margin as maybe_slide in doc.s)
         bcs @y
         cmp nlines
         beq @n2
@@ -145,9 +145,6 @@ ns_t:   .byte 0
         .segment "CODE"
 
         .segment "OV_ED"
-.scope mkoe
-        .include "markof.inc"
-.endscope
 ; ---------------- wheel : 3 lines per step ----------------
 wheel_view:
         jsr do_wheel
@@ -324,7 +321,12 @@ handle_pet:
         sta hun_on
         uidirty UI_STAT
         rts
-@kw:    cmp #$FB                        ; Shift + INST/DEL : insert / overwrite
+@kw:    cmp #$F9                        ; 26f-U Edit > Insert image... (the menu's own code)
+        bne @kw2
+        lda #$0F
+        ocall OV_FILE, file_cmd
+        rts
+@kw2:   cmp #$FB                        ; Shift + INST/DEL : insert / overwrite
         bne @k8b
         lda overwrite
         eor #1
@@ -993,7 +995,7 @@ insert_char:
         lda style
         cmp ic_here
         beq @c
-        jsr mkoe::mark_of
+        jsr mark_of
         sta ic_seq
         ldx #1
 @c:     lda ic_c
@@ -1014,7 +1016,7 @@ insert_char:
         ldx ic_n
         bcs @n
         lda ic_here
-        jsr mkoe::mark_of
+        jsr mark_of
         ldx ic_n
         sta ic_seq,x
         inx
@@ -1186,7 +1188,7 @@ delete_range:
         mvw r0, dr_b
         jsr style_before
         sta dr_after
-        jsr mkoe::mark_of
+        jsr mark_of
         sta dr_mark
         lda #$FF
         sta anchor

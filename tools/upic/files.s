@@ -25,7 +25,15 @@ file_cmd:
         lda #MSG_NOCLS
         ocall OV_DLG, dlg_show
         rts
-@c:     lda fc_m                        ; New : the question here (the classic does not ask in command mode)
+@c:     lda fc_i                        ; 26f-U insert image (15) : only with the image store
+        cmp #15
+        bne @c1
+        lda img_bank
+        bne @c1
+        lda #MSG_NOIMG
+        ocall OV_DLG, dlg_show
+        rts
+@c1:    lda fc_m                        ; New : the question here (the classic does not ask in command mode)
         ora fc_i
         bne @go
         lda dirty
@@ -43,8 +51,17 @@ file_cmd:
         bpl @z
         lda fc_m
         sta CRB
-        lda fc_i                        ; (8..12 : the recent files, 100 + k ; 14 : only their list, 98)
-        cmp #14
+        lda fc_i                        ; (8..12 : the recent files, 100 + k ; 14 : only their list, 98 ; 15 : insert image, 96)
+        cmp #15
+        bne @r9
+        ldx #12                         ; (the chooser's title)
+@it:    lda st_ii,x
+        sta CRB+50,x
+        dex
+        bpl @it
+        lda #96
+        bne @r2
+@r9:    cmp #14
         bne @r0
         lda #98
         bne @r2
@@ -186,7 +203,11 @@ file_cmd:
         jsr draw_view
         jsr cursor_moved
         jmp @ui
-@old:   jsr cursor_moved
+@old:   lda fc_i                        ; 26f-U : the image the classic loaded (the tool decoded it) into the text
+        cmp #15
+        bne @o2
+        jsr ins_img
+@o2:    jsr cursor_moved
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jmp cur_show
@@ -336,6 +357,159 @@ fr_rest: .byte "Reload file", 0, 0, "Restore from .bck", 0, 0
         .byte "Quick save", 0, "F1", 0, "Save", 0, "CTRL+S", 0, "Save as...", 0, 0, $FF
 fw_cnt: .byte 0
 fw_k:   .byte 0
+st_ii:  .byte "Insert image", 0
+
+; 26f-U Edit > Insert image... : mailbox +$2F2 = the slot code (0 cancelled, $FF not read) ; its header (state 2 : decoded, w, h) ->
+; IMG_C n k w as the first thing of a paragraph : at a paragraph start there, else the paragraph split at the cursor (the new one
+; keeps the alignment code) ; the cursor after the code (the text beside the image)
+ins_img:
+        ldw r0, ii_h
+        ldw r1, $02F2
+        ldw r2, 1
+        lda #3
+        sta t0
+        lda #$91
+        jsr dma
+        lda ii_h
+        bne :+
+        rts
+:       cmp #$7F
+        bcs @bad
+        sta ii_s+1
+        sec                             ; the slot's header : bank img_bank + 4 + k / 8, (k & 7) * $2000 + $1F40
+        sbc #$20
+        pha
+        lsr
+        lsr
+        lsr
+        sec
+        adc img_bank
+        adc #3
+        sta t0
+        pla
+        and #7
+        asl
+        asl
+        asl
+        asl
+        asl
+        ora #>$1F40
+        sta r1+1
+        lda #<$1F40
+        sta r1
+        ldw r0, ii_h
+        ldw r2, 9
+        lda #$91
+        jsr dma
+        lda ii_h                        ; decoded ?
+        cmp #2
+        beq @ok
+@bad:   lda #MSG_BADIMG
+        ocall OV_DLG, dlg_show
+        rts
+@ok:    lda #IMG_C
+        sta ii_s
+        lda ii_h+8                      ; k = $20 + (h + 9) / 10
+        clc
+        adc #9
+        sta r0
+        lda #0
+        sta r0+1
+        jsr div10
+        clc
+        adc #$20
+        sta ii_s+2
+        lda ii_h+7                      ; w = $20 + (w + 1) / 2
+        clc
+        adc #1
+        ror
+        clc
+        adc #$20
+        sta ii_s+3
+        lda #$FF
+        sta anchor
+        sta anchor+1
+        mvw r0, cursor                  ; back over markers and an alignment code : a CR or the start -> a paragraph start
+@b:     lda r0
+        ora r0+1
+        bne :+
+        jmp @ps
+:       decw r0
+        jsr tget
+        cmp #13
+        bne :+
+        jmp @ps1
+:
+        jsr mk_dec
+        bcs @b
+        jsr tget
+        jsr is_al
+        bcs @b
+@sp:    lda r0                          ; inside : find the paragraph's alignment code (in the window)
+        ora r0+1
+        beq @na0
+        decw r0
+        jsr tget
+        cmp #13
+        bne @sp
+        incw r0
+@na0:   lda #0
+        sta ii_al
+        jsr tget
+        jsr is_al
+        bcc @na
+        jsr tget
+        sta ii_al
+@na:    ldx #0                          ; CR, (the code), IMG_C n k w at the cursor
+        lda #13
+        sta ii_o
+        inx
+        lda ii_al
+        beq :+
+        sta ii_o,x
+        inx
+:       ldy #0
+@cp:    lda ii_s,y
+        sta ii_o,x
+        inx
+        iny
+        cpy #4
+        bne @cp
+        stx rp_n
+        ldw rp_src, ii_o
+        mvw r0, cursor
+        jmp @put
+@ps1:   incw r0                         ; past the CR
+@ps:    jsr tget                        ; past an alignment code
+        jsr is_al
+        bcc :+
+        incw r0
+:       lda #4
+        sta rp_n
+        ldw rp_src, ii_s
+@put:   mvw rp_a, r0
+        mvw rp_b, r0
+        lda #2                          ; one block in the journal (as a paste) : undone / redone whole
+        sta jr_blk
+        jsr replace
+        lda #0
+        sta jr_blk
+        bcs :+
+        lda #MSG_FULL
+        ocall OV_DLG, dlg_show
+        rts
+:       lda rp_a                        ; the cursor after the image code
+        clc
+        adc rp_n
+        sta cursor
+        lda rp_a+1
+        adc #0
+        sta cursor+1
+        rts
+ii_h:   .res 9
+ii_s:   .res 4
+ii_o:   .res 6
+ii_al:  .byte 0
 
 ; after a save / print : the window round the cursor's old global place (ug), the cursor there, its line 4 below the top
 fc_keep:

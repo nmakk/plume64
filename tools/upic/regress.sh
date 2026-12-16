@@ -18,6 +18,10 @@ for i in 1 2 3 4; do run menusel$i menutest.py $i sel; done
 run align3k aligntest.py 3000
 run index ixtest.py 12000
 run undo undotest.py
+run imgscroll imgscroll.py
+run sbpage sbpage.py
+run imgedit imgview.py /tmp/imgview.png --edit
+run glide glidetest.py
 run paste30k pastetest.py 30000
 if [ "${1:-}" != quick ]; then
     run bdel30k bdeltest.py 30000

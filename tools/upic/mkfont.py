@@ -23,5 +23,5 @@ ICONS = [
 ]
 for w, v in ICONS:
     wid.append(w); bits += v
-open(sys.argv[2], 'wb').write(bytes(wid) + bytes(bits))
+with open(sys.argv[2], 'wb') as f_: f_.write(bytes(wid) + bytes(bits))        # (closed now : PyPy flushes late)
 print('ui font', len(wid), 'glyphs', len(wid) + len(bits), 'bytes')

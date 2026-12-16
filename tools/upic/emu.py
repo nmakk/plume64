@@ -61,6 +61,7 @@ class Emu:
         fn = open(os.path.join(HERE, 'fnormal.bin'), 'rb').read()
         self.reu[0x1000:0x1000 + len(fs)] = fs
         self.reu[0x1800:0x1800 + len(fn)] = fn
+        self.fonts_rom = fs + fn                                        # (the CRT build : cartridge bank 20, see reu_go)
         self.keys = set(); self.btn = 0; self.wheel = 0
         self.potx = 0x40; self.poty = 0x40
         self.dc00 = 0xFF; self.irq_pending = False; self.last_line = 0
@@ -100,6 +101,11 @@ class Emu:
         cmd = g(1); c64 = g(2) | g(3) << 8; ra = g(4) | g(5) << 8 | g(6) << 16; n = g(7) | g(8) << 8 or 65536
         fix = g(0xA) & 0x80
         io_vis = (self.mem.ram[1] & 3) != 0 and (self.mem.ram[1] & 4)
+        if cmd & 3 == 0 and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.mem.io[0xE00] == 20:
+            # the CRT start-up copies the fonts from cartridge bank 20 ($8000 : small, then normal) : the real fonts here
+            rom = self.fonts_rom
+            self.reu[ra:ra + n] = rom[c64 - 0x8000:c64 - 0x8000 + n].ljust(n, b'\0')
+            return
         if not fix and c64 + n <= 0x10000 and ra + n <= 0x1000000 and (not io_vis or c64 + n <= 0xD000 or c64 >= 0xE000):
             if cmd & 3 == 0: self.reu[ra:ra + n] = self.mem.ram[c64:c64 + n]          # (plain RAM : a slice)
             elif cmd & 3 == 1: self.mem.ram[c64:c64 + n] = self.reu[ra:ra + n]

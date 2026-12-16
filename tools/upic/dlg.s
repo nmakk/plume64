@@ -317,6 +317,8 @@ MSG_BIGDEL = 99
 MSG_BIGSEL = 108
 MSG_ALSKIP = 117
 MSG_POS   = 126
+MSG_NOIMG = 135
+MSG_BADIMG = 144
 dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
         .word st_undo, st_nundo, 0, 0
@@ -347,6 +349,14 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_pos, st_po1, st_po2, st_po3
         .byte 0
+        .word st_img, st_ni1, 0, 0
+        .byte 0
+        .word st_img, st_bi1, st_bi2, 0
+        .byte 0
+st_img:   .byte "Insert image", 0
+st_ni1:   .byte "Images need a 16 MB REU.", 0
+st_bi1:   .byte "The picture cannot be read.", 0
+st_bi2:   .byte "PNG, Koala, Art Studio", 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0
 st_bd2:   .byte "Delete anyway?", 0
@@ -365,7 +375,7 @@ st_pos:   .byte "Screen position", 0
 st_po1:   .byte "CTRL+F1/F3/F5/F7: up/down/left/right", 0
 st_po2:   .byte "If letters are broken, adjust position.", 0
 st_po3:   .byte "Saved automatically.", 0
-st_ab1:   .byte "PlumE 26e-U HU (Upic)", 0
+st_ab1:   .byte "PlumE 26f-U HU (Upic)", 0
 st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
 st_edit:  .byte "Edit", 0
 st_full:  .byte "Document full.", 0

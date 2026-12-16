@@ -337,8 +337,9 @@ do_slot:
         lda HDR+3
         adc HDR+6
         cmp #$20
-        bcs fail
-        lda HDR+1
+        bcc :+
+        jmp fail
+:       lda HDR+1
         sta zraw
         lda HDR+2
         sta zraw+1
@@ -355,11 +356,32 @@ do_slot:
         sta zrem+2
         lda #0
         sta zinp
-        jsr rdb
+        lda HDR+6                       ; a C64 picture : told by its length (Koala 10003.., Art Studio 9002..)
+        bne @pn
+        lda HDR+5
+        ldx HDR+4
+        cmp #>10003
+        bne @hr
+        cpx #<10003
+        bcc @pn
+        cpx #<10011
+        bcs @pn
+        ldx #1
+        bne @c64
+@hr:    cmp #>9002
+        bne @pn
+        cpx #<9002
+        bcc @pn
+        cpx #<9011
+        bcs @pn
+        ldx #0
+@c64:   jsr c64pic
+        jmp @dn
+@pn:    jsr rdb
         cmp #$89
         bne fail                        ; (JPEG : FF D8 -> later)
         jsr png
-        lda #>(HDR_OFS+7)               ; done : w, h, then the state
+@dn:    lda #>(HDR_OFS+7)               ; done : w, h, then the state
         ldy #<(HDR_OFS+7)
         jsr slot_at
         lda zow
@@ -663,6 +685,169 @@ rdlen:  jsr rdb
         sta zl0
         rts
 @f:     jmp fail
+
+; ======================================================================================
+; C64 pictures (X = 1 : Koala multicolour, 0 : Art Studio hires) : 320 x 200 (a multicolour pixel twice) -> 160 x 100
+; The file : load address (2), bitmap 8000, screen 1000, (Koala : colour RAM 1000, background 1). Whole into RAWB.
+; ======================================================================================
+RAWB    = WIN
+zrb     = $C2                   ; the bitmap row start, the screen / colour offset (row * 40), pointers, y, x, kind, byte
+zsco    = $C4
+zbmp    = $C6
+zscp    = $C8
+zcop    = $CA
+zcy     = $CC
+zcx     = $CD
+zkoa    = $CE
+zcb     = $CF
+zcn     = $D0
+zc4     = $D1                   ; the cell's 4 colours
+c64pic: stx zkoa
+        lda zraw
+        sta zda
+        lda zraw+1
+        sta zda+1
+        lda zraw+2
+        sta zda+2
+        lda #<RAWB
+        sta zdc
+        lda #>RAWB
+        sta zdc+1
+        lda HDR+4
+        sta zdl
+        lda HDR+5
+        sta zdl+1
+        ldy #$91
+        jsr xfer
+        lda #<320
+        sta zw
+        lda #>320
+        sta zw+1
+        lda #200
+        sta zh
+        lda #0
+        sta zh+1
+        jsr out_geom
+        lda RAWB+10002                  ; (Koala) the background
+        and #15
+        sta zc4
+        lda #<(RAWB+2)
+        sta zrb
+        lda #>(RAWB+2)
+        sta zrb+1
+        lda #0
+        sta zsco
+        sta zsco+1
+        sta zcy
+@row:   lda zrb
+        sta zbmp
+        lda zrb+1
+        sta zbmp+1
+        clc
+        lda zsco
+        adc #<(RAWB+8002)
+        sta zscp
+        lda zsco+1
+        adc #>(RAWB+8002)
+        sta zscp+1
+        clc
+        lda zsco
+        adc #<(RAWB+9002)
+        sta zcop
+        lda zsco+1
+        adc #>(RAWB+9002)
+        sta zcop+1
+        lda #0
+        sta zcx
+@cell:  ldy zcx
+        lda (zscp),y
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta zc4+1
+        pla
+        and #15
+        sta zc4+2
+        lda (zcop),y
+        and #15
+        sta zc4+3
+        ldy #0
+        lda (zbmp),y
+        sta zcb
+        lda zkoa
+        beq @hi
+        lda #4
+        sta zcn
+@mc:    lda #0
+        asl zcb
+        rol a
+        asl zcb
+        rol a
+        tay
+        lda zc4,y
+        pha
+        jsr pxc
+        pla
+        jsr pxc
+        dec zcn
+        bne @mc
+        beq @nc
+@hi:    lda #8
+        sta zcn
+@hb:    lda zc4+2
+        asl zcb
+        bcc :+
+        lda zc4+1
+:       jsr pxc
+        dec zcn
+        bne @hb
+@nc:    clc
+        lda zbmp
+        adc #8
+        sta zbmp
+        bcc :+
+        inc zbmp+1
+:       inc zcx
+        lda zcx
+        cmp #40
+        bne @cell
+        jsr pix_rowend
+        inc zcy
+        lda zcy
+        cmp #200
+        beq @x
+        and #7
+        beq @nr
+        inc zrb
+        bne :+
+        inc zrb+1
+:       jmp @row
+@nr:    clc                             ; the next character row : bitmap + 320 - 7, screen + 40
+        lda zrb
+        adc #<313
+        sta zrb
+        lda zrb+1
+        adc #>313
+        sta zrb+1
+        clc
+        lda zsco
+        adc #40
+        sta zsco
+        bcc :+
+        inc zsco+1
+:       jmp @row
+@x:     rts
+; a pixel of C64 colour A
+pxc:    tax
+        lda pal_r,x
+        sta zr
+        lda pal_g,x
+        sta zg
+        lda pal_b,x
+        sta zb
+        jmp put_px
 
 ; ======================================================================================
 ; PNG

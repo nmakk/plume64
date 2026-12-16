@@ -145,7 +145,12 @@ next_line:
         lda p0+1
         sbc nl_end+1
         bcc @more
-        lda doclen                      ; end of the text
+        lda nl_band                     ; (26f-U : the text ends beside an image : empty lines to its bottom)
+        beq :+
+        sta nl_pad
+        lda #0
+        sta nl_band
+:       lda doclen                      ; end of the text
         ldx doclen+1
         rts
 @more:  ldy #0
@@ -263,6 +268,7 @@ next_line:
         inc p0+1
 :       rts
 mk_c:   .byte 0
+lf_pd:  .byte 0                         ; 26f-U : the text ended beside an image (its empty lines at doclen)
 nl_al:  .byte 0
 nl_W:   .word 0
 nl_t:   .byte 0
@@ -416,39 +422,38 @@ rl_img: jsr img_back
 
 ; C = 1 : an image code in the window, or there was one at the last call (relayout : then a full layout from the first line)
 win_img:
-        lda #<TEXT
-        sta p1
-        lda #>TEXT
-        sta p1+1
-        lda doclen
-        sta wi_n
-        lda doclen+1
-        sta wi_n+1
-        ldy #0
         lda wi_f
         sta wi_o
-        sty wi_f
-@l:     lda wi_n
-        ora wi_n+1
+        lda #0
+        sta wi_f
+        sta p1
+        lda #>TEXT                      ; (TEXT is page aligned : whole pages, then the rest ; ~10 cycles a byte)
+        sta p1+1
+        ldy #0
+        ldx doclen+1
+        beq @part
+@full:  lda (p1),y
+        cmp #IMG_C
+        beq @hit
+        iny
+        bne @full
+        inc p1+1
+        dex
+        bne @full
+@part:  ldy doclen
         beq @e
+@pl:    dey
         lda (p1),y
         cmp #IMG_C
-        bne :+
-        inc wi_f
-        bne @e
-:       inc p1
-        bne :+
-        inc p1+1
-:       lda wi_n
-        bne :+
-        dec wi_n+1
-:       dec wi_n
-        jmp @l
+        beq @hit
+        tya
+        bne @pl
+        beq @e
+@hit:   inc wi_f
 @e:     lda wi_f
         ora wi_o
         cmp #1
         rts
-wi_n:   .word 0
 wi_f:   .byte 0
 wi_o:   .byte 0
 
@@ -493,19 +498,6 @@ img_back:
         sty nl_pad
         sty nl_band
         jmp band_y
-        .segment "CODED"
-
-; after a line is drawn (draw_line) : its image rows, if it is in an image's band
-img_hook:
-        ldx dl_L
-        cpx nlines
-        bcs @x
-        jsr band_y
-        bcc @x
-        lda dl_L
-        ocall OV_IMG, img_line
-@x:     rts
-; does line X start with an image pair (after an alignment code) ? Z = 1 : yes (X kept)
 pl_pair:
         lda LSL,x
         clc
@@ -522,15 +514,41 @@ pl_pair:
         lda (p0),y
 @c:     cmp #IMG_C
         rts
+        .segment "CODED"
 
+; after a line is drawn (draw_line) : its image rows, if it is in an image's band
+img_hook:
+        ldx dl_L
+        cpx nlines
+        bcs @x
+        jsr band_y
+        bcc @x
+        lda dl_L
+        ocall OV_ED, img_line              ; (26f-U : in OV_ED - the current one while editing : no switch)
+@x:     rts
+; does line X start with an image pair (after an alignment code) ? Z = 1 : yes (X kept)
+        .include "markof.inc"           ; (26f-U : resident here, the editing overlay's copy gone)
 ; ---------------- line table ----------------
 ; layout from line X, starting at r0 with style A (26d layout_from)
 layout_from:
-        stx nlines
+        cpx #0                          ; (26f-U : from inside an image's band : from the image's line, the band state known)
+        beq @go
+        sta lf_st
+        jsr band_y
+        bcc @g2
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda LSTY,x
+        sta lf_st
+@g2:    lda lf_st
+@go:    stx nlines
         sta lf_st
         ldy #0
         sty nl_pad
         sty nl_band
+        sty lf_pd
         lda r0
         sta lf_s
         lda r0+1
@@ -563,7 +581,15 @@ layout_from:
         lda lf_s
         cmp doclen
         bcc @l
-@eod:   jsr cr_tail
+@eod:   lda nl_pad                      ; (26f-U : an image at the end : its empty lines, at doclen)
+        beq @ct
+        sta lf_pd
+        jmp @l
+@ct:    lda lf_pd
+        beq @c1
+        jsr cr_t                        ; (then the empty line after a last CR all the same)
+        jmp @end
+@c1:    jsr cr_tail
 @end:   ldx nlines
         lda doclen
         sta LSL,x
@@ -574,16 +600,16 @@ layout_from:
 cr_tail:
         lda doclen
         ora doclen+1
-        beq @x
+        beq cr_x
         ldx nlines
         dex
         lda LSL,x                       ; s = start of the last line
         cmp doclen
-        bne @t
+        bne cr_t
         lda LSH,x
         cmp doclen+1
-        beq @x
-@t:     lda doclen
+        beq cr_x
+cr_t:   lda doclen
         sec
         sbc #1
         sta r0
@@ -592,7 +618,7 @@ cr_tail:
         sta r0+1
         jsr tget
         cmp #13
-        bne @x
+        bne cr_x
         ldx nlines
         lda lf_st
         sta LSTY,x
@@ -601,7 +627,7 @@ cr_tail:
         lda doclen+1
         sta LSH,x
         inc nlines
-@x:     rts
+cr_x:   rts
 
 layout_all:
         lda #0

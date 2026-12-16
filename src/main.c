@@ -6344,6 +6344,54 @@ static unsigned char fr_ui_(void)
         fr_edit((char *)buf, FMAX, key, translate(key));
     }
 }
+#ifdef CMDMODE
+/* 26f-U Edit > Insert image... (the Upic's item 96) : the picture file raw into the next image slot (state 1 : the image tool
+   decodes it) ; the document's file name and place stay. op 9 : before the chooser (the name, the place saved) ; then op = the
+   chooser's answer (1 : a file). The chooser's title : the Upic leaves it in cr.title. Mailbox +$2F2 : the slot code, 0 cancelled, $FF not read. */
+#define IIA(o) (((dpos)img_bank << 16) + (o))
+static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n);
+static void ii_sv(unsigned char f)
+{
+    reu_move(f, SD_NAME, IIA(0x1F0000UL), 128);
+    reu_move(f, filename, IIA(0x1F0080UL), 17);
+    reu_move(f, sd_title, IIA(0x1F00A0UL), 28);
+    reu_move(f, &dev, IIA(0x1F00C0UL), 1);
+    reu_move(f, &sd_on, IIA(0x1F00C1UL), 1);
+}
+static void ii_(unsigned char op)
+{
+    unsigned char r = 0, h[7];
+    int k;
+    dpos a0, len = 0;
+    if (op == 9) { ii_sv(0); return; }
+    if (op == 1) {
+        sd_on = sd_sel;
+        r = 0xFF;
+        if (rimg < 0x1F) rimg = 0x1F;
+        a0 = rraw[0] | (unsigned)rraw[1] << 8 | (dpos)rraw[2] << 16;
+        if (rimg < 0x7E && fo_r(filename) == 0) {
+            while ((k = fr(outbuf, 256)) > 0) {
+                if (a0 + len + k > 0x200000UL) { len = 0; break; }
+                reu_move(0, outbuf, IIA(0x200000UL) + a0 + len, k);
+                len += k;
+                if (k < 256) break;
+            }
+            fc();
+            if (len) {
+                r = ++rimg;
+                h[0] = 1;
+                memcpy(h + 1, rraw, 3);
+                memcpy(h + 4, &len, 3);
+                reu_move(0, h, IIA(0x1F40UL) + (dpos)(r - 0x20) * 0x2000, 7);
+                a0 += len;
+                memcpy(rraw, &a0, 3);
+            }
+        }
+    }
+    mb_raw(0, &r, 0x0302F2UL, 1);               /* (MB_A + $2F2) */
+    ii_sv(1);
+}
+#endif
 #pragma rodata-name (pop)
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY16")
@@ -7710,7 +7758,7 @@ static void st_open(const char *what)
     put_text(304 - text_width("Plum", BOLD), 0, "Plum", BOLD);
     put_text(304, 0, "E", BOLD);
     panel(18, 4, 40, 240);
-    put_text(56, 19, "PlumE 26e-U", BOLD);
+    put_text(56, 19, "PlumE 26f-U", BOLD);
     put_text(56, 20, "file and printer services", 0);
 }
 static void cmd_import(void)
@@ -7732,7 +7780,9 @@ static void cmd_import(void)
     lines_before = 0; lines_exact = 0; ix_reset();
     layout_all();
 }
-static void cmd_export(void)
+#pragma code-name (push, "OVERLAY19")
+#pragma rodata-name (push, "OVERLAY19")
+static void cmd_export_(void)
 {
     unsigned n;
     char *t = cr.title;
@@ -7759,6 +7809,11 @@ static void cmd_export(void)
     { unsigned ra = (unsigned)cmd_reenter; mb_raw(0, &ra, MB_A + 0x106, 2); }     /* a kovetkezo belepes : a stub ezt tolti a $0106-ra */
     if (doclen) mb_raw(0, text, MB_DOC, doclen);
 }
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+static void cmd_export(void) { ovl_load(19); cmd_export_(); }
+static void ii_(unsigned char op);
+static void img_ins(void) { unsigned char r; ovl_load(19); ii_(9); r = choose(cr.title, 0); ovl_load(19); ii_(r); lp(2); }
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 void cmd_run(void)
 {
@@ -7782,6 +7837,7 @@ void cmd_run(void)
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
     else if (cr.m == 0 && cr.item == 97) pos_io(1);     /* the picture position saved */
     else if (cr.m == 0 && cr.item == 98) { static const unsigned char ff[2] = { 0xFF, 0xFF }; mb_raw(0, (void *)ff, MB_A + 0x2F0, 2); pos_io(0); }   /* at start : the recent files and the picture position */
+    else if (cr.item == 96) img_ins();
     else if (cr.m != 0 || cr.item != 98) { CMDMARK(8); do_menu(cr.m, cr.item); }    /* 98 : only the recent files for the Upic */
     /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
     if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))

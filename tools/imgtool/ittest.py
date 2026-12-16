@@ -102,7 +102,30 @@ def samples():
     s.append(('1bit 33x20', enc(pic(33, 20, 5).convert('1'))))
     s.append(('stored 30x30', enc(pic(30, 30, 6), compress_level=0)))
     s.append(('pal4 37x25', enc(pic(37, 25, 7).quantize(16), bits=4)))
+    s.append(('koala', c64pic(1)))
+    s.append(('artstudio', c64pic(0)))
     return s
+
+
+def c64pic(koala):
+    """a C64 picture : stripes and a circle in the bitmap, varied cell colours"""
+    bm = bytearray(8000)
+    for y in range(200):
+        for x in range(320):
+            on = (x - 160) ** 2 + (y - 100) ** 2 < 70 ** 2
+            if koala:
+                v = (x // 2 + y // 3) % 4 if on else (y // 25) % 4
+                if x % 2 == 0:
+                    c = (y >> 3) * 40 + x // 8
+                    bm[c * 8 + (y & 7)] |= v << (6 - 2 * ((x // 2) % 4))
+            elif on ^ ((x // 6 + y // 6) % 2 == 0):
+                c = (y >> 3) * 40 + x // 8
+                bm[c * 8 + (y & 7)] |= 0x80 >> (x % 8)
+    sc = bytes(((c * 7) % 16) << 4 | (c * 3 + 1) % 16 for c in range(1000))
+    if koala:
+        co = bytes((c * 5 + 2) % 16 for c in range(1000))
+        return b'\x00\x60' + bytes(bm) + sc + co + b'\x06'
+    return b'\x00\x20' + bytes(bm) + sc + b'\x00' + bytes(6)
 
 
 def main():
@@ -114,7 +137,7 @@ def main():
     print('%d instructions, %d cycles (%.2f s at 64 MHz), %.1f s emulated' % (n, cyc, cyc / 64e6, dt))
     bad = 0
     for (name, data), (st, w, h, px) in zip(items, out):
-        rgb, W, H = ref.png_rgb(data)
+        rgb, W, H = ref.any_rgb(data)
         ow, oh, exp = ref.slot(rgb, W, H)
         ok = st == 2 and (w, h) == (ow, oh) and px == exp
         if not ok:
