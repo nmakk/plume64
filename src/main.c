@@ -6462,7 +6462,8 @@ static void ii_(unsigned char op)
 /* 26f-U : a table as an RTF table. g : its first border line ($BE n w1..wn CR). Each row : \trowd, the cells' borders and
    right edges (a unit of the width = 118 twips), then each cell : \intbl + its pieces from the row's content lines
    ($BF piece $BF piece .. CR), joined, \cell ; \row. The lines are read again for every cell (doc_read). */
-#define TLB ((unsigned char *)0x0400)           /* a line read (the row buffer, unused while saving) */
+#define TLB (outbuf + 362)                      /* a line read (86 bytes ; the output stays below 362, the progress bar uses $0400) */
+#define TLC (outbuf + 450)                      /* its pieces read (32) */
 static const unsigned tu_w[62] = {
     0xE0, 0xE2, 0xE4, 0xE7, 0xE9, 0xE8, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xF9, 0xFB, 0xFC,
     0xC0, 0xC2, 0xC7, 0xC9, 0xC8, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD9, 0xDB, 0xDC,
@@ -6478,11 +6479,11 @@ static dpos tline(dpos g)                       /* the line at g -> TLB (tl_n by
     tl_n = 0;
     while (g < tot) {
         k = tot - g > 32 ? 32 : (unsigned char)(tot - g);
-        doc_read(TLB + 255 - 32, g, k);
+        doc_read(TLC, g, k);
         for (j = 0; j < k; ++j) {
             ++g;
-            if (TLB[255 - 32 + j] == CR) return g;
-            if (tl_n < 220) TLB[tl_n++] = TLB[255 - 32 + j];
+            if (TLC[j] == CR) return g;
+            if (tl_n < 86) TLB[tl_n++] = TLC[j];
         }
     }
     return g;

@@ -2182,11 +2182,15 @@ tbl_guard:
         beq @no
         decw r0
         jsr tget
+        cmp #TB_BORD                    ; (a table code : never)
+        bcs @cd
         cmp #13
         bne @no
         jsr line_of
         jmp @t
 @f:     jsr tget                        ; Delete : the CR at the cursor, the line after it
+        cmp #TB_BORD
+        bcs @cd
         cmp #13
         bne @no
         jsr line_of
@@ -2199,6 +2203,10 @@ tbl_guard:
         sec
         rts
 @no:    clc
+        rts
+@cd:    cmp #$C0
+        bcs @no
+        sec
         rts
 
 ; Paste in a cell : the clipboard's text (at most 255 bytes ; CR, pictures, table codes -> a space ; alignment codes
@@ -2301,5 +2309,5 @@ tb_w:   .byte 0
 tb_k:   .byte 0
 tb_xs:  .byte 0
 tb_cur: .byte 0
-TB:     .res 2100
+TB:     .res 2084
         .segment "CODE"
