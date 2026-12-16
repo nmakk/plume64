@@ -878,6 +878,15 @@ follow: mvw r0, cursor
 @x:     rts
 
 ; ---------------- cursor ----------------
+tk_vp:  .word 0                         ; (ms.s tick's : the room in CODED)
+cur_hide:                               ; (back from tbl.s)
+        lda cur_on
+        beq @x
+        jsr cur_xor
+        lda #0
+        sta cur_on
+@x:     rts
+
 ; x of the cursor in its line (26d cursor_x) -> cur_cx (screen x), cur_cw (block width), line X
 cur_geom:
         mvw r0, cursor

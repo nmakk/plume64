@@ -260,21 +260,7 @@ tbl_hook:
         bcc @vl
 @x2:    rts
 
-cur_hide:                               ; (from view2.s : the room in CODEB)
-        lda cur_on
-        beq @x
-        jsr cur_xor
-        lda #0
-        sta cur_on
-@x:     rts
 
-tick:   jsr cur_show                    ; (from ms.s / view2.s : the room in CODED / CODEB)
-        jsr ptr_refresh
-        jsr wait_frame
-        jsr cur_hide
-        jsr scroll_step
-        uidirty UI_THUMB
-        rts
 cur_show:
         lda cur_on
         bne @x
@@ -287,19 +273,15 @@ cur_show:
         sta cur_on
 @x:     rts
 
-; X = a line -> Z = 1 : a table content line ($BF) ; X kept (Y, p0 not)
-tb_isc: cpx nlines
+; X = a line -> Z = 1 : a table content line ($BF) / border line ($BE) ; X kept (Y, p0 not)
+tb_isc: lda #TB_CELL
+        bne tb_is
+tb_isb: lda #TB_BORD
+tb_is:  sta tc_k
+        cpx nlines
         bcs @n
         jsr tb_first
-        cmp #TB_CELL
-        rts
-@n:     lda #1
-        rts
-; X = a line -> Z = 1 : a table border line ($BE) ; X kept
-tb_isb: cpx nlines
-        bcs @n
-        jsr tb_first
-        cmp #TB_BORD
+        cmp tc_k
         rts
 @n:     lda #1
         rts
@@ -317,14 +299,60 @@ tbh_post:
         ocall OV_TBL, tbl_fix
 @x:     rts
 tb_dirty: .byte 0
+tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
+tc_vx:  .res 3                          ; (x, width)
 tb_ins: .byte 0                         ; the bytes just put into a cell (typed : 1, pasted : n) : a full cell takes them back
 pa_x:   .word 0                         ; (pos_at's x : from vars.inc, the room there for the 8th menu)
 tb_nc:  .byte 3                         ; the Insert table dialog : columns, rows
 tb_nr:  .byte 2
 ; the hooks : the table code in OV_TBL
-tbh_cur:                                ; cur_geom on a content line : cur_cx, cur_cw, X = the line
-        ocall OV_TBL, tbl_cur
+tbh_cur:                                ; cur_geom on a content line : cur_cx, cur_cw, X = the line (the last one kept :
+        ldx #3                          ; the same cursor and length, no overlay switch)
+@k:     lda doclen,x                    ; (doclen, cursor : next to each other)
+        cmp tc_key,x
+        bne @m
+        dex
+        bpl @k
+        ldx #2                          ; (cur_cx, cur_cw : next to each other)
+:       lda tc_vx,x
+        sta cur_cx,x
+        dex
+        bpl :-
         ldx cg_l
+        rts
+@m:     ocall OV_TBL, tbl_cur
+        ldx #3
+:       lda doclen,x
+        sta tc_key,x
+        dex
+        bpl :-
+        ldx #2
+:       lda cur_cx,x
+        sta tc_vx,x
+        dex
+        bpl :-
+        ldx cg_l
+        rts
+; a key in a cell : a character goes straight on (the row rewrapped after it), the others to OV_TBL ; C = 1 : done
+tbh_key:
+        lda key
+        cmp #$20
+        bcc @s
+        cmp #$80
+        bcc @f
+        cmp #$A0
+        bcc @s
+        cmp #$F9
+        bcs @s
+@f:     jsr has_selection
+        bcs @s
+        lda #1
+        sta tb_ins
+        sta tb_dirty
+        clc
+        rts
+@s:     lda key
+        ocall OV_TBL, tbl_key
         rts
 tbh_pos:                                ; pos_at on content line X : r0 (pa_l is the overlay's own : X goes as A)
         txa
@@ -344,6 +372,7 @@ tbh_can:                                ; canonical : r0 in a table line -> C = 
         rts
 @n:     clc
         rts
+
 
 tc_n:   .byte 0                         ; columns
 tc_l:   .byte 0
@@ -1614,15 +1643,15 @@ ti_ins: jsr tb_curt                     ; (not inside a table)
 :       lda #0
         sta tb_n
         sta tb_n+1
-        lda cursor                      ; inside a paragraph : a CR first
-        ora cursor+1
-        beq @nc
+        lda cursor                      ; inside a paragraph, or the document's start : a CR first (an empty
+        ora cursor+1                    ; paragraph before the table : the cursor can go there)
+        beq @cr
         mvw r0, cursor
         decw r0
         jsr tget
         cmp #13
         beq @nc
-        lda #13
+@cr:    lda #13
         jsr tb_out
 @nc:    lda tb_n                        ; the first cell : after the border line and the first $BF
         clc
@@ -1654,13 +1683,14 @@ ti_ins: jsr tb_curt                     ; (not inside a table)
         ldw rp_src, TB
         mvw tb_m, tb_n
         jsr tb_put
-        lda cursor
+        lda tb_p0
         clc
         adc tb_cur
         sta cursor
-        bcc :+
-        inc cursor+1
-:       jmp cursor_moved
+        lda tb_p0+1
+        adc #0
+        sta cursor+1
+        jmp cursor_moved
 ; a border line : $BE, n, n widths, CR
 tb_bord:
         lda #TB_BORD
@@ -1693,21 +1723,59 @@ tb_out: stx tb_xs
         incw tb_n
         ldx tb_xs
         rts
-; insert tb_m bytes from rp_src at rp_a (255 a time, one journal block each)
-tb_put: mvw rp_b, rp_a
-@ch:    lda tb_m+1
-        bne @255
-        lda tb_m
-        bne :+
+; insert tb_m bytes from rp_src at window offset rp_a, 255 at a time (one journal block each) ; with too little room
+; in the window, the window starts again just before the place (as u_put) ; after : tb_p0 = the start's window offset
+tb_put: ld24 win_base                   ; ugp : the global place
+        lda rp_a
+        ldy rp_a+1
+        jsr add24w
+        st24 ugp
+        mvw tb_l0, tb_m
+@ch:    lda tb_m
+        ora tb_m+1
+        bne @n
+        ld24 ugp                        ; the start : ugp - len ; before the window : the window there again
+        lda tb_l0
+        ldy tb_l0+1
+        jsr sub24w
+        st24 ugp
+        cp24 win_base
+        bcs @st
+        jsr tb_rel
+@st:    ld24 ugp
+        sb24 win_base
+        mvw tb_p0, a24
         rts
-:       jmp :+
-@255:   lda #255
+@n:     lda tb_m+1                      ; n = min(m, 255)
+        beq :+
+        lda #255
+        bne :++
+:       lda tb_m
 :       sta rp_n
+        lda #<MAXDOC                    ; the room : MAXDOC - doclen < ROOM + 255 -> the window again
+        sec
+        sbc doclen
+        tax
+        lda #>MAXDOC
+        sbc doclen+1
+        cpx #<(ROOM+255)
+        sbc #>(ROOM+255)
+        bcs @in
+        jsr tb_rel
+@in:    ld24 ugp
+        sb24 win_base
+        mvw rp_a, a24
+        mvw rp_b, a24
         lda #2
         sta jr_blk
         jsr replace
         lda #0
         sta jr_blk
+        ld24 ugp                        ; on
+        lda rp_n
+        ldy #0
+        jsr add24w
+        st24 ugp
         sec
         lda tb_m
         sbc rp_n
@@ -1715,21 +1783,30 @@ tb_put: mvw rp_b, rp_a
         bcs :+
         dec tb_m+1
 :       clc
-        lda rp_a
-        adc rp_n
-        sta rp_a
-        sta rp_b
-        bcc :+
-        inc rp_a+1
-:       lda rp_a+1
-        sta rp_b+1
-        clc
         lda rp_src
         adc rp_n
         sta rp_src
-        bcc @ch
+        bcc :+
         inc rp_src+1
-        jmp @ch
+:       jmp @ch
+
+; the window again, starting a paragraph before ugp - 400 (not before 0)
+tb_rel: ld24 ugp
+        lda a24+2
+        bne :+
+        lda a24
+        cmp #<400
+        lda a24+1
+        sbc #>400
+        bcs :+
+        z24 a24
+        jmp :++
+:       lda #<400
+        ldy #>400
+        jsr sub24w
+:       ocall OV_DOC, para_start
+        ocall OV_DOC, relocate
+        rts
 
 ; the cursor's row and table : tb_ba / tb_bb the border lines above / below the row, tb_t0 / tb_t1 the table's lines
 tb_rowof:
@@ -1807,6 +1884,7 @@ ti_row: ldx tb_ba
         ldw rp_src, TB
         mvw tb_m, tb_n
         jsr tb_put
+        mvw tb_p, tb_p0
         lda tb_p                        ; the cursor : the new row's first cell
         clc
         adc tc_n
@@ -2025,6 +2103,7 @@ tc_col: lda tb_t0                       ; the whole table in the window
         ldw rp_src, TB
         mvw tb_m, tb_n
         jsr tb_put
+        mvw tb_a0, tb_p0
         mvw r0, tb_a0                   ; every row rewrapped : the cursor into each content line in turn
         jsr line_of
         stx tb_l
@@ -2090,6 +2169,37 @@ tc_col: lda tb_t0                       ; the whole table in the window
 :       mvw cursor, r0
         jsr clear_selection
         jmp cursor_moved
+
+; Backspace / Delete (key) outside a table : C = 1 when the CR it would take belongs to a table line (the line before
+; the cursor's) or comes just before one (Delete at the end of the paragraph above a table)
+tbl_guard:
+        mvw r0, cursor
+        lda key
+        cmp #$94
+        beq @f
+        lda r0                          ; Backspace : the CR before the cursor, its line
+        ora r0+1
+        beq @no
+        decw r0
+        jsr tget
+        cmp #13
+        bne @no
+        jsr line_of
+        jmp @t
+@f:     jsr tget                        ; Delete : the CR at the cursor, the line after it
+        cmp #13
+        bne @no
+        jsr line_of
+        inx
+@t:     jsr tb_first
+        cmp #TB_BORD
+        bcc @no
+        cmp #$C0
+        bcs @no
+        sec
+        rts
+@no:    clc
+        rts
 
 ; Paste in a cell : the clipboard's text (at most 255 bytes ; CR, pictures, table codes -> a space ; alignment codes
 ; dropped), put in, the row rewrapped ; a cell it overfills : taken back, "Cell full"
@@ -2185,6 +2295,8 @@ tb_l:   .byte 0
 tb_dr:  .byte 0
 tb_n:   .word 0
 tb_m:   .word 0
+tb_l0:  .word 0
+tb_p0:  .word 0
 tb_w:   .byte 0
 tb_k:   .byte 0
 tb_xs:  .byte 0

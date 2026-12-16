@@ -556,6 +556,12 @@ set_align_a:
         mvw r0, al_q
         jsr tget
         sta al_t
+        cmp #TB_BORD                    ; (26f-U : a table line : always left, no code)
+        bcc :+
+        cmp #$C0
+        bcs :+
+        jmp @nx
+:       lda al_t
         jsr is_al
         bcc @cmp
         lda al_t

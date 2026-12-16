@@ -5147,6 +5147,23 @@ static void load_rtf_c(void)
 
 #pragma rodata-name (pop)
 #pragma code-name (pop)
+static dpos rtf_tot;                            /* essai a blanc : octets comptes */
+static unsigned char rtf_dry;
+static void rtf_put(unsigned n)                 /* (26f-U : resident, the table writer in OVERLAY16 uses it too) */
+{
+    if (rtf_dry) rtf_tot += n; else { fw(outbuf, n); pg_add(n); }
+}
+#ifdef CMDMODE
+static dpos tbl_rtf(dpos g);
+static dpos rtf_tbl(dpos g)                     /* 26f-U : a table at g as an RTF table (OVERLAY16), the place after it */
+{
+    dpos e;
+    ovl_load(16);
+    e = tbl_rtf(g);
+    ovl_load(6);
+    return e;
+}
+#endif
 /* L'ecriture RTF est dans l'overlay 6 (avec save_doc et load_named) : l'overlay 1 est plein. */
 #pragma code-name (push, "OVERLAY6")
 #pragma rodata-name (push, "OVERLAY6")
@@ -5165,16 +5182,9 @@ static unsigned char *w_str(unsigned char *o, const char *s)
     return o + strlen(s);
 }
 
-static dpos rtf_tot;                            /* essai a blanc : octets comptes */
-static unsigned char rtf_dry;
 #ifdef REUTEST
 static char rtfname[22];
 #endif
-
-static void rtf_put(unsigned n)
-{
-    if (rtf_dry) rtf_tot += n; else { fw(outbuf, n); pg_add(n); }
-}
 
 #ifdef CMDMODE
 static unsigned char rtf_al;                    /* 26f-U : the paragraph's alignment code (an image's side) */
@@ -5183,7 +5193,7 @@ static unsigned char rtf_al;                    /* 26f-U : the paragraph's align
 static void rtf_body(void)
 {
     unsigned char *wbuf = outbuf + 400;          /* entree : 64 octets en fin de outbuf, sortie en debut */
-    unsigned char *o, c, i, ws = 0, ns = 0, cf, hl, wcf = 0, whl = 0;
+    unsigned char *o, c, i, ws = 0, ns = 0, cf, hl, wcf = 0, whl = 0, pcr = 1;
     unsigned u;
     dpos g, tot;
     unsigned k;
@@ -5209,6 +5219,14 @@ static void rtf_body(void)
             c = wbuf[i];
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
 #ifdef CMDMODE
+            if (c == 0xBE && pcr && !rtf_txt) {         /* 26f-U : a table (its border line at a paragraph start) */
+                rtf_put((unsigned)(o - outbuf));
+                o = outbuf;
+                g = rtf_tbl(g + i);
+                k = 0;
+                break;
+            }
+            pcr = c == CR;
             if (ns >= 0xFD) {                           /* 26f-U : the image (IMG_C n k w) : its shape (the image tool wrote it) */
                 if (ns == 0xFD && !rtf_txt && c >= 0x20 && c < 0x7F) {
                     rtf_put((unsigned)(o - outbuf));
@@ -6440,6 +6458,99 @@ static void ii_(unsigned char op)
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY16")
 #pragma rodata-name (push, "OVERLAY16")
+#ifdef CMDMODE
+/* 26f-U : a table as an RTF table. g : its first border line ($BE n w1..wn CR). Each row : \trowd, the cells' borders and
+   right edges (a unit of the width = 118 twips), then each cell : \intbl + its pieces from the row's content lines
+   ($BF piece $BF piece .. CR), joined, \cell ; \row. The lines are read again for every cell (doc_read). */
+#define TLB ((unsigned char *)0x0400)           /* a line read (the row buffer, unused while saving) */
+static const unsigned tu_w[62] = {
+    0xE0, 0xE2, 0xE4, 0xE7, 0xE9, 0xE8, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xF9, 0xFB, 0xFC,
+    0xC0, 0xC2, 0xC7, 0xC9, 0xC8, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD9, 0xDB, 0xDC,
+    0x153, 0x152, 0xAB, 0xBB, 0xB0, 0x20AC, 0xE6, 0xF8, 0xE5, 0xC6, 0xD8, 0xC5,
+    0xE1, 0xC1, 0xED, 0xCD, 0xF3, 0xD3, 0xFA, 0xDA, 0x151, 0x150, 0x171, 0x170, 0xD6, 0x2190,
+    0x201E, 0x201D, 0x201C, 0x2018, 0x2019, 0x2013, 0x2014, 0x2022
+};
+static unsigned char tl_n;
+static dpos tline(dpos g)                       /* the line at g -> TLB (tl_n bytes, the CR not) ; the place after it */
+{
+    dpos tot = doc_total();
+    unsigned char k, j;
+    tl_n = 0;
+    while (g < tot) {
+        k = tot - g > 32 ? 32 : (unsigned char)(tot - g);
+        doc_read(TLB + 255 - 32, g, k);
+        for (j = 0; j < k; ++j) {
+            ++g;
+            if (TLB[255 - 32 + j] == CR) return g;
+            if (tl_n < 220) TLB[tl_n++] = TLB[255 - 32 + j];
+        }
+    }
+    return g;
+}
+static unsigned char *tw(unsigned char *o, const char *s)
+{
+    while (*s) *o++ = *s++;
+    if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
+    return o;
+}
+static dpos tbl_rtf(dpos g)
+{
+    dpos tot = doc_total(), e, nb, ls[16];
+    unsigned char n, w[10], i, j, m, c, *o = outbuf;
+    unsigned x, u;
+    e = tline(g);
+    n = TLB[1] - 0x20;
+    if (n < 1 || n > 10 || tl_n < n + 2) return e;
+    for (i = 0; i < n; ++i) w[i] = TLB[2 + i] - 0x20;
+    for (;;) {
+        m = 0;                                  /* the row's content lines : after this border, up to the next one */
+        nb = e;
+        while (nb < tot) {
+            doc_read(&c, nb, 1);
+            if (c != 0xBF) break;
+            if (m < 16) ls[m++] = nb;
+            nb = tline(nb);
+        }
+        if (!m) break;                          /* (no row : the table's last border line) */
+        o = tw(o, "\\trowd\\trgaph60");
+        x = 0;
+        for (i = 0; i < n; ++i) {
+            x += w[i] * 118;
+            o = tw(o, "\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx");
+            o = (unsigned char *)utoa_simple((char *)o, x);
+        }
+        o = tw(o, "\n");
+        for (i = 0; i < n; ++i) {
+            o = tw(o, "\\pard\\intbl ");
+            for (j = 0; j < m; ++j) {
+                tline(ls[j]);
+                for (c = 0, x = 0; x < tl_n; ++x) {     /* piece i : after the (i+1)th $BF */
+                    if (TLB[x] == 0xBF) { if (c == i + 1) break; ++c; continue; }
+                    if (c != i + 1) continue;
+                    u = TLB[x];
+                    if (IS_MARK(u) || u < 32) continue;
+                    if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
+                    if (u >= 128) {
+                        u = u - 128u < 62 ? tu_w[u - 128] : '?';
+                        *o++ = '\\'; *o++ = 'u';
+                        o = (unsigned char *)utoa_simple((char *)o, u);
+                        *o++ = '?';
+                    } else {
+                        if (u == '\\' || u == '{' || u == '}') *o++ = '\\';
+                        *o++ = (unsigned char)u;
+                    }
+                }
+            }
+            o = tw(o, "\\cell ");
+        }
+        o = tw(o, "\\row\n");
+        e = tline(nb);                          /* the border under the row */
+    }
+    o = tw(o, "\\pard\n");
+    rtf_put((unsigned)(o - outbuf));
+    return e;
+}
+#endif
 /* Kereses (kis/nagybetu es stilusjelek nelkul) es csere. */
 static dpos fms, fme;
 static unsigned char lower(unsigned char c)

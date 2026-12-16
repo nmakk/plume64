@@ -3,8 +3,13 @@
 ; the scroller (knob drag, page steps), the arrows. Modal loops run whole frames through `tick`.
 ; ======================================================================================
         .segment "CODED"
+tick:   jsr cur_show                    ; (the thumb marked first : then the glide step, a jump)
+        jsr ptr_refresh
+        jsr wait_frame
+        jsr cur_hide
+        uidirty UI_THUMB
+        jmp scroll_step
 ; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
-tk_vp:  .word 0
 
         .segment "OV_MS"
 .scope msp

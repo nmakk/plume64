@@ -255,13 +255,20 @@ handle_pet:
 @sk:    stx key
         jsr selmove
         jmp cursor_moved
-@nsel:  jsr tb_curt                      ; (26f-U : the cursor in a table : the key to OV_TBL first ; C = 1 : done)
+@nsel:  jsr tb_curt                      ; (26f-U : the cursor in a table : the key checked first ; C = 1 : done)
         bne @nt
-        lda key
-        ocall OV_TBL, tbl_key
+        jsr tbh_key
         bcc @nt
         rts
-@nt:    lda key
+@nt:    lda key                         ; (26f-U : Backspace / Delete : no CR of a table joined to the text round it)
+        cmp #$14
+        beq @dg
+        cmp #$94
+        bne @k0
+@dg:    ocall OV_TB2, tbl_guard
+        bcc @k0
+        rts
+@k0:    lda key
         cmp #13
         bne @k1
         lda #13
