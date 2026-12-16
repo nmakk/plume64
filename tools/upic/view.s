@@ -136,7 +136,15 @@ next_line:
         sta nl_W
         lda #>TEXTW
         sta nl_W+1
-        lda nl_band
+        ldy #0                          ; (26f-U : a table line, $BE / $BF : whole, no wrapping)
+        lda (p0),y
+        cmp #TB_BORD
+        bcc :+
+        cmp #$C0
+        bcs :+
+        lda #$7F
+        sta nl_W+1
+:       lda nl_band
         beq @loop
         dec nl_band
         jsr nl_narrow
@@ -518,6 +526,7 @@ pl_pair:
 
 ; after a line is drawn (draw_line) : its image rows, if it is in an image's band
 img_hook:
+        jsr tbl_hook                    ; (26f-U : a table line's grid)
         ldx dl_L
         cpx nlines
         bcs @x

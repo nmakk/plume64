@@ -254,7 +254,7 @@ il_off: .word 0
 il_r:   .byte 0
 il_i:   .byte 0
 il_v:   .byte 0
-        .segment "CODED"
+        .segment "CODEF"                ; (26f-U : the room in CODED for the tables)
 ik_sv:  .res 8
 ikh:    .res 9
         .segment "OV_IMG"               ; (kept, one byte : the install copies every overlay ; a REU length 0 is 64 KB)

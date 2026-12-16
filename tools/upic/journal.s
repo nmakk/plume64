@@ -71,7 +71,7 @@ jr_rem: lda jr_off
         jmp reu_move
 @x:     rts
 
-        .segment "CODEF"
+        .segment "OV_UNDO"               ; (26f-U : out of CODEF, the room for the tables ; called with ocall)
 ; after a change at window offset jl_a : jl_d bytes deleted, jl_n inserted (26d jr_log_)
 jr_log: lda jr_off
         beq @on
@@ -352,6 +352,7 @@ jl_ext: ld24 jr_base                    ; the typed bytes go after the record, i
         adc jl_n+1
         sta jr_li+1
         jmp jr_hdr
+        .segment "CODEF"
 jl_a:   .word 0
 jl_d:   .word 0
 jl_n:   .word 0

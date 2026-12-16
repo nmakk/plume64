@@ -82,6 +82,7 @@ go2:    ldx #0
         .include "find.s"
         .include "files.s"
         .include "img.s"
+        .include "tbl.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -265,6 +266,15 @@ classic:
         lda #0
         rol
         sta has_cls
+        lda #8*16                       ; 26f-U : the overlays from the cartridge (banks OVL_BANK0.., 4 KB each) : 0..7 ->
+        ldx #OVL_BANK0                  ; REU bank 0 $8000.., 8..12 -> bank 3 $8000.. (as ovl_bank / ovl_reu)
+        ldy #0
+        jsr ov_cp
+        lda #5*16
+        ldx #OVL_BANK0+4
+        ldy #3
+        jsr ov_cp
+        lda has_cls
         bne :+
         jmp @x
 :       lda #TOOL_PAGES                 ; 26f-U : the image tool -> REU bank 3 $2000 (files.s run_tool)
@@ -499,6 +509,9 @@ init:
         iny
         cpy #<__CODEV_SIZE__
         bne @cv
+        .ifdef CRT                      ; (26f-U : the overlays came from the cartridge, after the image tool)
+        jmp @ovd
+        .endif
         ldx #0                          ; overlays to the REU
 @ov:    lda ovt,x
         sta $DF02
@@ -537,7 +550,7 @@ init:
         tax
         cpx #5*NOVL
         bne @ov
-        ldx #$28                        ; zero page variables
+@ovd:   ldx #$28                        ; zero page variables
         lda #0
 @zz:    sta $00,x
         inx
@@ -613,6 +626,16 @@ init:
         sta lbase
         jsr set_theme
         jmp go2
+        .ifdef CRT
+ov_cp:  sta is_n                        ; A pages from cartridge bank X -> REU bank Y $8000..
+        stx is_b
+        sty is_r
+        lda #$80
+        sta is_d
+        lda #0
+        sta is_o
+        jmp icopy
+        .endif
 ovt:    .word __OV_ED_LOAD__
         .byte REU_OVL, <__OV_ED_SIZE__, >__OV_ED_SIZE__
         .word __OV_UI_LOAD__

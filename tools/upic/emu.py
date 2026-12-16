@@ -34,7 +34,11 @@ class Mem:
         return 0xD000 <= a <= 0xDFFF and (self.ram[1] & 3) != 0 and (self.ram[1] & 4)
     def __getitem__(self, a):
         try:
-            if a < 0xD000 or a >= 0xE000: return self.ram[a]          # (the fast way : plain RAM)
+            if a < 0xD000 or a >= 0xE000:
+                if self.e.cart and 0x7FFF < a < 0xA000 and self.ram[1] & 3 == 3 and self.io[0xE00] < 0x80:
+                    b = self.e.cart.get(self.io[0xE00])                 # (the CRT build : cartridge ROML, Magic Desk bank)
+                    if b is not None: return b[a - 0x8000]
+                return self.ram[a]                                      # (the fast way : plain RAM)
         except TypeError:
             return [self[i] for i in range(*a.indices(65536))]
         if self._io(a): return self.e.io_read(a)
@@ -47,6 +51,7 @@ class Mem:
 
 class Emu:
     def __init__(self):
+        self.cart = None
         self.mem = Mem(self)
         self.mpu = MPU(memory=self.mem)
         if not os.environ.get('UEMU_CLEAN'):        # RAM after a reset keeps the last run's values : junk, as on the machine
@@ -62,6 +67,11 @@ class Emu:
         self.reu[0x1000:0x1000 + len(fs)] = fs
         self.reu[0x1800:0x1800 + len(fn)] = fn
         self.fonts_rom = fs + fn                                        # (the CRT build : cartridge bank 20, see reu_go)
+        self.cart = None                                                # the CRT build : the overlays in banks 23.. (upic.ovl)
+        ovf = PRG + '.ovl'
+        if 'ov_cp' in lbl and os.path.exists(ovf):
+            o = open(ovf, 'rb').read()
+            self.cart = {23 + k // 0x2000: o[k:k + 0x2000].ljust(0x2000, b'\0') for k in range(0, len(o), 0x2000)}
         self.keys = set(); self.btn = 0; self.wheel = 0
         self.potx = 0x40; self.poty = 0x40
         self.dc00 = 0xFF; self.irq_pending = False; self.last_line = 0

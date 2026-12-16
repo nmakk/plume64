@@ -866,7 +866,7 @@ replace:
         sta jl_n
         lda #0
         sta jl_n+1
-        jsr jr_log
+        ocall OV_UNDO, jr_log          ; (26f-U : the journal in OV_UNDO)
         bit quiet                       ; quiet bit 7 : laid out once at the end (alignment of many paragraphs)
         bmi @fin
         mvw rl_p, rp_a

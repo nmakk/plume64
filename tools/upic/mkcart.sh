@@ -14,14 +14,14 @@ rm -f $ROOT/build/plumecmd-hu.prg                 # (never a stale classic : its
     || { grep -v "Warning" $ROOT/build/plumecmd-hu.log; echo "CLASSIC BUILD FAILED"; exit 1; }
 CLS=$ROOT/build/plumecmd-hu.prg
 ../imgtool/build.sh >/dev/null                   # 26f-U : the image tool (banks 21.., REU bank 3 $2000 ; at most 12 KB : $2000-$4FFF)
-rm -f $ROOT/build/cls/cls*.bin $ROOT/build/cls/it*.bin
+rm -f $ROOT/build/cls/cls*.bin $ROOT/build/cls/it*.bin $ROOT/build/cls/ov*.bin
 python3 - <<PY
 body = open("$CLS", "rb").read()[2:]
 BANK = 0x2000
 import os
 tp = (os.path.getsize("../imgtool/it.bin") + 255) // 256
 assert tp <= 48, "the image tool is over 12 KB"
-open("cls.inc", "w").write("CLS_BANK0 = 8\nCLS_PAGES = %d\nTOOL_BANK0 = 21\nTOOL_PAGES = %d\n" % ((len(body) + 255) // 256, tp))
+open("cls.inc", "w").write("CLS_BANK0 = 8\nCLS_PAGES = %d\nTOOL_BANK0 = 21\nTOOL_PAGES = %d\nOVL_BANK0 = 23\n" % ((len(body) + 255) // 256, tp))
 for k in range(0, len(body), BANK):
     open("$ROOT/build/cls/cls%d.bin" % (k // BANK), "wb").write(body[k:k + BANK])
 it = open("../imgtool/it.bin", "rb").read()      # (the image tool : banks 21, 22 ; icopy goes on into the next bank)
@@ -31,12 +31,19 @@ print("classic image:", len(body), "bytes")
 PY
 UOPT="-D CRT $*" ./build.sh >/dev/null
 PAGES=$(python3 -c "import os;print((os.path.getsize('upic.prg')-2+255)//256)")
+python3 - <<PY
+o = open("upic.ovl", "rb").read()                 # 26f-U : the overlays, 2 a bank, banks 23..29
+assert len(o) == 13 * 4096, len(o)
+for k in range(0, len(o), 0x2000):
+    open("$ROOT/build/cls/ov%d.bin" % (k // 0x2000), "wb").write(o[k:k + 0x2000])
+PY
 [ $PAGES -le 224 ] || { echo "upic.prg too big for banks 1-7"; exit 1; }
 ca65 -D PRG_PAGES=$PAGES -o $ROOT/build/crt-upic.o $ROOT/crt-md.s
 ld65 -C $ROOT/crt-md.cfg -o $ROOT/build/crt-upic.bin $ROOT/build/crt-upic.o
 EXTRA=""
 i=0
 for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); done
+for i in 0 1 2 3 4 5 6; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
 for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
 cat fsmall.bin fnormal.bin > $ROOT/build/ufonts.bin
 python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26E-U HU" md \

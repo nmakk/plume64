@@ -321,7 +321,7 @@ apply_style_a:
         lda as_w+1
         sbc as_a+1
         sta jl_n+1
-        jsr jr_log
+        ocall OV_UNDO, jr_log          ; (26f-U : the journal in OV_UNDO)
         mvw anchor, as_a                ; the selection : the restyled text
         ld24 win_base
         lda as_a

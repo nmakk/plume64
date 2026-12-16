@@ -19,6 +19,7 @@ run align3k aligntest.py 3000
 run index ixtest.py 12000
 run undo undotest.py
 run imgscroll imgscroll.py
+run tblview tblview.py /tmp/tblview.png
 run sbpage sbpage.py
 run imgedit imgview.py /tmp/imgview.png --edit
 run imgdown imgview.py /tmp/imgdown.png --down

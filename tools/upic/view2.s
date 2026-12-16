@@ -286,10 +286,14 @@ draw_line0:
 @more:  ldy #0
         lda (dl_tp),y
         sta g_ch
-        cmp #$20                        ; quick marker test : $20..$BF are characters
+        cmp #$20                        ; quick marker test : $20..$BD are characters
         bcc @lo
-        cmp #$C0
+        cmp #TB_BORD
         bcc @ch
+        cmp #$C0
+        bcs @mk
+        jsr tbl_ch                      ; (26f-U : $BE / $BF : a table line)
+        jmp @next
 @mk:    jsr mk_dec
         sta dl_st
         jmp @next
@@ -1063,13 +1067,6 @@ xorb:   and #15
 @x:     rts
 
         .segment "CODEB"
-cur_hide:
-        lda cur_on
-        beq @x
-        jsr cur_xor
-        lda #0
-        sta cur_on
-@x:     rts
 ; draw the cursor if its blink phase is on (position recomputed)
 cur_show:
         lda cur_on
