@@ -312,6 +312,8 @@ extern unsigned char img_bank, rraw[3];           /* reu.s : the store's REU ban
 void r_picbeg(void);                            /* reu.s, OVERLAY1 : a picture starts / a hex digit / it ends (A : slot) */
 void __fastcall__ r_pich(unsigned char c);
 void __fastcall__ r_picend(unsigned char n);
+void __fastcall__ r_imgbeg(unsigned v);         /* reu.s, OVERLAY6 : the shape text of slot code v & 255, the side v >> 8 */
+unsigned char r_imgget(void);                   /* its next piece -> outbuf, the length (0 : the end) */
 #define IMG_C    0x0A
 #endif
 static unsigned char win_style;         /* style au debut de la fenetre */
@@ -5154,6 +5156,10 @@ static void rtf_put(unsigned n)
     if (rtf_dry) rtf_tot += n; else { fw(outbuf, n); pg_add(n); }
 }
 
+#ifdef CMDMODE
+static unsigned char rtf_al;                    /* 26f-U : the paragraph's alignment code (an image's side) */
+#endif
+
 static void rtf_body(void)
 {
     unsigned char *wbuf = outbuf + 400;          /* entree : 64 octets en fin de outbuf, sortie en debut */
@@ -5183,7 +5189,16 @@ static void rtf_body(void)
             c = wbuf[i];
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
 #ifdef CMDMODE
-            if (ns >= 0xFD) { ++ns; continue; }         /* 26f-U : the image (4 bytes) is not saved yet (step 5) */
+            if (ns >= 0xFD) {                           /* 26f-U : the image (IMG_C n k w) : its shape (the image tool wrote it) */
+                if (ns == 0xFD && !rtf_txt && c >= 0x20 && c < 0x7F) {
+                    rtf_put((unsigned)(o - outbuf));
+                    o = outbuf;
+                    r_imgbeg(c | (rtf_al == AL_C ? 0x300 : rtf_al == AL_R ? 0x600 : 0));
+                    while ((cf = r_imgget()) != 0) rtf_put(cf);         /* (cf : free here) */
+                }
+                ++ns;
+                continue;
+            }
             if (c == IMG_C) { ns = 0xFD; continue; }
 #endif
             if (IS_MARK(c)) {
@@ -5200,8 +5215,14 @@ static void rtf_body(void)
                 *o++ = ' ';
                 ws = ns;
             } else if (c == AL_J || c == AL_C || c == AL_R) {      /* bekezdes-igazitas */
+#ifdef CMDMODE
+                rtf_al = c;
+#endif
                 if (!rtf_txt) { o = w_str(o, "\\q"); *o++ = "rj?c"[c & 3]; *o++ = ' '; }
             } else if (c == CR) {
+#ifdef CMDMODE
+                rtf_al = 0;
+#endif
                 o = w_str(o, rtf_txt ? "\n" : "\\par\\pard\n");
             } else if (c >= 128) {
                 u = c - 128u < sizeof ucode_w / 2 ? ucode_w[c - 128] : '?';

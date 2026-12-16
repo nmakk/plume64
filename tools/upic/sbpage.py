@@ -69,4 +69,4 @@ for i in range(20):
 print('top lines', seen)
 if t0 < 40 or seen[-1] != 0:
     print('FAIL : the page up did not reach the top'); sys.exit(1)
-print('ok')
+print('failures: 0')

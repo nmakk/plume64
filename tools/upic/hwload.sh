@@ -15,6 +15,8 @@ if [ "${1:-}" != nobuild ]; then
     tail -1 /tmp/upic-filetest.log
     timeout 900 "$PY" imgins.py >/tmp/upic-imgins.log 2>&1 || { tail -5 /tmp/upic-imgins.log; echo "IMGINS FAILED"; exit 1; }
     tail -1 /tmp/upic-imgins.log
+    timeout 900 "$PY" imgsave.py >/tmp/upic-imgsave.log 2>&1 || { tail -5 /tmp/upic-imgsave.log; echo "IMGSAVE FAILED"; exit 1; }
+    tail -1 /tmp/upic-imgsave.log
 fi
 curl -s -m 5 -X PUT "http://$ULT/v1/machine:reset" >/dev/null
 sleep 3

@@ -577,8 +577,8 @@ sb_c:   .byte 0
 ; knob drag (26d sbar_drag) : the knob follows the mouse at once, the text jumps when the mouse rests 6 frames
 ; or at the release
 sb_drag:
-        lda #$FF
-        sta sb_shown
+        lda kn_y                        ; (the knob where it is : a click without a move does not jump - the
+        sta sb_shown                    ; position from the knob is not exactly the view's, the view moved a little)
         lda #0
         sta sb_todo
 @l:     lda m_y                         ; y = my - track top - off (0 .. track - h)

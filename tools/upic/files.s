@@ -110,8 +110,25 @@ file_cmd:
         sta $DD0F
         lda $DC0D
         lda $DD0D
+        .ifdef CRT
+        lda CRB                         ; 26f-U : Open, Save, Save as, a recent file (a save may come first) : the images'
+        bne @ns                         ; RTF shapes ready
+        lda CRB+1
+        cmp #1
+        beq @sv
+        cmp #5
+        beq @sv
+        cmp #6
+        beq @sv
+        cmp #100
+        bcc @ns
+@sv:    lda #1
+        jsr run_tool
+@ns:
+        .endif
         jsr $0100
         .ifdef CRT
+        lda #0
         jsr run_tool                    ; 26f-U : pictures the classic read -> the image slots
         .endif
         jsr hw_init                     ; back : the Upic hardware state again (I = 1, $01 = $35)
@@ -215,8 +232,10 @@ file_cmd:
         .ifdef CRT
 ; 26f-U : the image tool (tools/imgtool, REU bank 3 $2000) decodes the slots the classic marked ; only with the image store
 ; (16 MB). I = 1, $01 = $35. The Upic RAM goes to bank 1 (as for the classic), the tool comes in over $2000.. and returns
-; through the stub ($0108), which brings the Upic RAM back and returns from here.
+; through the stub ($0108), which brings the Upic RAM back and returns from here. A = the mode : 0 decode, 1 before a save
+; (each image's RTF shape text into the raw area, for the classic's writer).
 run_tool:
+        sta rt_md
         lda img_bank
         beq @x
         tsx
@@ -241,10 +260,13 @@ run_tool:
         clc
         adc #4
         sta $02C0
+        lda rt_md
+        sta $02C1
         lda #$91                        ; the tool
         sta $DF01
         jmp $2000
 @x:     rts
+rt_md:  .byte 0
 rt_rows: .byte $00, $00, $00, $00, 1, $00, $D0, $90     ; $0000-$CFFF -> bank 1
         .byte $00, $E0, $00, $E0, 1, $00, $20, $90      ; $E000-$FFFF -> bank 1
         .byte $00, $20, $00, $20, 3, $00, TOOL_PAGES, $00         ; bank 3 $2000 -> $2000 (set here, started above)

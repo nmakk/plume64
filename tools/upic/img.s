@@ -239,11 +239,10 @@ img_line:
         jmp @row
 @done:  rts
 
+        .segment "CODEB"                ; (resident : the room in OV_ED)
 ik_s:   .byte 0
 ik_t0:  .byte 0
 ik_r1:  .word 0
-ik_sv:  .res 8
-ikh:    .res 9
 il_l:   .byte 0
 il_b:   .byte 0
 il_al:  .byte 0
@@ -255,6 +254,9 @@ il_off: .word 0
 il_r:   .byte 0
 il_i:   .byte 0
 il_v:   .byte 0
+        .segment "CODED"
+ik_sv:  .res 8
+ikh:    .res 9
         .segment "OV_IMG"               ; (kept, one byte : the install copies every overlay ; a REU length 0 is 64 KB)
         .byte 0
         .segment "CODE"

@@ -21,7 +21,9 @@ doc = (b'Images in PlumE 26f-U : a test page.\r'
        + b'\x0b' + code(1) + b'Under the second one (centred).\r'
        + b'\x0c' + code(2) + b'Beside the third one (right). Short.\r'
        + b'The end of the page.\r')
-path = '/tmp/imgview_doc.bin'
+if '--down' in sys.argv:                                # a centred image after a line : down onto it, down again
+    doc = b'Before.\r\x0b' + code(1) + b'Centred. ' + T + b'\r' + T
+path = '/tmp/imgview_doc%s.bin' % ('_down' if '--down' in sys.argv else '_edit' if '--edit' in sys.argv else '')
 with open(path, 'wb') as f_: f_.write(doc)        # (closed now : PyPy flushes late)
 emu.DOC0 = path
 
@@ -45,7 +47,7 @@ n = ram[L['nlines']]
 lsl = [ram[emu.const('LSL') + i] | ram[emu.const('LSH') + i] << 8 for i in range(n + 1)]
 print('nlines', n, 'starts', lsl)
 e.snapshot(sys.argv[1] if len(sys.argv) > 1 else '/tmp/imgview.png')
-if '--edit' not in sys.argv:
+if '--edit' not in sys.argv and '--down' not in sys.argv:
     sys.exit(0)
 K = emu.K
 w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
@@ -59,6 +61,12 @@ def check(name, ok, info=''):
     global fails
     print('%-40s %s %s' % (name, 'OK' if ok else 'FAIL', info))
     fails += not ok
+if '--down' in sys.argv:                                # (the image's x is not the text's : not past the first line)
+    key('DOWN'); key('DOWN')
+    check('down from the image : the text under it', w('cursor') == 13, w('cursor'))
+    dl = w('doclen'); key('DEL')
+    check('backspace there : the image code goes', w('doclen') == dl - 4, '%d %d' % (w('doclen'), dl))
+    print('failures:', fails); sys.exit(1 if fails else 0)
 key('DOWN')
 check('down from line 0 : the image line', w('cursor') == 37, w('cursor'))
 key('DOWN')

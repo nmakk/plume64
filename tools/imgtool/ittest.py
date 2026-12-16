@@ -51,6 +51,7 @@ def run(raws):
     raw = mem._subject
     raw[0x2000:0x2000 + len(code)] = code
     raw[0x02C0] = PB
+    raw[0x02C1] = 0
     off = 0
     for k, data in enumerate(raws):
         h = (PB << 16) + k * 0x2000 + HDR

@@ -630,8 +630,16 @@ move_vertical:
         dex
         jmp @go
 @g2:    jsr pl_pair                     ; an image's line : its start (never inside the pair)
+        beq @st
+        mvw r0, cursor                  ; from an image (its x is the image's, not the text's) : the line start
+        jsr tget
+        jsr is_al                       ; (the image's alignment code before it)
+        bcc :+
+        incw r0
+:       jsr tget
+        cmp #IMG_C
         bne @g3
-        lda LSL,x
+@st:    lda LSL,x
         sta cursor
         lda LSH,x
         sta cursor+1

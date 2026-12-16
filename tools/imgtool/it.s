@@ -8,7 +8,7 @@
 ; ======================================================================================
         .setcpu "6502"
 
-PARAM   = $02C0                 ; from the Upic : +0 the store's physical REU bank
+PARAM   = $02C0                 ; from the Upic : +0 the store's physical REU bank, +1 the mode (1 : before a save)
 RESULT  = $02D4                 ; to the Upic : images decoded, images not read
 TOOLBACK = $0108
 NSLOT   = 95
@@ -232,7 +232,11 @@ start:  sei
         sta $FFFB
         lda PARAM
         sta zpb
-        jsr mk_sq
+        lda PARAM+1                     ; 1 : before a save (the RTF shapes), else the decoding
+        beq :+
+        jsr sv_prep
+        jmp TOOLBACK
+:       jsr mk_sq
         lda #0
         sta zslot
         sta zok
@@ -2838,3 +2842,383 @@ addclamp:
 pal_r:  .byte $00, $FF, $68, $70, $6F, $58, $35, $B8, $6F, $43, $9A, $44, $6C, $9A, $6C, $95
 pal_g:  .byte $00, $FF, $37, $A4, $3D, $8D, $28, $C7, $4F, $39, $67, $44, $6C, $D2, $5E, $95
 pal_b:  .byte $00, $FF, $2B, $B2, $86, $43, $79, $6F, $25, $00, $59, $44, $6C, $84, $B5, $95
+
+; ======================================================================================
+; Before a save (PARAM+1 = 1) : every image slot with a picture file (PNG / JPEG as read or inserted) gets its RTF shape text
+; (the form the classic's reader takes, tools/imgtest/mkrtf.py), written after the last picture in the raw area ; its
+; place and length into the slot header +9 (3) / +12 (3) (length 0 : none). The classic copies it into the RTF and puts
+; the side in : the bytes 1, 2, 3 stand for \shpwr, \shpwrk, posh (from the paragraph's alignment). Size as shown :
+; 1 px = 24 twips (an image line of 10 px is a 12 pt line). C64 pictures : not yet (a PNG encoder, later).
+; ======================================================================================
+OUTB    = $1C00                 ; the text being written, 256
+zout    = $D8                   ; the raw area write offset (3)
+zt3     = $DB                   ; the shape's text start (3)
+zop     = $DE                   ; OUTB index
+zhc     = $DF                   ; hex : bytes on this line
+zv16    = $E0                   ; a number to print (16 bit)
+zpd     = $E2                   ; a digit printed (no leading zeros)
+zblp    = $E3                   ; 0 : png, 1 : jpeg
+zbig    = $E4                   ; the size to print : w, h (as shown)
+zbih    = $E5
+
+sv_prep:
+        lda #0
+        sta zout
+        sta zout+1
+        sta zout+2
+        sta zslot
+@p1:    jsr sv_hdr                      ; the end of the pictures : max(offset + length)
+        bcc @n1
+        clc
+        lda HDR+1
+        adc HDR+4
+        tax
+        lda HDR+2
+        adc HDR+5
+        tay
+        lda HDR+3
+        adc HDR+6
+        cmp zout+2
+        bcc @n1
+        bne @s1
+        cpy zout+1
+        bcc @n1
+        bne @s1
+        cpx zout
+        bcc @n1
+@s1:    sta zout+2
+        sty zout+1
+        stx zout
+@n1:    inc zslot
+        lda zslot
+        cmp #NSLOT
+        bne @p1
+        lda #0
+        sta zslot
+@p2:    jsr sv_hdr
+        lda #0
+        ldx #5
+@z:     sta HDR+9,x
+        dex
+        bpl @z
+        bcc @w
+        jsr sv_one
+@w:     lda #>(HDR_OFS+9)
+        ldy #<(HDR_OFS+9)
+        jsr slot_at
+        lda #<(HDR+9)
+        ldx #>(HDR+9)
+        ldy #6
+        jsr stashn
+        inc zslot
+        lda zslot
+        cmp #NSLOT
+        bne @p2
+        rts
+
+; the header of slot zslot -> HDR ; C = 1 : a picture file (state 1..3, a length)
+sv_hdr: lda #>(HDR_OFS)
+        ldy #<(HDR_OFS)
+        jsr slot_at
+        lda #<HDR
+        ldx #>HDR
+        ldy #9
+        jsr fetchn
+        lda HDR
+        beq @no
+        cmp #4
+        bcs @no
+        lda HDR+4
+        ora HDR+5
+        ora HDR+6
+        beq @no
+        sec
+        rts
+@no:    clc
+        rts
+
+; the raw stream from the slot's picture (offset HDR+1, length HDR+4)
+sv_raw: lda HDR+1
+        sta zraw
+        lda HDR+2
+        sta zraw+1
+        lda HDR+3
+        clc
+        adc #$20
+        adc zpb
+        sta zraw+2
+        lda HDR+4
+        sta zrem
+        lda HDR+5
+        sta zrem+1
+        lda HDR+6
+        sta zrem+2
+        lda #0
+        sta zinp
+        rts
+
+; one slot's shape text (HDR+9.. : its place and length)
+sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
+        ora HDR+6
+        bne :+
+        lda HDR+4
+        cmp #2
+        bcc @r
+:       jsr sv_raw
+        jsr rdb
+        cmp #$89
+        beq @png
+        cmp #$FF
+        bne @r
+        jsr rdb
+        cmp #$D8
+        bne @r
+        lda #1
+        bne @bl
+@png:   lda #0
+        beq @bl
+@r:     rts
+@bl:    sta zblp
+        lda HDR+4                       ; room : the text is about 2 x the length + 400 ; the raw area is 2 MB
+        asl a
+        lda HDR+5
+        rol a
+        tax
+        lda HDR+6
+        rol a
+        tay                             ; Y:X = 2 x length / 256
+        txa
+        sec                             ; + 2 pages
+        adc zout+1
+        tax
+        tya
+        adc zout+2
+        bcs @r
+        cmp #$20
+        bcs @r
+        inx                             ; (+1 more page)
+        bne :+
+        cmp #$1F
+        bcs @r
+:       lda zout                        ; the start
+        sta zt3
+        sta HDR+9
+        lda zout+1
+        sta zt3+1
+        sta HDR+10
+        lda zout+2
+        sta zt3+2
+        sta HDR+11
+        lda HDR+7                       ; the size as shown (not decoded : the largest box)
+        ldx HDR+8
+        ldy HDR
+        cpy #2
+        bne :+
+        cmp #0
+        bne :++
+:       lda #MAXW
+        ldx #MAXH
+:       sta zbig
+        stx zbih
+        lda #0
+        sta zop
+        ldx #<sv_t1
+        ldy #>sv_t1
+        jsr sv_tmpl
+        jsr sv_raw                      ; the picture in hex, 32 bytes a line
+@ln:    lda #10
+        jsr sv_put
+        lda #32
+        sta zhc
+@hx:    lda zrem
+        ora zrem+1
+        ora zrem+2
+        beq @end
+        jsr rdb
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda hexd,x
+        jsr sv_put
+        pla
+        and #15
+        tax
+        lda hexd,x
+        jsr sv_put
+        dec zhc
+        bne @hx
+        beq @ln
+@end:   ldx #<sv_t2
+        ldy #>sv_t2
+        jsr sv_tmpl
+        jsr sv_flush
+        sec                             ; the length = zout - start
+        lda zout
+        sbc zt3
+        sta HDR+12
+        lda zout+1
+        sbc zt3+1
+        sta HDR+13
+        lda zout+2
+        sbc zt3+2
+        sta HDR+14
+@x:     rts
+
+; a template (Y:X) : 4 / 5 the width / height in twips, 6 the blip name, 0 the end ; other bytes as they are
+sv_tmpl:
+        stx zp0
+        sty zp0+1
+@l:     ldy #0
+        lda (zp0),y
+        beq @x
+        inc zp0
+        bne :+
+        inc zp0+1
+:       cmp #4
+        beq @w
+        cmp #5
+        beq @h
+        cmp #6
+        beq @b
+        jsr sv_put
+        jmp @l
+@w:     lda zbig
+        jsr sv_tw
+        jmp @l
+@h:     lda zbih
+        jsr sv_tw
+        jmp @l
+@b:     ldx #0                          ; png / jpeg
+        lda zblp
+        beq @bn
+        ldx #4
+@bn:    lda blips,x
+        beq @l
+        jsr sv_put
+        inx
+        bne @bn
+@x:     rts
+
+; A px -> A * 24 twips, printed
+sv_tw:  sta zv16                        ; x 24 = x 8 + x 16
+        lda #0
+        sta zv16+1
+        asl zv16
+        rol zv16+1
+        asl zv16
+        rol zv16+1
+        asl zv16
+        rol zv16+1
+        lda zv16                        ; x 8 -> x 24 : + 2 x (x 8)
+        sta zt0
+        lda zv16+1
+        sta zt1
+        asl zt0
+        rol zt1
+        clc
+        lda zv16
+        adc zt0
+        sta zv16
+        lda zv16+1
+        adc zt1
+        sta zv16+1
+        lda #0
+        sta zpd
+        ldx #3                          ; 10000 is never needed (<= 3840)
+@d:     ldy #'0'
+@s:     lda zv16
+        sec
+        sbc dec_l,x
+        sta zt0
+        lda zv16+1
+        sbc dec_h,x
+        bcc @o
+        sta zv16+1
+        lda zt0
+        sta zv16
+        iny
+        bne @s
+@o:     cpy #'0'
+        bne @p
+        lda zpd
+        beq @nx
+@p:     tya
+        jsr sv_put
+        inc zpd
+@nx:    dex
+        bpl @d
+        lda zpd
+        bne :+
+        lda #'0'
+        jmp sv_put
+:       rts
+
+; A -> the text (keeps X, Y)
+sv_put: sty zsy
+        ldy zop
+        sta OUTB,y
+        inc zop
+        ldy zsy
+        lda zop
+        bne :+
+        jsr sv_flush
+:       rts
+
+; OUTB (zop bytes, 0 : 256) -> the raw area at zout ; zout += n
+sv_flush:
+        stx zsx
+        sty zsy
+        lda zout
+        sta zda
+        lda zout+1
+        sta zda+1
+        lda zout+2
+        clc
+        adc #$20
+        adc zpb
+        sta zda+2
+        lda #<OUTB
+        sta zdc
+        lda #>OUTB
+        sta zdc+1
+        lda zop
+        sta zdl
+        lda #0
+        sta zdl+1
+        lda zop
+        bne :+
+        inc zdl+1
+:       ldy #$90
+        jsr xfer
+        lda zop                         ; zout += n (0 : 256)
+        bne @n
+        inc zout+1
+        bne @d
+        inc zout+2
+        bne @d
+@n:     clc
+        adc zout
+        sta zout
+        bcc @d
+        inc zout+1
+        bne @d
+        inc zout+2
+@d:     lda #0
+        sta zop
+        ldx zsx
+        ldy zsy
+        rts
+
+dec_l:  .byte <1, <10, <100, <1000
+dec_h:  .byte >1, >10, >100, >1000
+hexd:   .byte "0123456789abcdef"
+blips:  .byte "png", 0, "jpeg", 0
+sv_t1:  .byte "{\shp{\*\shpinst\shpleft0\shptop0\shpright", 4, "\shpbottom", 5
+        .byte "\shpfhdr0\shpbxcolumn\shpbxignore\shpbypara\shpwr", 1, "\shpwrk", 2, "\shpfblwtxt0\shpz0"
+        .byte "{\sp{\sn shapeType}{\sv 75}}{\sp{\sn posrelh}{\sv 2}}{\sp{\sn posh}{\sv ", 3, "}}"
+        .byte "{\sp{\sn pib}{\sv {\pict\", 6
+        .byte "blip\picwgoal", 4, "\pichgoal", 5, 0
+sv_t2:  .byte "}}}}{\shprslt{\*\do\dobxcolumn\dobypara}}}", 0

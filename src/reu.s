@@ -532,4 +532,110 @@ _r_picend:
         lda #0
         sta _reu_len+1
         jmp _reu_stash
+
+; --- 26f-U the RTF writer (OVERLAY6) : an image's shape text, as the image tool wrote it before the save (the slot header
+; +9 : its offset in the raw area (3), +12 : its length (3)) ; the bytes 1, 2, 3 in it -> the side's digits
+        .export _r_imgbeg, _r_imgget
+        .bss
+rimga:     .res 3                       ; the text's REU address, then bytes left (fetched together)
+rimgn:     .res 3
+rimgs:     .res 1                       ; the side : 0 left, 3 centred, 6 right
+        .segment "OVERLAY6"
+; A = the slot code ($20..), X = the side
+_r_imgbeg:
+        stx rimgs
+        sec
+        sbc #$20
+        tax
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc _img_bank
+        sta _reu_addr+2
+        txa
+        and #7
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora #>$1F49
+        sta _reu_addr+1
+        lda #<$1F49
+        sta _reu_addr
+        lda #<rimga
+        sta _reu_c64
+        lda #>rimga
+        sta _reu_c64+1
+        lda #6
+        sta _reu_len
+        lda #0
+        sta _reu_len+1
+        jsr _reu_fetch
+        lda rimga+2                     ; (the raw area : + $200000)
+        clc
+        adc #$20
+        adc _img_bank
+        sta rimga+2
+        rts
+
+; the next piece -> outbuf ($0540) ; A = its length (0 : the end)
+_r_imgget:
+        ldx #128                        ; n = min(128, left)
+        lda rimgn+1
+        ora rimgn+2
+        bne @n
+        cpx rimgn
+        bcc @n
+        ldx rimgn
+@n:     txa
+        bne :+
+        rts
+:       stx _reu_len
+        lda #0
+        sta _reu_len+1
+        ldx #2
+@a:     lda rimga,x
+        sta _reu_addr,x
+        dex
+        bpl @a
+        lda #<$0540
+        sta _reu_c64
+        lda #>$0540
+        sta _reu_c64+1
+        jsr _reu_fetch
+        lda _reu_len                    ; address += n, left -= n
+        clc
+        adc rimga
+        sta rimga
+        bcc :+
+        inc rimga+1
+        bne :+
+        inc rimga+2
+:       sec
+        lda rimgn
+        sbc _reu_len
+        sta rimgn
+        bcs :+
+        lda rimgn+1
+        bne @d1
+        dec rimgn+2
+@d1:    dec rimgn+1
+:       ldy _reu_len                    ; the side's digits
+@s:     dey
+        lda $0540,y
+        beq @nx
+        cmp #4
+        bcs @nx
+        adc rimgs
+        tax
+        lda sdtab-1,x
+        sta $0540,y
+@nx:    tya
+        bne @s
+        lda _reu_len
+        ldx #0
+        rts
+sdtab:  .byte "221102213"               ; \shpwr, \shpwrk, posh : left (text at the right), centred, right
         .endif
