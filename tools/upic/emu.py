@@ -69,9 +69,14 @@ class Emu:
         self.fonts_rom = fs + fn                                        # (the CRT build : cartridge bank 20, see reu_go)
         self.cart = None                                                # the CRT build : the overlays in banks 23.. (upic.ovl)
         ovf = PRG + '.ovl'
-        if 'ov_cp' in lbl and os.path.exists(ovf):
+        if os.path.exists(ovf):
             o = open(ovf, 'rb').read()
-            self.cart = {23 + k // 0x2000: o[k:k + 0x2000].ljust(0x2000, b'\0') for k in range(0, len(o), 0x2000)}
+            if 'ov_cp' in lbl:                                          # the CRT build copies them from the cartridge
+                self.cart = {23 + k // 0x2000: o[k:k + 0x2000].ljust(0x2000, b'\0') for k in range(0, len(o), 0x2000)}
+            else:                                                       # else straight into the REU (ovl_bank / ovl_reu)
+                for n in range(len(o) // 0x1000):
+                    a = (0x8000 + n * 0x1000) if n < 8 else (0x38000 + (n - 8) * 0x1000)
+                    self.reu[a:a + 0x1000] = o[n * 0x1000:(n + 1) * 0x1000]
         self.keys = set(); self.btn = 0; self.wheel = 0
         self.potx = 0x40; self.poty = 0x40
         self.dc00 = 0xFF; self.irq_pending = False; self.last_line = 0

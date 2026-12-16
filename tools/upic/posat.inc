@@ -1,5 +1,9 @@
 ; window offset at x (relative to TX0) on line X (26d pos_at) -> cursor candidate in r0
 pos_at: stx pa_l
+        jsr tb_isc                      ; (26f-U : a table's cells : OV_TBL)
+        bne :+
+        jmp tbh_pos
+:
         stx gm_n
         jsr line_geom
         ldx pa_l

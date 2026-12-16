@@ -319,6 +319,7 @@ MSG_ALSKIP = 117
 MSG_POS   = 126
 MSG_NOIMG = 135
 MSG_BADIMG = 144
+MSG_CELL  = 153
 dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
         .word st_undo, st_nundo, 0, 0
@@ -353,10 +354,14 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_img, st_bi1, st_bi2, 0
         .byte 0
+        .word st_tbl, st_cfl, 0, 0
+        .byte 0
 st_img:   .byte "Insert image", 0
 st_ni1:   .byte "Images need a 16 MB REU.", 0
 st_bi1:   .byte "The picture cannot be read.", 0
-st_bi2:   .byte "PNG, Koala, Art Studio", 0
+st_bi2:   .byte "PNG, JPEG, Koala, Art Studio", 0
+st_tbl:   .byte "Table", 0
+st_cfl:   .byte "Cell full (5 lines).", 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0
 st_bd2:   .byte "Delete anyway?", 0

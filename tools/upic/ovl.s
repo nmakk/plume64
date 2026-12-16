@@ -14,7 +14,8 @@ OV_FIND = 8                     ; find / replace
 OV_FILE = 9                     ; files, printing (the classic)
 OV_UNDO = 10                    ; undo / redo
 OV_IX   = 11                    ; the line index
-OV_IMG  = 12                    ; 26f-U images : the lines an image takes, its rows into the ring
+OV_IMG  = 12                    ; 26f-U : (the images' slot, empty now) the tables
+OV_TBL  = 12
 NOVL    = 13
 
 ; A = overlay number : make it resident in the window (r0..r2, t0 kept)

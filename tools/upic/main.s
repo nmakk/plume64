@@ -99,6 +99,7 @@ do_keys:
         and #15
         sta kq_h
         jsr e_handle_key
+        jsr tbh_post                    ; (26f-U : a table row edited : its cells rewrapped)
         jsr cur_wake
         jsr need_slide
         bcc @x
@@ -254,7 +255,13 @@ handle_pet:
 @sk:    stx key
         jsr selmove
         jmp cursor_moved
-@nsel:  lda key
+@nsel:  jsr tb_curt                      ; (26f-U : the cursor in a table : the key to OV_TBL first ; C = 1 : done)
+        bne @nt
+        lda key
+        ocall OV_TBL, tbl_key
+        bcc @nt
+        rts
+@nt:    lda key
         cmp #13
         bne @k1
         lda #13
@@ -302,7 +309,7 @@ handle_pet:
         cmp #$13
         bne @k8
         jsr clear_selection
-        jsr home_end
+        ocall OV_TBL, home_end           ; (26f-U : in OV_TBL, the table's cells)
         jmp cursor_moved
 @k8:    cmp #3                          ; RUN/STOP (not CTRL+C) : the menu bar, File first
         bne @k8a
@@ -615,16 +622,21 @@ move_vertical:
 @up:    txa
         beq @x
         dex
-@go:    lda LSL,x                       ; 26f-U : over the empty lines under an image (the start of the line after)
+@go:    jsr tb_isb                      ; 26f-U : over a table's border lines,
+        beq @gs
+        lda LSL,x                       ; over the empty lines under an image (the start of the line after)
         cmp LSL+1,x
         bne @g2
         lda LSH,x
         cmp LSH+1,x
         bne @g2
-        lda mv_d
+@gs:    lda mv_d
         bmi @gu
         inx
-        bne @go
+        cpx nlines
+        bcc @go
+        dex
+        bcs @g2
 @gu:    txa
         beq @x
         dex
@@ -658,39 +670,6 @@ mv_d:   .byte 0
 mv_l:   .byte 0
 
 ; HOME : line start ; already there : line end
-home_end:
-        mvw r0, cursor
-        jsr line_of
-        lda LSL,x
-        cmp cursor
-        bne @st
-        lda LSH,x
-        cmp cursor+1
-        bne @st
-        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
-        sta r0
-        lda LSH+1,x
-        sta r0+1
-        inx
-        cpx nlines
-        bcs @c
-        dex
-        lda r0
-        cmp LSL,x
-        bne @dec
-        lda r0+1
-        cmp LSH,x
-        beq @c
-@dec:   decw r0
-@c:     jsr canonical
-        mvw cursor, r0
-        rts
-@st:    lda LSL,x
-        sta cursor
-        lda LSH,x
-        sta cursor+1
-        rts
-
 ; C= + cursor (26d selmove)
 selmove:
         mvw sm_oc, cursor

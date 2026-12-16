@@ -883,7 +883,10 @@ cur_geom:
         mvw r0, cursor
         jsr line_of
         stx cg_l
-        jsr line_geom
+        jsr tb_isc                      ; (26f-U : in a table's cells : OV_TBL)
+        bne :+
+        jmp tbh_cur
+:       jsr line_geom
         ldx cg_l
         lda LSTY,x
         sta cg_st
@@ -1068,17 +1071,6 @@ xorb:   and #15
 
         .segment "CODEB"
 ; draw the cursor if its blink phase is on (position recomputed)
-cur_show:
-        lda cur_on
-        bne @x
-        lda cur_vis
-        beq @x
-        jsr cur_geom
-        stx cur_cl
-        jsr cur_xor
-        lda #1
-        sta cur_on
-@x:     rts
         .segment "CODEV"
 has_selection:                          ; C = 1 if a non-empty selection
         lda anchor
@@ -1122,6 +1114,8 @@ cur_wake:                               ; after a key : visible, full period
         .segment "CODED"
 ; canonical position (before the markers that follow a character ; after a paragraph's alignment code) : r0 -> r0
 canonical:
+        jsr tbh_can                     ; (26f-U : a table line : C = 1, done)
+        bcs @x
 @b:     lda r0
         ora r0+1
         beq @al

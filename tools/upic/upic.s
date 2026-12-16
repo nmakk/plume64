@@ -509,9 +509,8 @@ init:
         iny
         cpy #<__CODEV_SIZE__
         bne @cv
-        .ifdef CRT                      ; (26f-U : the overlays came from the cartridge, after the image tool)
-        jmp @ovd
-        .endif
+        jmp @ovd                        ; (26f-U : the overlays are in the REU : the CRT copied them from the cartridge,
+                                        ; the emulator put them there from upic.ovl)
         ldx #0                          ; overlays to the REU
 @ov:    lda ovt,x
         sta $DF02

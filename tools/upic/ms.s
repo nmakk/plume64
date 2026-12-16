@@ -4,13 +4,6 @@
 ; ======================================================================================
         .segment "CODED"
 ; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
-tick:   jsr cur_show
-        jsr ptr_refresh
-        jsr wait_frame
-        jsr cur_hide
-        jsr scroll_step
-        uidirty UI_THUMB
-        rts
 tk_vp:  .word 0
 
         .segment "OV_MS"
