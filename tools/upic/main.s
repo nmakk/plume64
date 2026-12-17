@@ -316,7 +316,7 @@ handle_pet:
         cmp #$13
         bne @k8
         jsr clear_selection
-        ocall OV_TBL, home_end           ; (26f-U : in OV_TBL, the table's cells)
+        ocall OV_TB2, home_end           ; (26f-U : in OV_TBL, the table's cells)
         jmp cursor_moved
 @k8:    cmp #3                          ; RUN/STOP (not CTRL+C) : the menu bar, File first
         bne @k8a

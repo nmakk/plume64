@@ -826,7 +826,7 @@ repl_all:
         beq @j
         lda #0
         sta jr_off
-        jsr jr_clear
+        ocall OV_UNDO, jr_clear
 @j:     lda #0
         sta quiet
         lda #$FF

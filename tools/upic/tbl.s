@@ -636,75 +636,6 @@ tu_end: lda r0
         sbc doclen+1
 @x:     rts
 
-; HOME / END (26d home_end ; 26f-U : in a table's cell : its start, then its end)
-home_end:
-        mvw r0, cursor
-        jsr line_of
-        jsr tb_isc
-        bne he_n
-        jmp tbl_home
-he_n:
-        lda LSL,x
-        cmp cursor
-        bne @st
-        lda LSH,x
-        cmp cursor+1
-        bne @st
-        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
-        sta r0
-        lda LSH+1,x
-        sta r0+1
-        inx
-        cpx nlines
-        bcs @c
-        dex
-        lda r0
-        cmp LSL,x
-        bne @dec
-        lda r0+1
-        cmp LSH,x
-        beq @c
-@dec:   decw r0
-@c:     jsr canonical
-        mvw cursor, r0
-        rts
-@st:    lda LSL,x
-        sta cursor
-        lda LSH,x
-        sta cursor+1
-        rts
-
-
-; HOME in a cell : its start (after the $BF before the cursor) ; already there : its end (before the next $BF / CR)
-tbl_home:
-        mvw r0, cursor
-@b:     decw r0
-        jsr tget
-        cmp #TB_CELL
-        bne @b
-        incw r0
-        lda r0
-        cmp cursor
-        bne @s
-        lda r0+1
-        cmp cursor+1
-        bne @s
-@e:     jsr tget                        ; at the start : to the end
-        cmp #TB_CELL
-        beq @s
-        cmp #13
-        beq @s
-        lda r0
-        cmp doclen
-        lda r0+1
-        sbc doclen+1
-        bcs @s
-        incw r0
-        jmp @e
-@s:     mvw cursor, r0
-        rts
-
-
 ; ---------------- the keys in a cell (handle_pet, before its own) : A = key ; C = 1 : done here ----------------
 tbl_key:
         sta tk_k
@@ -1104,8 +1035,16 @@ tf_wrapc:
         sta tf_bkh,y
 @line:  inc tf_j
         lda tf_j
-        cmp #10
+        cmp #9                          ; (the 9th line : all the rest - the breaks have 10 places a cell)
         bcc :+
+        lda tf_bi
+        clc
+        adc #9
+        tay
+        lda tf_e
+        sta tf_bkl,y
+        lda tf_e+1
+        sta tf_bkh,y
         jmp @done
 :
         lda #0
@@ -2123,7 +2062,14 @@ tc_c1:  mvw r0, cursor                  ; the cursor's cell (its index), its row
         beq :+
         bcs @rp
 :       jmp @ln
-@rp:    ldx tb_t0                       ; replace the table : the old one goes, the new one in
+@rp:    lda tb_n+1                      ; (the new table not whole in TB : nothing changed)
+        cmp #>TBN
+        bcc :+
+        lda tb_n
+        cmp #<TBN
+        bcc :+
+        jmp tc_far
+:       ldx tb_t0                       ; replace the table : the old one goes, the new one in
         jsr tb_lp
         mvw rp_a, tb_p
         ldx tb_t1
@@ -2246,6 +2192,75 @@ tbl_guard:
         sec
         rts
 
+; HOME / END (26d home_end ; 26f-U : in a table's cell : its start, then its end)
+home_end:
+        mvw r0, cursor
+        jsr line_of
+        jsr tb_isc
+        bne he_n
+        jmp tbl_home
+he_n:
+        lda LSL,x
+        cmp cursor
+        bne @st
+        lda LSH,x
+        cmp cursor+1
+        bne @st
+        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
+        sta r0
+        lda LSH+1,x
+        sta r0+1
+        inx
+        cpx nlines
+        bcs @c
+        dex
+        lda r0
+        cmp LSL,x
+        bne @dec
+        lda r0+1
+        cmp LSH,x
+        beq @c
+@dec:   decw r0
+@c:     jsr canonical
+        mvw cursor, r0
+        rts
+@st:    lda LSL,x
+        sta cursor
+        lda LSH,x
+        sta cursor+1
+        rts
+
+
+; HOME in a cell : its start (after the $BF before the cursor) ; already there : its end (before the next $BF / CR)
+tbl_home:
+        mvw r0, cursor
+@b:     decw r0
+        jsr tget
+        cmp #TB_CELL
+        bne @b
+        incw r0
+        lda r0
+        cmp cursor
+        bne @s
+        lda r0+1
+        cmp cursor+1
+        bne @s
+@e:     jsr tget                        ; at the start : to the end
+        cmp #TB_CELL
+        beq @s
+        cmp #13
+        beq @s
+        lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @s
+        incw r0
+        jmp @e
+@s:     mvw cursor, r0
+        rts
+
+
 ; Paste in a cell : the clipboard's text (at most 255 bytes ; CR, pictures, table codes -> a space ; alignment codes
 ; dropped), put in, the row rewrapped ; a cell it overfills : taken back, "Cell full"
 tbl_paste:
@@ -2348,6 +2363,6 @@ tb_w:   .byte 0
 tb_k:   .byte 0
 tb_xs:  .byte 0
 tb_cur: .byte 0
-TBN     = 1960
+TBN     = 1790
 TB:     .res TBN
         .segment "CODE"

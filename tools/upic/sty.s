@@ -609,7 +609,7 @@ set_align_a:
         beq @nj
         lda #0
         sta jr_off
-        jsr jr_clear
+        ocall OV_UNDO, jr_clear
         ocall OV_DOC, tl_inval
 @nj:    lda #0
         sta quiet

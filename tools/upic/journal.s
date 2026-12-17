@@ -4,6 +4,40 @@
 ; The L stack keeps the start of every record. Consecutive typing extends the last record.
 ; ======================================================================================
         .segment "CODE"
+; before a change : the deleted bytes [rp_a, rp_b) to R (undo)
+jr_rem: lda jr_off
+        bne @x
+        lda rp_b
+        sec
+        sbc rp_a
+        sta r2
+        lda rp_b+1
+        sbc rp_a+1
+        sta r2+1
+        ora r2
+        beq @x
+        ld24 rl                         ; rl + n <= u_cap
+        lda r2
+        ldy r2+1
+        jsr add24w
+        cp24 u_cap
+        beq @ok
+        bcs @x
+@ok:    ld24 r_base
+        ad24 rl
+        lda rp_a
+        clc
+        adc #<TEXT
+        sta r0
+        lda rp_a+1
+        adc #>TEXT
+        sta r0+1
+        lda #$90
+        jmp reu_move
+@x:     rts
+
+        .segment "OV_UNDO"               ; (26f-U : out of CODEF, the room for the tables ; called with ocall)
+; (jr_hdr, jr_clear : out of CODE too ; the other overlays call them with ocall)
 jr_hdr: lda jr_lp
         sta jh
         lda jr_lp+1
@@ -39,39 +73,7 @@ jr_clear:
         z24 rl
         rts
 
-; before a change : the deleted bytes [rp_a, rp_b) to R (undo)
-jr_rem: lda jr_off
-        bne @x
-        lda rp_b
-        sec
-        sbc rp_a
-        sta r2
-        lda rp_b+1
-        sbc rp_a+1
-        sta r2+1
-        ora r2
-        beq @x
-        ld24 rl                         ; rl + n <= u_cap
-        lda r2
-        ldy r2+1
-        jsr add24w
-        cp24 u_cap
-        beq @ok
-        bcs @x
-@ok:    ld24 r_base
-        ad24 rl
-        lda rp_a
-        clc
-        adc #<TEXT
-        sta r0
-        lda rp_a+1
-        adc #>TEXT
-        sta r0+1
-        lda #$90
-        jmp reu_move
-@x:     rts
 
-        .segment "OV_UNDO"               ; (26f-U : out of CODEF, the room for the tables ; called with ocall)
 ; after a change at window offset jl_a : jl_d bytes deleted, jl_n inserted (26d jr_log_)
 jr_log: lda jr_off
         beq @on

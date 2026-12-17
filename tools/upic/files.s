@@ -191,7 +191,7 @@ file_cmd:
 @kp:    jmp fc_keep
 @nd:    lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
         pha                             ; load : 1, the file is the base ; New : 0) - quick save and .bck need it
-        jsr jr_clear
+        ocall OV_UNDO, jr_clear
         pla
         sta jr_ok
         lda #0

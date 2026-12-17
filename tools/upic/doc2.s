@@ -331,7 +331,7 @@ pa_block:
         bne @jc
         cpx l_max
         bcc @jo
-@jc:    jsr jr_clear
+@jc:    ocall OV_UNDO, jr_clear
         lda #0
         sta jr_ok
 @jo:    lda #0
@@ -461,7 +461,8 @@ pa_block:
         lda pj_on                       ; journaled : the history stays
         beq *+3
         rts
-        jmp jr_clear
+        ocall OV_UNDO, jr_clear
+        rts
 ; a journal record (26d format) for the next min(left, $F000) bytes at ugp : L[jr_n] = jr_len, the header,
 ; pj_d = where its bytes go, pj_cl = how many
 pj_rec: lda pa_left+2
@@ -512,7 +513,7 @@ pj_rec: lda pa_left+2
 @b:     sta jr_lf
         lda #1
         sta jr_blk
-        jsr jr_hdr
+        ocall OV_UNDO, jr_hdr
         ld24 jr_base                    ; the bytes after the header
         ad24 jr_len
         lda #7
@@ -613,7 +614,7 @@ bdel:   jsr sel_g
         clc
         rts
 @nu:    inc bd_nu
-        jsr jr_clear
+        ocall OV_UNDO, jr_clear
         ocall OV_DOC, tl_inval
         lda #1
         sta jr_off
