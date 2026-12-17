@@ -6483,7 +6483,7 @@ static dpos tline(dpos g)                       /* the line at g -> TLB (tl_n by
         for (j = 0; j < k; ++j) {
             ++g;
             if (TLC[j] == CR) return g;
-            if (tl_n < 86) TLB[tl_n++] = TLC[j];
+            if (tl_n < 86) { TLB[tl_n] = TLC[j]; ++tl_n; }      /* (two statements : cc65 -Or indexed this with the new tl_n) */
         }
     }
     return g;
@@ -6509,7 +6509,7 @@ static dpos tbl_rtf(dpos g)
         while (nb < tot) {
             e = tline(nb);                      /* (the line read whole : its first byte) */
             if (!tl_n || TLB[0] != 0xBF) break;
-            if (m < 16) ls[m++] = nb;
+            if (m < 16) { ls[m] = nb; ++m; }
             nb = e;
         }
         if (!m) break;                          /* (no row : the table's last border line) */
