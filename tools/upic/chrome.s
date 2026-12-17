@@ -746,7 +746,30 @@ draw_thumb:
         lda r0
         sta kn_y
         jmp @draw
-@bytes: ld24 win_base                   ; total
+@bytes: lda ix_tot                      ; (26f-U : the line index known : by lines - the bytes of images and tables
+        ora ix_tot+1                    ; are no measure, the knob jumped)
+        ora ix_tot+2
+        beq @byb
+        ldx #2                          ; (ix_tot : not a V24 variable)
+:       lda ix_tot,x
+        sta kn_t24,x
+        dex
+        bpl :-
+        mvw r0, vt                      ; the top line : lines_before + vt / 10
+        jsr div10
+        pha
+        ld24 lines_before
+        pla
+        ldy #0
+        jsr add24w
+        st24 kn_p24
+        lda #VISIBLE
+        sta kn_v24
+        lda #0
+        sta kn_v24+1
+        sta kn_v24+2
+        jmp @sh
+@byb:   ld24 win_base                   ; total
         lda doclen
         ldy doclen+1
         jsr add24w
