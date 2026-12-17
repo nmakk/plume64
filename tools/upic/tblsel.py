@@ -6,9 +6,9 @@ from emu import K
 B, C = b'\xbe', b'\xbf'
 def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'\r'
 def content(cells): return b''.join(C + c.encode() for c in cells) + b'\r'
-T2 = [38, 38]
-doc = (b'Before.\r' + border(T2) + content(['aaaa bbbb ', '1111']) + content(['cccc dddd ', '2222'])
-       + content(['eeee', '3333']) + border(T2) + b'After.\r')
+T2 = [10, 66]                                       # (a narrow first column : one word a line, as the rewrap keeps it)
+doc = (b'Before.\r' + border(T2) + content(['aaaa ', '1111 2222 3333']) + content(['bbbb ', '']) + content(['cccc ', ''])
+       + content(['dddd ', '']) + content(['eeee', '']) + border(T2) + b'After.\r')
 path = '/tmp/tblsel_doc.bin'
 with open(path, 'wb') as f_: f_.write(doc)
 emu.DOC0 = path
@@ -49,7 +49,7 @@ def menu(mn, i):
 t = txt()
 pa = t.index(b'aaaa')
 at(pa); key('DOWN', 'CBM'); key('DOWN', 'CBM')
-check('C= + down twice : the cursor stays in cell 1', col(w('cursor')) == 0 and t.index(b'eeee') <= w('cursor') <= t.index(b'eeee') + 4, (w('cursor'), col(w('cursor'))))
+check('C= + down twice : the cursor stays in cell 1', col(w('cursor')) == 0 and t.index(b'cccc') <= w('cursor') <= t.index(b'cccc') + 5, (w('cursor'), col(w('cursor'))))
 e.snapshot('/tmp/tblsel1.png', 1)
 at(t.index(b'bbbb') + 4)
 for _ in range(3): key('RIGHT', 'CBM')
@@ -74,12 +74,12 @@ at(pa); key('DOWN', 'CBM')                          # 'aaaa bbbb ' + 'cccc ' ...
 menu(1, 3)                                          # Edit > Copy
 at(txt().index(b'After.') + 6); menu(1, 4)          # Edit > Paste after 'After.'
 t2 = txt(); tail = t2[t2.index(b'After.') + 6:]
-check('Copy : only cell 1\'s text', tail.startswith(b'aaaa bbbb') and b'cccc' not in tail and b'1111' not in tail and b'2222' not in tail and C not in tail, tail[:30])
+check('Copy : only cell 1\'s text', tail.startswith(b'aaaa') and b'cccc' not in tail and b'1111' not in tail and b'2222' not in tail and C not in tail, tail[:30])
 t = txt()
 at(t.index(b'aaaa')); key('DOWN', 'CBM'); key('DOWN', 'CBM'); key('RIGHT', 'CBM')
 menu(1, 2)                                          # Edit > Cut
 t3 = txt(); t3 = t3[:t3.index(b'After.')]
-check('Cut : cell 2 untouched', all(x in t3 for x in (b'1111', b'2222', b'3333')), t3[:80])
-check('Cut : cell 1\'s words gone, the table whole', b'aaaa' not in t3 and b'cccc' not in t3 and t3.count(B) == t.count(B), t3[8:80])
+check('Cut : cell 2 untouched', all(x in t3.replace(C, b'') for x in (b'1111', b'2222', b'3333')), t3[:80])
+check('Cut : cell 1\'s words gone, the table whole', b'aaaa' not in t3 and b'bbbb' not in t3 and t3.count(B) == t.count(B), t3[8:80])
 print('failures:', fails)
 sys.exit(fails != 0)
