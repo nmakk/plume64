@@ -7,7 +7,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__, __OV_FIX_LOAD__, __OV_FIX_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__, __OV_FIX_LOAD__, __OV_FIX_SIZE__, __OV_CALC_LOAD__, __OV_CALC_SIZE__
         .ifdef CRT
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
@@ -21,25 +21,8 @@
         .word @nx, 10
         .byte $9E, "2061", 0
 @nx:    .word 0
-start:  sei
-        cld
-        ldx #$FF
-        txs
-        lda #$7F
-        sta $DC0D
-        sta $DD0D
-        lda $DC0D
-        lda $DD0D
-        lda #0
-        sta $D01A
-        sta $D015
-        lda #$0B                        ; display off : the CPU draws the picture
-        sta $D011
-        lda #C_BAND
-        sta $D020
-        lda #$35
-        sta $01
-        jmp init
+start:  sei                             ; (26f-U : the rest in INIT : the room in CODE)
+        jmp init0
 
 ; after INIT : clear the picture buffer (INIT itself lives in it), then the main program
 go2:    ldx #0
@@ -83,6 +66,7 @@ go2:    ldx #0
         .include "files.s"
         .include "img.s"
         .include "tbl.s"
+        .include "calc.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -270,7 +254,7 @@ classic:
         ldx #OVL_BANK0                  ; REU bank 0 $8000.., 8..12 -> bank 3 $8000.. (as ovl_bank / ovl_reu)
         ldy #0
         jsr ov_cp
-        lda #7*16                       ; (8..14)
+        lda #8*16                       ; (8..15)
         ldx #OVL_BANK0+4
         ldy #3
         jsr ov_cp
@@ -409,6 +393,25 @@ load_doc0:
         ldw fill_lim, FILL
         rts
 .endscope
+init0:  sei
+        cld
+        ldx #$FF
+        txs
+        lda #$7F
+        sta $DC0D
+        sta $DD0D
+        lda $DC0D
+        lda $DD0D
+        lda #0
+        sta $D01A
+        sta $D015
+        lda #$0B                        ; display off : the CPU draws the picture
+        sta $D011
+        lda #C_BAND
+        sta $D020
+        lda #$35
+        sta $01
+        jmp init
 init:
         .ifdef CRT                      ; the classic's KERNAL state : the real $0002-$03FF the cartridge start-up left
         ldx #8                          ; (IOINIT, RAMTAS, RESTOR, CINT have run), into its image before anything changes it
@@ -665,6 +668,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte $D0, <__OV_TB2_SIZE__, >__OV_TB2_SIZE__
         .word __OV_FIX_LOAD__
         .byte $E0, <__OV_FIX_SIZE__, >__OV_FIX_SIZE__
+        .word __OV_CALC_LOAD__
+        .byte $F0, <__OV_CALC_SIZE__, >__OV_CALC_SIZE__
         .ifdef CRT
 FONT_BANK = 20
 fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command)

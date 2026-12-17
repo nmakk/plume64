@@ -1,0 +1,985 @@
+; ======================================================================================
+; 26f-U tables : Table > Recalculate (OV_CALC). A cell "=formula=result" : the formula is worked out again and its
+; result written after the second '=' (2 decimals, a comma). Numbers : 2 decimals fixed point (x 100, 32 bits).
+; Formula : + - * / ( ) unary -, numbers, cell names A1 (column A..J, row 1..), SUM(A1:B3). An error : "?".
+; The cells row by row, left to right (a formula sees the new results above and left of it).
+; ======================================================================================
+        .segment "OV_CALC"
+CBN     = 120
+calc_cmd:
+        jsr cc_bounds
+        bcc :+
+        rts
+:       lda #1
+        sta cc_r
+@row:   lda cc_r
+        cmp cc_nr
+        beq :+
+        bcc :+
+        jmp @end
+:       lda #0
+        sta cc_c
+@col:   lda cc_c
+        cmp cc_nc
+        bcs @nr
+        lda cc_r
+        ldx cc_c
+        jsr cc_cell
+        lda cb_n
+        beq @nc
+        lda CCB
+        cmp #'='
+        bne @nc
+        jsr cc_form                     ; CFB : the formula ; the value
+        jsr cc_eval
+        jsr cc_fmt                      ; RB : the result
+        jsr cc_new                      ; NB2 : "=formula=result" ; changed : written, the row rewrapped
+        bcc @nc
+        jsr cc_put
+        jsr cc_bounds                   ; (the table's lines moved)
+        bcc @nc
+        jmp @end
+@nc:    inc cc_c
+        jmp @col
+@nr:    inc cc_r
+        jmp @row
+@end:   jmp cursor_moved
+
+; the cursor's table : cc_t0 .. cc_t1 (lines), cc_nc columns, cc_nr rows ; C = 1 : not in a table
+cc_bounds:
+        mvw r0, cursor
+        jsr line_of
+        jsr cc_tl
+        bne @no
+@u:     dex
+        cpx #$FF
+        beq @u1
+        jsr cc_tl
+        beq @u
+@u1:    inx
+        stx cc_t0
+@d:     inx
+        cpx nlines
+        bcs @d1
+        jsr cc_tl
+        beq @d
+@d1:    dex
+        stx cc_t1
+        ldx cc_t0                       ; the columns : the first border's n
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        incw r0
+        jsr tget
+        sec
+        sbc #$20
+        sta cc_nc
+        lda #0                          ; the rows : borders - 1
+        sta cc_nr
+        ldx cc_t0
+@b:     jsr tb_isb
+        bne :+
+        inc cc_nr
+:       inx
+        cpx cc_t1
+        beq @b
+        bcc @b
+        dec cc_nr
+        clc
+        rts
+@no:    sec
+        rts
+; Z = 1 : line X is a table line (X kept)
+cc_tl:  jsr tb_isc
+        beq :+
+        jsr tb_isb
+:       rts
+
+; the text of cell (row A, column X) -> CCB, cb_n ; cc_l0 its first content line
+cc_cell:
+        sta cc_wr
+        stx cc_wc
+        lda #0
+        sta cb_n
+        sta cc_rr
+        lda #$FF
+        sta cc_l0
+        ldx cc_t0
+@l:     stx cc_x
+        jsr tb_isb
+        bne @c
+        inc cc_rr
+        jmp @nx
+@c:     lda cc_rr
+        cmp cc_wr
+        bne @nx
+        lda cc_l0
+        cmp #$FF
+        bne :+
+        stx cc_l0
+:       jsr cc_piece                    ; the piece's start, end in this line -> cc_ps, cc_pe
+        mvw r0, cc_ps
+@k:     lda r0
+        cmp cc_pe
+        lda r0+1
+        sbc cc_pe+1
+        bcs @nx
+        jsr tget
+        ldx cb_n
+        cpx #CBN
+        bcs :+
+        sta CCB,x
+        inc cb_n
+:       incw r0
+        jmp @k
+@nx:    ldx cc_x
+        inx
+        cpx cc_t1
+        beq @l
+        bcc @l
+        rts
+; the piece of column cc_wc in line cc_x : cc_ps (after its $BF), cc_pe (the next $BF / CR)
+cc_piece:
+        ldx cc_x
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        ldx #$FF
+@f:     jsr tget
+        incw r0
+        cmp #13
+        beq @e
+        cmp #TB_CELL
+        bne @f
+        inx
+        cpx cc_wc
+        bne @f
+        mvw cc_ps, r0
+@g:     jsr tget
+        cmp #13
+        beq @h
+        cmp #TB_CELL
+        beq @h
+        incw r0
+        jmp @g
+@h:     mvw cc_pe, r0
+        rts
+@e:     decw r0                         ; (no such cell : empty)
+        mvw cc_ps, r0
+        mvw cc_pe, r0
+        rts
+
+; CFB, fb_n : the formula of CCB (after its first '=', up to the second)
+cc_form:
+        ldx #1
+        ldy #0
+@l:     cpx cb_n
+        bcs @e
+        lda CCB,x
+        cmp #'='
+        beq @e
+        sta CFB,y
+        iny
+        inx
+        bne @l
+@e:     lda #0
+        sta CFB,y
+        sty fb_n
+        rts
+
+; ---------------- the formula : value on VS ----------------
+cc_eval:
+        lda #0
+        sta fb_p
+        sta vs_p
+        sta cc_err
+        tsx
+        stx cc_sp
+        jsr ce_expr
+        jsr ce_sk
+        lda CFB,y                        ; (all read)
+        beq :+
+        inc cc_err
+:       rts
+ce_fail:                                ; an error deep inside : back to cc_eval's caller with cc_err
+        ldx cc_sp
+        txs
+        inc cc_err
+        rts
+; Y = fb_p past the spaces, A = the character there
+ce_sk:  ldy fb_p
+@l:     lda CFB,y
+        cmp #' '
+        bne @x
+        iny
+        sty fb_p
+        bne @l
+@x:     rts
+ce_expr:
+        jsr ce_term
+@l:     jsr ce_sk
+        cmp #'+'
+        beq @p
+        cmp #'-'
+        beq @p
+        rts
+@p:     sta ce_op
+        inc fb_p
+        lda ce_op
+        pha
+        jsr ce_term
+        pla
+        cmp #'+'
+        bne @m
+        jsr vs_add
+        jmp @l
+@m:     jsr vs_neg
+        jsr vs_add
+        jmp @l
+ce_term:
+        jsr ce_fact
+@l:     jsr ce_sk
+        cmp #'*'
+        beq @p
+        cmp #'/'
+        beq @p
+        rts
+@p:     inc fb_p
+        pha
+        jsr ce_fact
+        pla
+        cmp #'*'
+        bne @d
+        jsr vs_mul
+        jmp @l
+@d:     jsr vs_div
+        jmp @l
+ce_fact:
+        jsr ce_sk
+        cmp #'-'
+        bne @nn
+        inc fb_p
+        jsr ce_fact
+        jmp vs_neg
+@nn:    cmp #'('
+        bne @np
+        inc fb_p
+        jsr ce_expr
+        jsr ce_sk
+        cmp #')'
+        beq :+
+        jmp ce_fail
+:       inc fb_p
+        rts
+@np:    cmp #'0'
+        bcc @nd
+        cmp #'9'+1
+        bcs @nd
+        jsr ce_num                      ; a number from CFB at fb_p
+        jmp vs_pushv
+@nd:    ora #$20                        ; a letter : SUM( or a cell name
+        cmp #'s'
+        bne @ref
+        lda CFB+1,y
+        ora #$20
+        cmp #'u'
+        bne @ref
+        lda CFB+2,y
+        ora #$20
+        cmp #'m'
+        bne @ref
+        lda CFB+3,y
+        cmp #'('
+        bne @ref
+        tya
+        clc
+        adc #4
+        sta fb_p
+        jsr ce_name                     ; from
+        stx cs_c0
+        sta cs_r0
+        jsr ce_sk
+        cmp #':'
+        beq :+
+        jmp ce_fail
+:       inc fb_p
+        jsr ce_name                     ; to
+        stx cs_c1
+        sta cs_r1
+        jsr ce_sk
+        cmp #')'
+        beq :+
+        jmp ce_fail
+:       inc fb_p
+        jmp ce_sum
+@ref:   jsr ce_name
+        jsr ce_cellv
+        jmp vs_pushv
+; a cell name at fb_p -> X column, A row (1..) ; not one : the error
+ce_name:
+        jsr ce_sk
+        ora #$20
+        sec
+        sbc #'a'
+        cmp #10
+        bcc :+
+        jmp ce_fail
+:       sta cn_c
+        iny
+        lda #0
+        sta cn_r
+@d:     lda CFB,y
+        cmp #'0'
+        bcc @e
+        cmp #'9'+1
+        bcs @e
+        and #15
+        sta cn_t
+        lda cn_r                        ; r = r * 10 + d
+        asl
+        asl
+        clc
+        adc cn_r
+        asl
+        clc
+        adc cn_t
+        sta cn_r
+        iny
+        bne @d
+@e:     sty fb_p
+        lda cn_r
+        bne :+
+        jmp ce_fail
+:       ldx cn_c
+        rts
+; the value of cell (row A, column X) -> VAL (its text : a number, or a formula's result)
+ce_cellv:
+        sta cv_r
+        cmp cc_nr                       ; (outside the table : 0)
+        beq :+
+        bcs @z
+:       cpx cc_nc
+        bcs @z
+        lda fb_p
+        pha
+        lda cv_r
+        jsr cc_cell
+        pla
+        sta fb_p
+        jmp cc_cval
+@z:     jmp v_zero
+; SUM : the cells cs_c0..cs_c1 x cs_r0..cs_r1 on VS
+ce_sum: jsr v_zero
+        jsr vs_pushv
+        lda cs_r0
+        sta cs_r
+@r:     lda cs_c0
+        sta cs_c
+@c:     lda cs_r
+        ldx cs_c
+        jsr ce_cellv
+        jsr vs_pushv
+        jsr vs_add
+        lda cs_c
+        cmp cs_c1
+        bcs :+
+        inc cs_c
+        bne @c
+:       lda cs_r
+        cmp cs_r1
+        bcs :+
+        inc cs_r
+        bne @r
+:       rts
+
+; the value of CCB (a formula : its result after the second '=') -> VAL
+cc_cval:
+        ldx #0
+        lda cb_n
+        beq @p
+        lda CCB
+        cmp #'='
+        bne @p
+        inx
+@s:     cpx cb_n
+        bcs @p
+        lda CCB,x
+        inx
+        cmp #'='
+        bne @s
+@p:     txa                             ; the number in CCB from X : through CFB's reader
+        tay
+        ldx #0
+@cp:    cpy cb_n
+        bcs @c9
+        lda CCB,y
+        sta NUMB,x
+        iny
+        inx
+        cpx #20
+        bcc @cp
+@c9:    lda #0
+        sta NUMB,x
+        lda #<NUMB
+        sta cn_src
+        lda #>NUMB
+        sta cn_src+1
+        lda #0
+        sta cn_i
+        jmp cn_read
+; a number in CFB at fb_p -> VAL, fb_p past it
+ce_num: lda #<CFB
+        sta cn_src
+        lda #>CFB
+        sta cn_src+1
+        lda fb_p
+        sta cn_i
+        jsr cn_read
+        lda cn_i
+        sta fb_p
+        rts
+; the number at cn_src + cn_i (spaces, -, digits, , or . and 2 decimals) -> VAL ; not a number : 0
+cn_read:
+        jsr v_zero
+        lda #0
+        sta cn_neg
+        sta cn_dd
+        lda cn_src
+        sta cn_g+1
+        lda cn_src+1
+        sta cn_g+2
+        ldy cn_i
+@sp:    jsr cn_g
+        cmp #' '
+        bne :+
+        iny
+        bne @sp
+:       cmp #'-'
+        bne @dg
+        inc cn_neg
+        iny
+@dg:    jsr cn_g                        ; the whole part
+        cmp #'0'
+        bcc @fr
+        cmp #'9'+1
+        bcs @fr
+        and #15
+        jsr v_mad                       ; VAL = VAL * 10 + A
+        iny
+        bne @dg
+@fr:    cmp #','
+        beq @f1
+        cmp #'.'
+        bne @sc
+@f1:    iny                             ; up to 2 decimals
+@f2:    jsr cn_g
+        cmp #'0'
+        bcc @sc
+        cmp #'9'+1
+        bcs @sc
+        ldx cn_dd
+        cpx #2
+        bcs @f3
+        and #15
+        jsr v_mad
+        inc cn_dd
+@f3:    iny
+        bne @f2
+@sc:    sty cn_i
+@s1:    lda cn_dd                       ; x 100 in all
+        cmp #2
+        bcs @sg
+        lda #0
+        jsr v_mad
+        inc cn_dd
+        bne @s1
+@sg:    lda cn_neg
+        beq :+
+        jmp v_neg
+:       rts
+cn_g:   lda $FFFF,y
+        rts
+
+; ---------------- 32-bit values : VAL, the stack VS (16 x 4) ----------------
+v_zero: lda #0
+        sta VAL
+        sta VAL+1
+        sta VAL+2
+        sta VAL+3
+        rts
+; VAL = VAL * 10 + A
+v_mad:  pha
+        sty vm_y                        ; (Y : the reader's index)
+        ldx #3
+:       lda VAL,x
+        sta VT,x
+        dex
+        bpl :-
+        asl VAL                         ; x 2
+        rol VAL+1
+        rol VAL+2
+        rol VAL+3
+        asl VAL                         ; x 4
+        rol VAL+1
+        rol VAL+2
+        rol VAL+3
+        clc                             ; x 5
+        ldx #0
+        ldy #4
+:       lda VAL,x
+        adc VT,x
+        sta VAL,x
+        inx
+        dey
+        bne :-
+        asl VAL                         ; x 10
+        rol VAL+1
+        rol VAL+2
+        rol VAL+3
+        pla
+        ldy vm_y
+        clc
+        adc VAL
+        sta VAL
+        bcc :+
+        inc VAL+1
+        bne :+
+        inc VAL+2
+        bne :+
+        inc VAL+3
+:       rts
+v_neg:  sec
+        ldx #0
+        ldy #4
+:       lda #0
+        sbc VAL,x
+        sta VAL,x
+        inx
+        dey
+        bne :-
+        rts
+vs_pushv:
+        ldx vs_p
+        cpx #64
+        bcc :+
+        jmp ce_fail
+:       ldy #0
+:       lda VAL,y
+        sta VS,x
+        inx
+        iny
+        cpy #4
+        bne :-
+        stx vs_p
+        rts
+; VAL = the top, popped
+vs_pop: ldx vs_p
+        ldy #3
+:       dex
+        lda VS,x
+        sta VAL,y
+        dey
+        bpl :-
+        stx vs_p
+        rts
+vs_neg: jsr vs_pop
+        jsr v_neg
+        jmp vs_pushv
+; second = second + top ; popped
+vs_add: jsr vs_pop                      ; (the carry chain : no compare inside)
+        ldx vs_p
+        clc
+        lda VS-4,x
+        adc VAL
+        sta VS-4,x
+        lda VS-3,x
+        adc VAL+1
+        sta VS-3,x
+        lda VS-2,x
+        adc VAL+2
+        sta VS-2,x
+        lda VS-1,x
+        adc VAL+3
+        sta VS-1,x
+        rts
+; second = second * top / 100
+vs_mul: jsr vs_pop                      ; b
+        jsr m_absb
+        jsr vs_pop                      ; a
+        jsr m_absa
+        jsr m_mul                       ; P = a * b
+        lda #100
+        jsr m_d8                        ; P / 100
+        jmp m_res
+; second = second * 100 / top
+vs_div: jsr vs_pop
+        lda VAL
+        ora VAL+1
+        ora VAL+2
+        ora VAL+3
+        bne :+
+        jmp ce_fail
+:       jsr m_absb
+        ldx #3
+:       lda MB,x                        ; (the divisor)
+        sta MD,x
+        dex
+        bpl :-
+        lda #100
+        sta MB
+        lda #0
+        sta MB+1
+        sta MB+2
+        sta MB+3
+        jsr vs_pop
+        jsr m_absa
+        jsr m_mul                       ; P = a * 100
+        jsr m_d32                       ; P / d
+        jmp m_res
+; |VAL| -> MB (the sign kept in m_sg) ; |VAL| -> MA
+m_absb: lda #0
+        sta m_sg
+        jsr m_abs
+        ldx #3
+:       lda VAL,x
+        sta MB,x
+        dex
+        bpl :-
+        rts
+m_absa: jsr m_abs
+        ldx #3
+:       lda VAL,x
+        sta MA,x
+        dex
+        bpl :-
+        rts
+m_abs:  lda VAL+3
+        bpl :+
+        jsr v_neg
+        lda m_sg
+        eor #1
+        sta m_sg
+:       rts
+; P (64) = MA * MB
+m_mul:  ldx #7
+        lda #0
+:       sta P,x
+        sta MX,x
+        dex
+        bpl :-
+        ldx #3
+:       lda MA,x
+        sta MX,x
+        dex
+        bpl :-
+        ldy #32
+@l:     lsr MB+3
+        ror MB+2
+        ror MB+1
+        ror MB
+        bcc @s
+        sty cm_y
+        clc
+        ldx #0
+        ldy #8
+:       lda P,x
+        adc MX,x
+        sta P,x
+        inx
+        dey
+        bne :-
+        ldy cm_y
+@s:     sty cm_y
+        asl MX
+        ldx #1
+        ldy #7
+:       rol MX,x
+        inx
+        dey
+        bne :-
+        ldy cm_y
+        dey
+        bne @l
+        rts
+; P = P / A (8 bits), the remainder in m_r
+m_d8:   sta MD
+        lda #0
+        sta MD+1
+        sta MD+2
+        sta MD+3
+; P = P / MD (32 bits), the remainder in R (5 bytes)
+m_d32:  lda #0
+        ldx #4
+:       sta R,x
+        dex
+        bpl :-
+        ldy #64
+@l:     sty cm_y
+        asl P                           ; P << 1, into R (the carry chain : no compare inside)
+        ldx #1
+        ldy #7
+:       rol P,x
+        inx
+        dey
+        bne :-
+        ldx #0
+        ldy #5
+:       rol R,x
+        inx
+        dey
+        bne :-
+        sec                             ; R >= MD : R -= MD, the bit
+        ldx #0
+        ldy #4
+:       lda R,x
+        sbc MD,x
+        sta RT,x
+        inx
+        dey
+        bne :-
+        ldy cm_y
+        lda R+4
+        sbc #0
+        bcc @n
+        sta R+4
+        ldx #3
+:       lda RT,x
+        sta R,x
+        dex
+        bpl :-
+        inc P
+@n:     dey
+        bne @l
+        rts
+; the result : the low 32 bits of P, the sign ; on VS
+m_res:  lda P+4                         ; (too large : the error)
+        ora P+5
+        ora P+6
+        ora P+7
+        bne @e
+        lda P+3
+        bmi @e
+        ldx #3
+:       lda P,x
+        sta VAL,x
+        dex
+        bpl :-
+        lda m_sg
+        beq :+
+        jsr v_neg
+:       jmp vs_pushv
+@e:     jmp ce_fail
+
+; ---------------- the result as text : RB ("-1234,50" ; an error : "?") ----------------
+cc_fmt: ldy #0
+        lda cc_err
+        bne @q
+        lda vs_p
+        cmp #4
+        beq :+
+@q:     lda #'?'
+        sta RB
+        lda #1
+        sta rb_n
+        rts
+:       jsr vs_pop
+        lda #0
+        sta m_sg
+        jsr m_abs
+        ldx #3
+:       lda VAL,x
+        sta P,x
+        lda #0
+        sta P+4,x
+        dex
+        bpl :-
+        lda #100
+        jsr m_d8                        ; P = the whole part, R = the hundredths
+        lda R
+        sta fm_h
+        lda #0                          ; the whole part's digits, backwards (m_d8 takes Y)
+        sta fm_n
+@d:     lda #10
+        jsr m_d8
+        lda R
+        ora #'0'
+        ldy fm_n
+        sta NUMB,y
+        inc fm_n
+        lda P
+        ora P+1
+        ora P+2
+        ora P+3
+        bne @d
+        ldy fm_n
+        ldx #0
+        lda m_sg
+        beq @w
+        lda #'-'
+        sta RB
+        inx
+@w:     dey
+        lda NUMB,y
+        sta RB,x
+        inx
+        cpy #0
+        bne @w
+        lda #','
+        sta RB,x
+        inx
+        lda fm_h                        ; the hundredths : two digits
+        ldy #'0'-1
+:       iny
+        sec
+        sbc #10
+        bcs :-
+        adc #10+'0'
+        pha
+        tya
+        sta RB,x
+        inx
+        pla
+        sta RB,x
+        inx
+        stx rb_n
+        rts
+
+; NB2 : "=" CFB "=" RB ; C = 1 if it is not CCB (to be written)
+cc_new: ldx #0
+        lda #'='
+        sta NB2
+        inx
+        ldy #0
+:       cpy fb_n
+        bcs :+
+        lda CFB,y
+        sta NB2,x
+        inx
+        iny
+        bne :-
+:       lda #'='
+        sta NB2,x
+        inx
+        ldy #0
+:       cpy rb_n
+        bcs :+
+        lda RB,y
+        sta NB2,x
+        inx
+        iny
+        bne :-
+:       stx nb2_n
+        cpx cb_n                        ; the same as before : nothing
+        bne @y
+        dex
+:       lda NB2,x
+        cmp CCB,x
+        bne @y
+        dex
+        bpl :-
+        clc
+        rts
+@y:     sec
+        rts
+
+; the cell (cc_r, cc_c) gets NB2 : its pieces in the row's lines emptied (the last first), the first piece = NB2 ;
+; then the row rewrapped (the cursor in it)
+cc_put: lda #2                          ; (one undo block)
+        sta jr_blk
+        lda cc_r
+        ldx cc_c
+        jsr cc_cell                     ; (cc_l0 : the row's first content line)
+        ldx cc_l0                       ; the row's last content line
+@e:     inx
+        cpx nlines
+        bcs :+
+        jsr tb_isc
+        beq @e
+:       dex
+        stx cc_ll
+@l:     stx cc_x
+        jsr cc_piece
+        mvw rp_a, cc_ps
+        mvw rp_b, cc_pe
+        lda #0
+        sta rp_n
+        ldx cc_x
+        cpx cc_l0
+        bne @r
+        lda nb2_n                       ; the first line : the new text
+        sta rp_n
+        ldw rp_src, NB2
+@r:     jsr replace
+        ldx cc_x
+        cpx cc_l0
+        beq @f
+        dex
+        jmp @l
+@f:     lda #0
+        sta jr_blk
+        mvw cursor, cc_ps
+        lda #0
+        sta tb_ins
+        ocall OV_FIX, tbl_fix
+        rts
+
+cc_t0:  .byte 0
+cc_t1:  .byte 0
+cc_nc:  .byte 0
+cc_nr:  .byte 0
+cc_r:   .byte 0
+cc_c:   .byte 0
+cc_wr:  .byte 0
+cc_wc:  .byte 0
+cc_rr:  .byte 0
+cc_x:   .byte 0
+cc_l0:  .byte 0
+cc_ll:  .byte 0
+cc_ps:  .word 0
+cc_pe:  .word 0
+cc_err: .byte 0
+cc_sp:  .byte 0
+ce_op:  .byte 0
+cn_c:   .byte 0
+vm_y:   .byte 0
+cv_r:   .byte 0
+cn_r:   .byte 0
+cn_t:   .byte 0
+cn_neg: .byte 0
+cn_dd:  .byte 0
+cn_i:   .byte 0
+cn_src: .word 0
+cs_c0:  .byte 0
+cs_r0:  .byte 0
+cs_c1:  .byte 0
+cs_r1:  .byte 0
+cs_c:   .byte 0
+cs_r:   .byte 0
+fb_p:   .byte 0
+fb_n:   .byte 0
+cb_n:   .byte 0
+rb_n:   .byte 0
+nb2_n:  .byte 0
+vs_p:   .byte 0
+m_sg:   .byte 0
+fm_h:   .byte 0
+fm_n:   .byte 0
+cm_y:    .byte 0
+VAL:    .res 4
+VT:     .res 4
+MA:     .res 4
+MB:     .res 4
+MD:     .res 4
+MX:     .res 8
+P:      .res 8
+R:      .res 5
+RT:     .res 4
+RB:     .res 16
+NUMB:   .res 24
+VS:     .res 64
+CCB:     .res CBN+1
+CFB:     .res CBN+1
+NB2:    .res 2*CBN+20
+        .segment "CODE"

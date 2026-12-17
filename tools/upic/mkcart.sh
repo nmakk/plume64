@@ -33,7 +33,7 @@ UOPT="-D CRT $*" ./build.sh >/dev/null
 PAGES=$(python3 -c "import os;print((os.path.getsize('upic.prg')-2+255)//256)")
 python3 - <<PY
 o = open("upic.ovl", "rb").read()                 # 26f-U : the overlays, 2 a bank, banks 23..29
-assert len(o) == 15 * 4096, len(o)
+assert len(o) == 16 * 4096, len(o)
 for k in range(0, len(o), 0x2000):
     open("$ROOT/build/cls/ov%d.bin" % (k // 0x2000), "wb").write(o[k:k + 0x2000])
 PY

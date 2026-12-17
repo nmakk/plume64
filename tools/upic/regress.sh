@@ -23,6 +23,7 @@ run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
 run tblsel  tblsel.py
 run tblload tblload.py
+run tblcalc tblcalc.py
 run tblfuzz1 tblfuzz.py 1 60
 run tblfuzz2 tblfuzz.py 2 60
 run tblbig tblbig.py

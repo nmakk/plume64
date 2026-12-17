@@ -853,6 +853,10 @@ tbl_cmd:
 :       cmp #7
         bne :+
         jmp td_tab                      ; 7 : delete the table
+:       cmp #8
+        bne :+
+        ocall OV_CALC, calc_cmd         ; 8 : Recalculate
+        rts
 :       jmp tc_col                      ; 4, 5, 6 : columns
 
 ; Insert table : the dialog, then border + (content + border) x rows at the cursor (a new paragraph : a CR first

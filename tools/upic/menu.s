@@ -1028,7 +1028,7 @@ ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTR
 ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
 ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
 ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
-          .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, $FF
+          .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
 ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, "Screen position...", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
