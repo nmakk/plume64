@@ -5,10 +5,11 @@ import emu
 from emu import K
 B, C = b'\xbe', b'\xbf'
 def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'\r'
-def content(cells): return b''.join(C + c.encode() for c in cells) + b'\r'
+def content(cells): return b''.join(C + c.encode('latin1') for c in cells) + b'\r'
 T = [25, 25, 26]
 rows = [['Item', 'Price', 'Qty'], ['Apple', '12,50', '2'], ['Pear', '30', '1'],
-        ['Sum', '=SUM(B2:B3)', '=B2*C2+B3*C3'], ['x', '=(B2+B3)/C2', '=-B2-1,5'], ['y', '=B9', '=Q1+']]
+        ['Sum', '=SUM(B2:B3)', '=B2*C2+B3*C3'], ['x', '=(B2+B3)/C2', '=-B2-1,5'], ['y', '=B9', '=Q1+'],
+        ['old', '=SUM(B2:B3)=42,50', '\xca=B2+1']]
 doc = b'Above.\r' + border(T) + b''.join(content(r) + border(T) for r in rows) + b'Below.\r'
 with open('/tmp/tblcalc_doc.bin', 'wb') as f: f.write(doc)
 emu.DOC0 = '/tmp/tblcalc_doc.bin'
@@ -41,6 +42,13 @@ check('(B2+B3)/C2 = 21,25', res(5, 1) == b'21,25', cells.get((5, 1)))
 check('-B2-1,5 = -14,00', res(5, 2) == b'-14,00', cells.get((5, 2)))
 check('B9 (outside) = 0,00', res(6, 1) == b'0,00', cells.get((6, 1)))
 check('Q1+ : an error ?', res(6, 2) == b'?', cells.get((6, 2)))
+check('an older "=f=r" cell : its formula kept', res(7, 1) == b'42,50' and cells.get((7, 1), b'').endswith(b' =SUM(B2:B3)'), cells.get((7, 1)))
+check('a coloured formula cell : its colour kept', res(7, 2) is None and cells.get((7, 2), b'')[:1] == b'\xca' and cells.get((7, 2), b'')[1:].split(b' =')[0] == b'=13,50', cells.get((7, 2)))
+firsts = []; prev = None
+for l in t.split(b'\r'):
+    if l.startswith(C) and prev is not None and prev.startswith(B): firsts.append(l)
+    prev = l
+check('a formula cell : the result alone on its first line', all(b' =' not in l for l in firsts), [l for l in firsts if b' =' in l][:2])
 check('the table whole', all(l.count(C) == 3 for l in t.split(b'\r') if l.startswith(C)))
 e.snapshot('/tmp/tblcalc.png', 1)
 a0 = e.indices().copy()
@@ -55,5 +63,13 @@ a1 = e.indices()
 d = (a0 != a1).nonzero()[0]
 check('another row : the picture changes in both rows', len(d) and d.min() < d.max() - 15, (d.min() if len(d) else None, d.max() if len(d) else None))
 e.snapshot('/tmp/tblcalc2.png', 1)
+nl = ram[L['nlines']]; LSL = emu.const('LSL'); LSH = emu.const('LSH')
+t = txt(); st = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl)]
+ly = next(i for i in range(nl) if t[st[i]:st[i] + 3] == C + b'ol')   # the 'old' row's first line
+y = 24 + ly * 10 - w('vp') + 4
+ram[L['m_x']] = 60; ram[L['m_x'] + 1] = 0; ram[L['m_y']] = y
+e.btn = 1; e.run_frames(3); e.btn = 0; e.run_frames(20)
+check('a click into a row : its formulas shown (the cursor row)', ram[L['tb_fr0']] == ly, (ram[L['tb_fr0']], ly, w('cursor')))
+e.snapshot('/tmp/tblcalc3.png', 1)
 print('failures:', fails)
 sys.exit(fails != 0)

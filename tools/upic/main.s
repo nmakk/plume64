@@ -29,6 +29,7 @@ loop:   jsr wait_frame
         beq @nb
         sta m_last
         jsr m_click
+        jsr tb_post2                    ; (26f-U : clicked into another table row : its formulas shown)
         lda #0
         sta idle
         jmp @mb

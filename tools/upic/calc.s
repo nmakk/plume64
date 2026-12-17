@@ -102,6 +102,7 @@ cc_cell:
         stx cc_wc
         lda #0
         sta cb_n
+        sta cb_pre
         sta cc_rr
         lda #$FF
         sta cc_l0
@@ -126,6 +127,10 @@ cc_cell:
         sbc cc_pe+1
         bcs @nx
         jsr tget
+        cmp #$20                        ; (style markers : not the text ; those at the cell's start kept when written)
+        bcc @m
+        cmp #$C0
+        bcs @m
         ldx cb_n
         cpx #CBN
         bcs :+
@@ -133,6 +138,13 @@ cc_cell:
         inc cb_n
 :       incw r0
         jmp @k
+@m:     lda cb_n
+        bne :-
+        ldx cc_x
+        cpx cc_l0
+        bne :-
+        inc cb_pre
+        bne :-
 @nx:    ldx cc_x
         inx
         cpx cc_t1
@@ -191,6 +203,8 @@ cc_form:
 @l:     cpx cb_n
         bcs @e
         lda CCB,x
+        cmp #'='                        ; (an older "=formula=result" : up to its '=')
+        beq @e
         sta CFB,y
         iny
         inx
@@ -916,7 +930,13 @@ cc_put: lda #2                          ; (one undo block)
         ldx cc_x
         cpx cc_l0
         bne @r
-        lda nb2_n                       ; the first line : the new text
+        lda rp_a                        ; the first line : the new text (after the cell's leading style markers)
+        clc
+        adc cb_pre
+        sta rp_a
+        bcc :+
+        inc rp_a+1
+:       lda nb2_n
         sta rp_n
         ldw rp_src, NB2
 @r:     jsr replace
@@ -968,6 +988,7 @@ cs_r:   .byte 0
 fb_p:   .byte 0
 fb_n:   .byte 0
 cb_n:   .byte 0
+cb_pre: .byte 0
 rb_n:   .byte 0
 nb2_n:  .byte 0
 vs_p:   .byte 0

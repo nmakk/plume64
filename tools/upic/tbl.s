@@ -1678,46 +1678,47 @@ tb_post2:
 ; with '=' (a formula cell : "=result" first, the formula under it)
 tb_fhid:
         ldx dl_L
-        beq @n
         dex
         jsr tb_isc                      ; (the line above not a content line : the row's first)
-        bne @n
-@u:     dex
-        cpx #$FF
-        beq @f
+        bne fh_no
+fh_u:   dex                             ; up to the row's first line (X = $FF : not a content line)
         jsr tb_isc
-        beq @u
-@f:     inx
+        beq fh_u
+        inx
         lda LSL,x
-        clc
-        adc #<TEXT
-        sta @a+1
+        sta fh_a+1
         lda LSH,x
-        adc #>TEXT
-        sta @a+2
+        ora #>TEXT                      ; (TEXT = $D000)
+        sta fh_a+2
         ldy #$FF
-@a:     lda $FFFF                       ; to the cell's $BF
-        inc @a+1
-        bne :+
-        inc @a+2
-:       cmp #13
-        beq @n
+fh_s:   jsr fh_a                        ; to the cell's $BF
+        jsr fh_i
+        cmp #13
+        beq fh_no
         cmp #TB_CELL
-        bne @a
+        bne fh_s
         iny
         cpy tc_i
-        bne @a
-        lda @a+1
-        sta @b+1
-        lda @a+2
-        sta @b+2
-@b:     lda $FFFF
+        bne fh_s
+fh_m:   jsr fh_a                        ; its first character (past the style markers) : '=' ?
         cmp #'='
-        beq @y
-@n:     clc
+        beq fh_y
+        cmp #$20
+        bcc fh_k
+        cmp #$C0
+        bcc fh_no
+fh_k:   jsr fh_i
+        jmp fh_m
+fh_no:  clc
         rts
-@y:     sec
+fh_y:   sec
         rts
+fh_a:   lda $FFFF
+        rts
+fh_i:   inc fh_a+1
+        bne :+
+        inc fh_a+2
+:       rts
 tb_fr0: .byte $FF                       ; the cursor's row : its first and last line ($FF : none)
 tb_fr1: .byte 0
         .segment "CODE"
@@ -2405,7 +2406,7 @@ ts_o:   .word 0
 ; ======================================================================================
         .segment "OV_FIX"
 ; ---------------- the row of the cursor rewrapped (after a key that changed it) ----------------
-TFB     = 800                           ; the cells' text, the new row : at most so many bytes
+TFB     = 790                           ; the cells' text, the new row : at most so many bytes
 TFL     = 24                            ; a cell : at most so many lines (the last : the rest, clipped)
 tbl_fix:
         jsr tb_curt
@@ -2664,8 +2665,17 @@ tf_wrapc:
         lda tf_i+1
         sbc tf_e+1
         bcs @ch
-        jsr tf_get
-        cmp #'='
+        mvw tf_q, tf_i                  ; (past the style markers at its start)
+@q:     jsr tf_get
+        cmp #$20
+        bcc :+
+        cmp #$C0
+        bcc @q1
+:       incw tf_i
+        jmp @q
+@q1:    tax                             ; (mvw takes A)
+        mvw tf_i, tf_q
+        cpx #'='
         bne @ch
         inc tf_eq
 @ch:    lda tf_i                        ; i < e ?
@@ -3123,6 +3133,7 @@ tf_len: .word 0
 tf_in:  .word 0
 tf_bi:  .byte 0
 tf_eq:  .byte 0
+tf_q:   .word 0
 tf_j:   .byte 0
 tf_x:   .word 0
 tf_w:   .byte 0
