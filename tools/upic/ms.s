@@ -207,6 +207,7 @@ pad_skip:
 
 ms_text:
         jsr pos_mouse
+        ocall OV_TBL, tbl_hclick        ; (26f-U : a formula cell's '#' : its formula shown ; elsewhere : closed)
         lda click_hold                  ; double / triple click : the same place, soon after
         beq @one
         lda r0

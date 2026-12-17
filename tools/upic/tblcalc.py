@@ -58,18 +58,27 @@ for _ in range(6): e.press([K['RIGHT']]); e.run_frames(2)
 for _ in range(8): e.press([K['DOWN']]); e.run_frames(2)
 e.press([K['RET']]); e.run_frames(120)
 check('Recalculate again : the same text', txt() == t)
-key('DOWN', 'LSHIFT'); key('DOWN', 'LSHIFT'); e.run_frames(10)  # up into another row : its formulas shown, the old row's hidden
-a1 = e.indices()
-d = (a0 != a1).nonzero()[0]
-check('another row : the picture changes in both rows', len(d) and d.min() < d.max() - 15, (d.min() if len(d) else None, d.max() if len(d) else None))
-e.snapshot('/tmp/tblcalc2.png', 1)
 nl = ram[L['nlines']]; LSL = emu.const('LSL'); LSH = emu.const('LSH')
-t = txt(); st = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl)]
-ly = next(i for i in range(nl) if t[st[i]:st[i] + 3] == C + b'ol')   # the 'old' row's first line
-y = 24 + ly * 10 - w('vp') + 4
-ram[L['m_x']] = 60; ram[L['m_x'] + 1] = 0; ram[L['m_y']] = y
-e.btn = 1; e.run_frames(3); e.btn = 0; e.run_frames(20)
-check('a click into a row : its formulas shown (the cursor row)', ram[L['tb_fr0']] == ly, (ram[L['tb_fr0']], ly, w('cursor')))
-e.snapshot('/tmp/tblcalc3.png', 1)
+def row_line(tag):
+    nl = ram[L['nlines']]; t = txt(); st = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl)]
+    return next(i for i in range(nl) if t[st[i]:st[i] + 1 + len(tag)] == C + tag)
+def click(x, ly):
+    ram[L['m_x']] = x & 255; ram[L['m_x'] + 1] = x >> 8; ram[L['m_y']] = 24 + ly * 10 - w('vp') + 4
+    e.btn = 1; e.run_frames(8); e.btn = 0; e.run_frames(30)
+X0 = emu.const('TX0') - 2
+ly = row_line(b'Sum')
+yf = 24 + (ly + 1) * 10 - w('vp')                   # the formula line under the result
+h = e.indices().copy()
+check('the formulas hidden (the cursor row too)', ram[L['tb_fr0']] == 255)
+click(X0 + 100 + 4, ly)                             # the '#' of B (Sum)
+a1 = e.indices().copy()
+check('a click on # : that cell opened', ram[L['tb_fr0']] == ly and ram[L['tb_fcol']] == 1, (ram[L['tb_fr0']], ly, ram[L['tb_fcol']]))
+check('... its formula drawn, the cell beside not', (h[yf:yf + 10, X0 + 100:X0 + 200] != a1[yf:yf + 10, X0 + 100:X0 + 200]).sum() > 30
+      and (h[yf:yf + 10, X0 + 210:X0 + 300] != a1[yf:yf + 10, X0 + 210:X0 + 300]).sum() == 0)
+e.snapshot('/tmp/tblcalc2.png', 1)
+click(X0 + 100 + 40, ly)                            # inside the opened cell : kept
+check('a click inside the opened cell : still open', ram[L['tb_fr0']] == ly, (ram[L['tb_fr0']], ram[L['hc_r0']], ram[L['hc_c']], ram[L['hc_x']], w('hc_p'), w('cursor'), ram[L['tb_fcol']]))
+click(X0 + 20, row_line(b'Apple'))                  # elsewhere : closed
+check('a click elsewhere : closed, hidden again', ram[L['tb_fr0']] == 255 and (h[yf:yf + 10, X0 + 100:X0 + 200] != e.indices()[yf:yf + 10, X0 + 100:X0 + 200]).sum() == 0)
 print('failures:', fails)
 sys.exit(fails != 0)

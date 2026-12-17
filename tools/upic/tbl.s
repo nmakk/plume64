@@ -1627,12 +1627,8 @@ tb_clip:
         ldx dl_L
         jsr tb_isc
         bne @y
-        cpx tb_fr0                      ; (26f-U : a formula's lines outside the cursor's row : not drawn)
-        bcc @fh
-        cpx tb_fr1
-        bcc @fs
-        beq @fs
-@fh:    jsr tb_fhid
+        jsr tb_hash                     ; (26f-U : a formula cell's '=' drawn as '#' ; its formula lines not drawn,
+        jsr tb_fhid                     ; but in the cell opened with its '#')
         bcc @fs
         lda #0
         sta dl_w
@@ -1663,15 +1659,16 @@ tb_clip:
         rts
 ; (tbh_post, nothing typed) the cursor into another row : that row rewrapped - a loaded row's long cells ; a row
 ; already right : nothing written
+; Z = 1 : row X (its first line) and the cell tc_i are the cell opened with its '#'
+fh_op:  cpx tb_fr0
+        bne :+
+        lda tc_i
+        cmp tb_fcol
+:       rts
 tb_post2:
         jsr tb_curt
-        beq @in
-        lda tb_fr0                      ; out of the tables : the old row's formulas hidden again
-        bmi @x
-        lda #1
-        .byte $2C
-@in:    lda #0
-        ocall OV_TBL, tbl_rowx
+        bne @x
+        ocall OV_TBL, tbl_rowin
 @x:     rts
         .segment "CODEG"
 ; the glyph in cell tc_i of line dl_L : C = 1 when that line is not its row's first and the cell's first line starts
@@ -1685,6 +1682,8 @@ fh_u:   dex                             ; up to the row's first line (X = $FF : 
         jsr tb_isc
         beq fh_u
         inx
+        jsr fh_op
+        beq fh_no
         lda LSL,x
         sta fh_a+1
         lda LSH,x
@@ -1719,8 +1718,32 @@ fh_i:   inc fh_a+1
         bne :+
         inc fh_a+2
 :       rts
-tb_fr0: .byte $FF                       ; the cursor's row : its first and last line ($FF : none)
+        .segment "CODEH"
+; the glyph '=' first in a cell of its row's first line : drawn as '#' (the formula's mark : click it)
+tb_hash:
+        lda g_ch
+        cmp #'='
+        bne @x
+        ldx dl_L                        ; (the line above a content line : not the row's first)
+        dex
+        jsr tb_isc
+        beq @x
+        lda dl_tp                       ; the byte before : the cell's $BF
+        sec
+        sbc #1
+        sta @b+1
+        lda dl_tp+1
+        sbc #0
+        sta @b+2
+@b:     lda $FFFF
+        cmp #TB_CELL
+        bne @x
+        lda #'#'
+        sta g_ch
+@x:     rts
+tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0
+tb_fcol: .byte 0
         .segment "CODE"
 tb_scol: .byte $FF
 tb_sk:  .res 4
@@ -2318,10 +2341,6 @@ tbl_rowin:
         lda a24+2
         cmp tr_g+2
         bne @n
-        lda tr_r0                       ; (the same row : its lines now)
-        sta tb_fr0
-        lda tr_r1
-        sta tb_fr1
         rts
 @n:     lda a24
         sta tr_g
@@ -2329,21 +2348,98 @@ tbl_rowin:
         sta tr_g+1
         lda a24+2
         sta tr_g+2
-        jsr tbl_rowout                  ; the old row : its formulas hidden
-        lda tr_r0
-        sta tb_fr0
-        lda tr_r1
-        sta tb_fr1
         lda #0
         sta tb_ins
         ocall OV_FIX, tbl_fix
-        ldx tb_fr0                      ; the new one : its formulas shown
+        rts
+; a click at r0 (ms_text) : on a formula cell's '#' : that cell opened (its formula drawn) ; elsewhere than the
+; opened cell : it is closed
+tbl_hclick:
+        mvw hc_p, r0
+        jsr line_of
+        jsr tb_isc
+        beq :+
+        jmp @cl                         ; (not in a table : closed)
+:
+        stx hc_x
+@u:     dex                             ; the row's first line
+        jsr tb_isc
+        beq @u
+        inx
+        stx hc_r0
+        ldx hc_x                        ; the column : the $BF before r0 in its line
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF                        ; (tget takes Y)
+        sta hc_c
+@c:     lda r0
+        cmp hc_p
+        lda r0+1
+        sbc hc_p+1
+        bcs @cd
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inc hc_c
+        mvw hc_s, r0                    ; (its $BF)
+:       incw r0
+        jmp @c
+@cd:    ldx hc_r0                       ; the opened cell itself : kept
+        cpx tb_fr0
+        bne @h
+        lda hc_c
+        cmp tb_fcol
+        beq @x
+@h:     ldx hc_x                        ; its '#' : the row's first line, the cell's '=' (past markers) at or just before r0
+        cpx hc_r0
+        bne @cl
+        incw hc_s
+@m:     mvw r0, hc_s
+        jsr tget
+        cmp #'='
+        beq @eq
+        cmp #$20
+        bcc :+
+        cmp #$C0
+        bcc @cl
+:       incw hc_s
+        jmp @m
+@eq:    lda hc_p                        ; r0 - its place : 0 or 1
+        sec
+        sbc hc_s
+        tax
+        lda hc_p+1
+        sbc hc_s+1
+        bne @cl
+        cpx #2
+        bcs @cl
+        jsr tbl_rowout                  ; the old one closed, this one opened
+        ldx hc_r0
+        stx tb_fr0
+@e:     inx                             ; its last line
+        cpx nlines
+        bcs :+
+        jsr tb_isc
+        beq @e
+:       dex
+        stx tb_fr1
+        lda hc_c
+        sta tb_fcol
+        ldx tb_fr0
         ldy tb_fr1
-        jmp draw_lines
-tbl_rowx:                               ; (tb_post2) A : 0 the cursor in a table, 1 out of them
-        cmp #0
-        bne tbl_rowout
-        jmp tbl_rowin
+        jsr draw_lines
+@x:     mvw r0, hc_p
+        rts
+@cl:    jsr tbl_rowout
+        mvw r0, hc_p
+        rts
+hc_p:   .word 0
+hc_s:   .word 0
+hc_x:   .byte 0
+hc_r0:  .byte 0
+hc_c:   .byte 0
 ; the old row (tb_fr0 .. tb_fr1) redrawn without its formulas ; tb_fr0 = $FF
 tbl_rowout:
         ldx tb_fr0
@@ -2351,6 +2447,7 @@ tbl_rowout:
         ldy tb_fr1
         lda #$FF
         sta tb_fr0
+        sta tr_g+2                      ; (back into the same row later : another row then - drawn again)
         cpx nlines
         bcs @x
         cpy nlines
