@@ -293,11 +293,12 @@ tb_curt:
 ; after a key : a table row edited -> its cells rewrapped (OV_TBL)
 tbh_post:
         lda tb_dirty
-        beq @x
-        lda #0
+        bne :+
+        jmp tb_post2
+:       lda #0
         sta tb_dirty
         ocall OV_FIX, tbl_fix
-@x:     rts
+        rts
 tb_dirty: .byte 0
 tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
 tc_vx:  .res 3                          ; (x, width)
@@ -1644,6 +1645,13 @@ tb_clip:
         rts
 @y:     clc
         rts
+; (tbh_post, nothing typed) the cursor into another row : that row rewrapped - a loaded row's long cells ; a row
+; already right : nothing written
+tb_post2:
+        jsr tb_curt
+        bne :+
+        ocall OV_TBL, tbl_rowin
+:       rts
 tb_scol: .byte $FF
 tb_sk:  .res 4
 
@@ -2207,6 +2215,43 @@ ts_tbl: jsr tb_isc                      ; Z = 1 : line X is a table line
         beq :+
         jsr tb_isb
 :       rts
+; the cursor's row : its first content line's global place ; another one than before : rewrapped (tbl_fix)
+tbl_rowin:
+        mvw r0, cursor
+        jsr line_of
+@u:     dex                             ; up to the row's first content line
+        cpx #$FF
+        beq @f
+        jsr tb_isc
+        beq @u
+@f:     inx
+        stx tr_x
+        ld24 win_base                   ; (ld24 takes X)
+        ldx tr_x
+        lda LSL,x
+        ldy LSH,x
+        jsr add24w
+        lda a24                         ; the same row : nothing
+        cmp tr_g
+        bne @n
+        lda a24+1
+        cmp tr_g+1
+        bne @n
+        lda a24+2
+        cmp tr_g+2
+        beq @x
+@n:     lda a24
+        sta tr_g
+        lda a24+1
+        sta tr_g+1
+        lda a24+2
+        sta tr_g+2
+        lda #0
+        sta tb_ins
+        ocall OV_FIX, tbl_fix
+@x:     rts
+tr_g:   .res 3
+tr_x:   .byte 0
 ; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
 tbl_ecmd:
         sta ts_a

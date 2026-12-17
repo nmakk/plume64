@@ -1,0 +1,35 @@
+"""tblload.py : 26f-U tables : a row as the RTF reader writes it (one content line, a long cell) is rewrapped when the
+cursor comes into it ; a row already right is not touched."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import emu
+from emu import K
+B, C = b'\xbe', b'\xbf'
+def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'\r'
+def content(cells): return b''.join(C + c.encode() for c in cells) + b'\r'
+T2 = [38, 38]
+long = 'this is a long cell text that does not fit in its column at all'
+doc = b'Above.\r' + border(T2) + content(['short', 'ok']) + border(T2) + content([long, 'x']) + border(T2) + b'Below.\r'
+with open('/tmp/tblload_doc.bin', 'wb') as f: f.write(doc)
+emu.DOC0 = '/tmp/tblload_doc.bin'
+e = emu.Emu(); L = emu.lbl; ram = e.mem.ram; m = e.mpu
+e.run_frames(100)
+w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
+TX = emu.const('TEXT'); txt = lambda: bytes(ram[TX:TX + w('doclen')])
+fails = 0
+def check(name, ok, info=''):
+    global fails
+    print('%-52s %s %s' % (name, 'OK' if ok else 'FAIL', info)); fails += not ok
+def key(*k): e.press([K[x] for x in k]); e.run_frames(6)
+key('DOWN')                                         # into the first row (already right)
+t1 = txt()
+check('a row already right : untouched', t1 == doc, t1[:60])
+key('DOWN'); key('DOWN')                            # into the long row
+e.run_frames(20)
+t2 = txt()
+rows = [l for l in t2.split(b'\r') if l.startswith(C)]
+check('the long row rewrapped into several lines', len(rows) >= 3 and all(l.count(C) == 2 for l in rows), rows)
+check('no letter lost', b''.join(rows).replace(C, b'').replace(b' ', b'').count(b'e') == (long + 'shortokx').replace(' ', '').count('e'), b''.join(rows))
+e.snapshot('/tmp/tblload.png', 1)
+print('failures:', fails)
+sys.exit(fails != 0)
