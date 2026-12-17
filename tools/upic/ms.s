@@ -251,6 +251,7 @@ ms_text:
         beq @up
         jsr tick
         jsr pos_mouse
+        jsr tbl_sclamp                  ; (26f-U : a selection in a cell : the place kept in it, the nearest)
         lda r0
         cmp cursor
         bne @mv

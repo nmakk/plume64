@@ -662,6 +662,8 @@ tbl_key:
         bne @f
         jsr tk_sel
         bcs @no
+        lda tk_ds                       ; (a cell selection : just deleted)
+        bne @no
         mvw r0, cursor
         decw r0
         jsr tget
@@ -672,6 +674,8 @@ tbl_key:
         bne @p
         jsr tk_sel
         bcs @no
+        lda tk_ds
+        bne @no
         mvw r0, cursor
         jsr tget
         cmp #TB_CELL
@@ -701,9 +705,18 @@ tbl_key:
         rts
 @no:    sec
         rts
-; C = 1 : a selection with a table code (or a CR) in it : no typing over it
-tk_sel: jsr has_selection
+; C = 1 : a selection with a table code (or a CR) in it : no typing over it ; a cell selection : deleted (tk_ds = 1)
+tk_sel: lda #0
+        sta tk_ds
+        jsr has_selection
         bcc @x
+        ocall OV_MS, tbl_selc
+        bmi @lin
+        ocall OV_MS, tbl_seldel
+        inc tk_ds
+        clc
+        rts
+@lin:
         jsr sel_range                   ; dl_lo .. dl_hi
         mvw r0, dl_lo
 @l:     lda r0
@@ -1494,6 +1507,7 @@ tf_full:
 @x:     rts
 
 tk_k:   .byte 0
+tk_ds:  .byte 0
 tk_a:   .word 0
 tf_r0:  .byte 0
 tf_r1:  .byte 0
@@ -2365,4 +2379,379 @@ tb_xs:  .byte 0
 tb_cur: .byte 0
 TBN     = 1790
 TB:     .res TBN
+        .segment "CODE"
+
+        .segment "CODE"
+; ---------------- 26f-U : a selection inside a table cell ----------------
+; in_sel's end (resident, the drawing) : C = 1 unless a cell selection is known (tb_sk = anchor, doclen) and the byte
+; drawn is in another cell (tc_i) than its column
+tb_insel:
+        lda anchor
+        cmp tb_sk
+        bne @y
+        lda anchor+1
+        cmp tb_sk+1
+        bne @y
+        lda doclen
+        cmp tb_sk+2
+        bne @y
+        lda doclen+1
+        cmp tb_sk+3
+        bne @y
+        lda tb_scol
+        bmi @y
+        cmp tc_i
+        bne @n
+@y:     sec
+        rts
+@n:     clc
+        rts
+tb_scol: .byte $FF
+tb_sk:  .res 4
+
+; ======================================================================================
+; OV_MS : a selection inside a table cell (26f-U) : the anchor's cell is the only one ; its pieces in the row's lines
+; ======================================================================================
+        .segment "OV_MS"
+; -> A = tb_scol : the column of the anchor's cell, or $FF (N = 1) ; tb_sk set (the drawing uses it) ; r0 kept
+tbl_selc:
+        mvw tb_sk, anchor
+        mvw tb_sk+2, doclen
+        lda #$FF
+        sta tb_scol
+        lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @x
+        mvw ts_p, r0
+        mvw r0, anchor
+        jsr line_of
+        jsr tb_isc
+        bne @r
+        lda LSL,x
+        sta ts_s
+        lda LSH,x
+        sta ts_s+1
+        ldx #$FF
+@l:     lda ts_s
+        cmp anchor
+        bne :+
+        lda ts_s+1
+        cmp anchor+1
+        beq @e
+:       mvw r0, ts_s
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inx
+:       incw ts_s
+        jmp @l
+@e:     stx tb_scol
+@r:     mvw r0, ts_p
+@x:     lda tb_scol
+        rts
+; the row of line X (content lines) -> ts_r0 .. ts_r1
+ts_row: stx ts_r0
+@u:     ldx ts_r0
+        beq :+
+        dex
+        jsr tb_isc
+        bne :+
+        stx ts_r0
+        jmp @u
+:       ldx ts_r0
+@d:     stx ts_r1
+        inx
+        cpx nlines
+        bcs :+
+        jsr tb_isc
+        beq @d
+:       rts
+; the piece of column tb_scol on line X -> ts_s (its start, after its $BF), ts_e (its end : the next $BF / CR)
+ts_pc:  lda LSL,x
+        sta ts_s
+        lda LSH,x
+        sta ts_s+1
+        ldx #$FF
+@l:     mvw r0, ts_s
+        jsr tget
+        incw ts_s
+        cmp #TB_CELL
+        bne @l
+        inx
+        cpx tb_scol
+        bne @l
+        mvw ts_e, ts_s
+@e:     mvw r0, ts_e
+        jsr tget
+        cmp #TB_CELL
+        beq @x
+        cmp #13
+        beq @x
+        incw ts_e
+        jmp @e
+@x:     rts
+; after selmove (OV_ED) : the cursor kept in the cell (RIGHT / DOWN forwards, LEFT / UP back)
+tbl_sclk:
+        jsr tbl_selc
+        bmi @x
+        mvw r0, cursor
+        ldx #1
+        lda key
+        cmp #$1D
+        beq :+
+        cmp #$11
+        beq :+
+        inx
+:       txa
+        jsr tbl_scl
+        mvw cursor, r0
+@x:     rts
+; the drag : r0 kept in the cell, the nearest
+tbl_sclamp:
+        jsr tbl_selc
+        bmi @x
+        lda #0
+        jmp tbl_scl
+@x:     rts
+; r0 into the cell (A : 0 nearest, 1 forwards, 2 back)
+tbl_scl:
+        sta ts_m
+        mvw ts_p, r0
+        mvw r0, anchor
+        jsr line_of
+        jsr ts_row
+        mvw r0, ts_p
+        jsr line_of
+        cpx ts_r0                       ; above the row : its first piece's start
+        bcs :+
+        ldx ts_r0
+        jsr ts_pc
+        mvw r0, ts_s
+        rts
+:       cpx ts_r1                       ; under it : the last piece's end
+        beq :+
+        bcc :+
+        ldx ts_r1
+        jsr ts_pc
+        mvw r0, ts_e
+        rts
+:       stx ts_l
+        jsr ts_pc
+        lda ts_p                        ; inside the piece : kept
+        cmp ts_s
+        lda ts_p+1
+        sbc ts_s+1
+        bcc @lo
+        lda ts_e
+        cmp ts_p
+        lda ts_e+1
+        sbc ts_p+1
+        bcc @hi
+        mvw r0, ts_p
+        rts
+@lo:    lda ts_m                        ; before the piece : back -> the piece above's end
+        cmp #2
+        bne @s
+        ldx ts_l
+        cpx ts_r0
+        beq @s
+        dex
+        jsr ts_pc
+        mvw r0, ts_e
+        rts
+@s:     mvw r0, ts_s
+        rts
+@hi:    lda ts_m                        ; after it : forwards -> the piece under's start
+        cmp #1
+        bne @en
+        ldx ts_l
+        cpx ts_r1
+        beq @en
+        inx
+        jsr ts_pc
+        mvw r0, ts_s
+        rts
+@en:    mvw r0, ts_e
+        rts
+
+; delete the cell selection : its column's bytes in [lo, hi), the lines from the last up ; the cursor at lo ; rewrap
+tbl_seldel:
+        jsr sel_range
+        mvw ts_lo, dl_lo
+        mvw ts_hi, dl_hi
+        mvw r0, anchor
+        jsr line_of
+        jsr ts_row
+        ldx ts_r1
+@ln:    stx ts_l
+        jsr ts_pc                       ; [max(s, lo), min(e, hi))
+        lda ts_s
+        cmp ts_lo
+        lda ts_s+1
+        sbc ts_lo+1
+        bcs :+
+        mvw ts_s, ts_lo
+:       lda ts_hi
+        cmp ts_e
+        lda ts_hi+1
+        sbc ts_e+1
+        bcs :+
+        mvw ts_e, ts_hi
+:       lda ts_s
+        cmp ts_e
+        lda ts_s+1
+        sbc ts_e+1
+        bcs @nx
+        mvw rp_a, ts_s
+        mvw rp_b, ts_e
+        lda #0
+        sta rp_n
+        jsr replace
+@nx:    ldx ts_l
+        cpx ts_r0
+        beq @dn
+        dex
+        jmp @ln
+@dn:    mvw cursor, ts_lo
+        jsr clear_selection
+        lda #0
+        sta tb_ins
+        ocall OV_TBL, tbl_fix
+        rts
+
+; Copy (3) / Cut (2) of a cell selection : its column's bytes in [lo, hi) to the clipboard (cut : then deleted)
+; -> tb_done = 1 : done here (no cell selection : 0)
+tbl_copy:
+        sta ts_m
+        lda #0
+        sta tb_done
+        jsr tbl_selc
+        bpl :+
+        rts
+:       inc tb_done
+        jsr sel_range
+        mvw ts_lo, dl_lo
+        mvw ts_hi, dl_hi
+        mvw r0, anchor
+        jsr line_of
+        jsr ts_row
+        lda #0
+        sta ts_n
+        sta ts_n+1
+        sta ts_k
+        ldx ts_r0
+@ln:    stx ts_l
+        jsr ts_pc
+@b:     lda ts_s                        ; s < e : a byte, if lo <= s < hi
+        cmp ts_e
+        lda ts_s+1
+        sbc ts_e+1
+        bcs @nx
+        lda ts_s
+        cmp ts_lo
+        lda ts_s+1
+        sbc ts_lo+1
+        bcc @sk
+        lda ts_s
+        cmp ts_hi
+        lda ts_s+1
+        sbc ts_hi+1
+        bcs @sk
+        mvw r0, ts_s
+        jsr tget
+        ldx ts_k
+        sta UBUF,x
+        inc ts_k
+        incw ts_n
+        lda ts_k
+        cmp #UBN
+        bne @sk
+        jsr ts_fl
+@sk:    incw ts_s
+        jmp @b
+@nx:    ldx ts_l
+        inx
+        cpx ts_r1
+        beq @ln
+        bcc @ln
+        jsr ts_fl
+        lda ts_n                        ; the clipboard : its length, the styles at both ends
+        ora ts_n+1
+        beq @x
+        mvw r0, ts_lo
+        jsr style_before
+        sta clip_st
+        mvw r0, ts_hi
+        jsr style_before
+        sta clip_end
+        lda #0
+        sta clip_m0
+        mvw cliplen, ts_n
+        lda #0
+        sta cliplen+2
+        lda ts_m                        ; cut : then the bytes go
+        cmp #2
+        bne @x
+        jmp tbl_seldel
+@x:     rts
+; the ts_k bytes of UBUF to the clipboard at c_base + ts_n - ts_k
+ts_fl:  lda ts_k
+        beq @x
+        sta r2
+        lda #0
+        sta r2+1
+        lda ts_n
+        sec
+        sbc ts_k
+        sta ts_o
+        lda ts_n+1
+        sbc #0
+        sta ts_o+1
+        ld24 c_base                     ; (ld24 takes X)
+        lda ts_o
+        ldy ts_o+1
+        jsr add24w
+        ldw r0, UBUF
+        lda #$90
+        jsr reu_move
+        lda #0
+        sta ts_k
+@x:     rts
+; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
+tbl_ecmd:
+        sta ts_a
+        cmp #4
+        bne @c
+        jsr tb_curt
+        bne @n
+        ocall OV_TB2, tbl_paste
+        sec
+        rts
+@c:     cmp #2
+        beq :+
+        cmp #3
+        bne @n
+:       jsr tbl_copy
+        lda tb_done
+        beq @n
+        sec
+        rts
+@n:     lda ts_a
+        clc
+        rts
+tb_done: .byte 0
+ts_a:   .byte 0
+ts_r0:  .byte 0
+ts_r1:  .byte 0
+ts_l:   .byte 0
+ts_m:   .byte 0
+ts_k:   .byte 0
+ts_s:   .word 0
+ts_e:   .word 0
+ts_p:   .word 0
+ts_lo:  .word 0
+ts_hi:  .word 0
+ts_n:   .word 0
+ts_o:   .word 0
         .segment "CODE"

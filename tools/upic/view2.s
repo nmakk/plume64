@@ -575,8 +575,7 @@ in_sel: lda dl_p
         lda dl_p+1
         sbc dl_hi+1
         bcs @n
-        sec
-        rts
+        jmp tb_insel                    ; (26f-U : a selection in a table cell : only that column)
 @n:     clc
         rts
 dl_y0:  .byte 0

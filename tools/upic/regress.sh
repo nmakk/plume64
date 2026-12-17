@@ -21,6 +21,7 @@ run undo undotest.py
 run imgscroll imgscroll.py
 run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
+run tblsel  tblsel.py
 run tblbig tblbig.py
 run sbpage sbpage.py
 run imgedit imgview.py /tmp/imgview.png --edit

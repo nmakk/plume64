@@ -522,15 +522,9 @@ restore_key:
         and #1
 ; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
 edit_cmd:
-        cmp #4                          ; (26f-U : Paste in a table : into the cell, OV_TB2)
-        bne @np
-        pha
-        jsr tb_curt
-        bne @nt
-        pla
-        ocall OV_TB2, tbl_paste
+        ocall OV_MS, tbl_ecmd           ; (26f-U : in a table : paste, copy, cut of a cell ; C = 1 : done)
+        bcc @np
         rts
-@nt:    pla
 @np:    asl
         tax
         lda #OV_DOC2
@@ -758,12 +752,12 @@ selmove:
         ldy anchor+1
         jsr add24w
         st24 agl
-@sa:
+@sa:    ocall OV_MS, tbl_sclk           ; (26f-U : a selection in a table cell stays in it)
         mvw r0, sm_oc                   ; only the lines between the old and the new cursor change
         jsr line_of                     ; (the anchor moves only when the cursor crosses it)
         stx sl_a
         stx sl_b
-        mvw r0, sm_nc
+        mvw r0, cursor
         jsr line_of
         cpx sl_a
         bcs @n1
