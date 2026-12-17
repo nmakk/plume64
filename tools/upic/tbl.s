@@ -1653,15 +1653,27 @@ tb_bord:
         lda tb_nc
         ora #$20
         jsr tb_out
+        lda #76                         ; (the last column : the rest of the 76 units - always full width)
+        ldx tb_nc
+@m:     dex
+        beq :+
+        sec
+        sbc tb_w
+        jmp @m
+:       sta tb_wl
         ldx tb_nc
 @w:     lda tb_w
-        clc
+        cpx #1
+        bne :+
+        lda tb_wl
+:       clc
         adc #$20
         jsr tb_out
         dex
         bne @w
         lda #13
         jmp tb_out
+tb_wl:  .byte 0
 ; A -> TB + tb_n (keeps X)
 tb_out: stx tb_xs
         ldx tb_n+1                      ; (the buffer's end : no more)
@@ -2206,75 +2218,6 @@ tbl_guard:
         sec
         rts
 
-; HOME / END (26d home_end ; 26f-U : in a table's cell : its start, then its end)
-home_end:
-        mvw r0, cursor
-        jsr line_of
-        jsr tb_isc
-        bne he_n
-        jmp tbl_home
-he_n:
-        lda LSL,x
-        cmp cursor
-        bne @st
-        lda LSH,x
-        cmp cursor+1
-        bne @st
-        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
-        sta r0
-        lda LSH+1,x
-        sta r0+1
-        inx
-        cpx nlines
-        bcs @c
-        dex
-        lda r0
-        cmp LSL,x
-        bne @dec
-        lda r0+1
-        cmp LSH,x
-        beq @c
-@dec:   decw r0
-@c:     jsr canonical
-        mvw cursor, r0
-        rts
-@st:    lda LSL,x
-        sta cursor
-        lda LSH,x
-        sta cursor+1
-        rts
-
-
-; HOME in a cell : its start (after the $BF before the cursor) ; already there : its end (before the next $BF / CR)
-tbl_home:
-        mvw r0, cursor
-@b:     decw r0
-        jsr tget
-        cmp #TB_CELL
-        bne @b
-        incw r0
-        lda r0
-        cmp cursor
-        bne @s
-        lda r0+1
-        cmp cursor+1
-        bne @s
-@e:     jsr tget                        ; at the start : to the end
-        cmp #TB_CELL
-        beq @s
-        cmp #13
-        beq @s
-        lda r0
-        cmp doclen
-        lda r0+1
-        sbc doclen+1
-        bcs @s
-        incw r0
-        jmp @e
-@s:     mvw cursor, r0
-        rts
-
-
 ; Paste in a cell : the clipboard's text (at most 255 bytes ; CR, pictures, table codes -> a space ; alignment codes
 ; dropped), put in, the row rewrapped ; a cell it overfills : taken back, "Cell full"
 tbl_paste:
@@ -2405,6 +2348,33 @@ tb_insel:
 @y:     sec
         rts
 @n:     clc
+        rts
+; the drawing (draw_line0) : C = 1 when the letter (dl_x, dl_w) on a table content line goes past its cell's right edge - 2
+tb_clip:
+        ldx dl_L
+        jsr tb_isc
+        bne @y
+        ldx tc_i
+        inx
+        cpx tc_n
+        bcc :+
+        ldx tc_n
+:       lda dl_x
+        clc
+        adc dl_w
+        tay
+        lda dl_x+1
+        adc #0
+        cmp tc_eh,x
+        bcc @y
+        bne @n
+        tya
+        adc #1                          ; (C = 1 : + 2)
+        cmp tc_el,x
+        bcc @y
+@n:     sec
+        rts
+@y:     clc
         rts
 tb_scol: .byte $FF
 tb_sk:  .res 4
@@ -2718,6 +2688,75 @@ ts_fl:  lda ts_k
         lda #0
         sta ts_k
 @x:     rts
+; HOME / END (26d home_end ; 26f-U : in a table's cell : its start, then its end)
+home_end:
+        mvw r0, cursor
+        jsr line_of
+        jsr tb_isc
+        bne he_n
+        jmp tbl_home
+he_n:
+        lda LSL,x
+        cmp cursor
+        bne @st
+        lda LSH,x
+        cmp cursor+1
+        bne @st
+        lda LSL+1,x                     ; e = lstart[i+1], one back unless the last line
+        sta r0
+        lda LSH+1,x
+        sta r0+1
+        inx
+        cpx nlines
+        bcs @c
+        dex
+        lda r0
+        cmp LSL,x
+        bne @dec
+        lda r0+1
+        cmp LSH,x
+        beq @c
+@dec:   decw r0
+@c:     jsr canonical
+        mvw cursor, r0
+        rts
+@st:    lda LSL,x
+        sta cursor
+        lda LSH,x
+        sta cursor+1
+        rts
+
+
+; HOME in a cell : its start (after the $BF before the cursor) ; already there : its end (before the next $BF / CR)
+tbl_home:
+        mvw r0, cursor
+@b:     decw r0
+        jsr tget
+        cmp #TB_CELL
+        bne @b
+        incw r0
+        lda r0
+        cmp cursor
+        bne @s
+        lda r0+1
+        cmp cursor+1
+        bne @s
+@e:     jsr tget                        ; at the start : to the end
+        cmp #TB_CELL
+        beq @s
+        cmp #13
+        beq @s
+        lda r0
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @s
+        incw r0
+        jmp @e
+@s:     mvw cursor, r0
+        rts
+
+
 ; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
 tbl_ecmd:
         sta ts_a

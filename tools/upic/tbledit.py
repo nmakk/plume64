@@ -184,7 +184,7 @@ menu(6, 3)                                          # Delete row
 check('Delete row : 4 rows', rows_cols(txt())[0] == 4)
 menu(6, 5)                                          # Insert column right
 r, c, tl = rows_cols(txt())
-check('Insert column right : 5 columns, equal widths', c == 5 and tl[0][2:7] == bytes([0x20 + 76 // 5]) * 5 and all(l.count(C) == 5 for l in tl if l.startswith(C)), tl[:3])
+check('Insert column right : 5 columns, the last takes the rest', c == 5 and tl[0][2:7] == bytes([0x20 + 15] * 4 + [0x20 + 16]) and all(l.count(C) == 5 for l in tl if l.startswith(C)), tl[:3])
 menu(6, 6)                                          # Delete column
 r, c, tl = rows_cols(txt())
 check('Delete column : 4 columns', c == 4 and all(l.count(C) == 4 for l in tl if l.startswith(C)), tl[:3])
@@ -240,6 +240,7 @@ nw = b''.join(rows_cols(txt())[2]).count(b'w')
 for _ in range(10 - rows_cols(txt())[1]):           # more columns up to 10 : the full cell's text in narrow columns
     menu(6, 5); e.run_frames(30)
 r, c, tl = rows_cols(txt())
-check('10 columns : every line has 10 cells, no letter lost', c == 10 and all(l.count(C) == 10 for l in tl if l.startswith(C)) and b''.join(tl).count(b'w') == nw, (c, b''.join(tl).count(b'w'), nw))
+e.run_frames(20); e.snapshot('/tmp/tbl10.png', 1)
+check('10 columns : every line has 10 cells, no letter lost, 76 units', c == 10 and sum(x - 0x20 for x in tl[0][2:12]) == 76 and all(l.count(C) == 10 for l in tl if l.startswith(C)) and b''.join(tl).count(b'w') == nw, (c, b''.join(tl).count(b'w'), nw))
 print('failures:', fails)
 sys.exit(1 if fails else 0)

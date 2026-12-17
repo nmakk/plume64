@@ -411,7 +411,9 @@ draw_line0:
         bmi @g1
         jsr dl_bgfill
         jmp @adv
-@g1:    lda dl_x
+@g1:    jsr tb_clip                     ; (26f-U : a letter past a table cell's edge : not drawn)
+        bcs @adv
+        lda dl_x
         sta g_x
         lda dl_x+1
         sta g_x+1
