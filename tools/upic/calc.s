@@ -171,15 +171,26 @@ cc_piece:
         mvw cc_pe, r0
         rts
 
-; CFB, fb_n : the formula of CCB (after its first '=', up to the second)
+; CFB, fb_n : the formula of CCB : "=result =formula" -> after " =" ; a new one "=formula" -> after its '='
 cc_form:
         ldx #1
-        ldy #0
+@s:     cpx cb_n                        ; " =" ?
+        bcs @new
+        lda CCB-1,x
+        cmp #' '
+        bne :+
+        lda CCB,x
+        cmp #'='
+        bne :+
+        inx
+        bne @cp
+:       inx
+        bne @s
+@new:   ldx #1
+@cp:    ldy #0
 @l:     cpx cb_n
         bcs @e
         lda CCB,x
-        cmp #'='
-        beq @e
         sta CFB,y
         iny
         inx
@@ -394,7 +405,7 @@ ce_sum: jsr v_zero
         bne @r
 :       rts
 
-; the value of CCB (a formula : its result after the second '=') -> VAL
+; the value of CCB (a formula cell "=result =formula" : its result) -> VAL
 cc_cval:
         ldx #0
         lda cb_n
@@ -403,12 +414,6 @@ cc_cval:
         cmp #'='
         bne @p
         inx
-@s:     cpx cb_n
-        bcs @p
-        lda CCB,x
-        inx
-        cmp #'='
-        bne @s
 @p:     txa                             ; the number in CCB from X : through CFB's reader
         tay
         ldx #0
@@ -846,26 +851,29 @@ cc_fmt: ldy #0
         stx rb_n
         rts
 
-; NB2 : "=" CFB "=" RB ; C = 1 if it is not CCB (to be written)
+; NB2 : "=" RB " =" CFB (the result on the first line, the formula under it) ; C = 1 if it is not CCB
 cc_new: ldx #0
         lda #'='
         sta NB2
         inx
         ldy #0
-:       cpy fb_n
+:       cpy rb_n
         bcs :+
-        lda CFB,y
+        lda RB,y
         sta NB2,x
         inx
         iny
         bne :-
-:       lda #'='
+:       lda #' '
+        sta NB2,x
+        inx
+        lda #'='
         sta NB2,x
         inx
         ldy #0
-:       cpy rb_n
+:       cpy fb_n
         bcs :+
-        lda RB,y
+        lda CFB,y
         sta NB2,x
         inx
         iny

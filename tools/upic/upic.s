@@ -12,7 +12,7 @@
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
         .endif
-        .import __CODEX_LOAD__, __CODEX_RUN__, __CODEX_SIZE__
+        .import __CODEX_LOAD__, __CODEX_RUN__, __CODEX_SIZE__, __CODEG_LOAD__, __CODEG_RUN__, __CODEG_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
         .segment "LOADADDR"
@@ -500,6 +500,11 @@ init:
         ldw p1, __FRAG1_RUN__
         ldx #>(__FRAG1_SIZE__+255)
         jsr copyp
+        ldx #<__CODEG_SIZE__            ; (26f-U : after FRAG1 : its whole pages reach $F1xx)
+@cg:    lda __CODEG_LOAD__-1,x
+        sta __CODEG_RUN__-1,x
+        dex
+        bne @cg
         ldy #0                          ; CODEL (in the variable area : copied after the zeroing)
 @cl:    lda __CODEL_LOAD__,y
         sta __CODEL_RUN__,y

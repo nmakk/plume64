@@ -6548,7 +6548,7 @@ static unsigned char *tw(unsigned char *o, const char *s)
     if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
     return o;
 }
-static unsigned char *to_, tq;                 /* tq : a "=formula=result" cell : 0 its start, 1 in the formula, 2 text */
+static unsigned char *to_, tq;                 /* tq : a cell : 0 its start, 1 a formula cell's result, 2 text, 3 the formula */
 static dpos tls[24];
 static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at g (after its (i+1)th $BF) -> to_, read in
                                                   32-byte parts : any length */
@@ -6566,10 +6566,9 @@ static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at
             if (u == 0xBF) { if (c == i + 1) { to_ = o; return; } ++c; continue; }
             if (c != i + 1) continue;
             if (IS_MARK(u) || u < 32) continue;
-            if (tq < 2) {                       /* (a formula : only its result goes out) */
-                if (u == '=') { ++tq; continue; }
-                if (tq) continue;
-                tq = 2;
+            if (tq != 2) {                      /* (a formula cell "=result =formula" : only the result goes out) */
+                if (!tq) { tq = u == '=' ? 1 : 2; if (tq == 1) continue; }
+                else if (tq == 3 || u == ' ') { tq = 3; continue; }
             }
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
             if (u >= 128) {

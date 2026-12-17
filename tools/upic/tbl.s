@@ -1627,7 +1627,19 @@ tb_clip:
         ldx dl_L
         jsr tb_isc
         bne @y
-        ldx tc_i
+        cpx tb_fr0                      ; (26f-U : a formula's lines outside the cursor's row : not drawn)
+        bcc @fh
+        cpx tb_fr1
+        bcc @fs
+        beq @fs
+@fh:    jsr tb_fhid
+        bcc @fs
+        lda #0
+        sta dl_w
+        sta dl_xe
+        sec
+        rts
+@fs:    ldx tc_i
         inx
         cpx tc_n
         bcc :+
@@ -1653,9 +1665,62 @@ tb_clip:
 ; already right : nothing written
 tb_post2:
         jsr tb_curt
+        beq @in
+        lda tb_fr0                      ; out of the tables : the old row's formulas hidden again
+        bmi @x
+        lda #1
+        .byte $2C
+@in:    lda #0
+        ocall OV_TBL, tbl_rowx
+@x:     rts
+        .segment "CODEG"
+; the glyph in cell tc_i of line dl_L : C = 1 when that line is not its row's first and the cell's first line starts
+; with '=' (a formula cell : "=result" first, the formula under it)
+tb_fhid:
+        ldx dl_L
+        beq @n
+        dex
+        jsr tb_isc                      ; (the line above not a content line : the row's first)
+        bne @n
+@u:     dex
+        cpx #$FF
+        beq @f
+        jsr tb_isc
+        beq @u
+@f:     inx
+        lda LSL,x
+        clc
+        adc #<TEXT
+        sta @a+1
+        lda LSH,x
+        adc #>TEXT
+        sta @a+2
+        ldy #$FF
+@a:     lda $FFFF                       ; to the cell's $BF
+        inc @a+1
         bne :+
-        ocall OV_TBL, tbl_rowin
-:       rts
+        inc @a+2
+:       cmp #13
+        beq @n
+        cmp #TB_CELL
+        bne @a
+        iny
+        cpy tc_i
+        bne @a
+        lda @a+1
+        sta @b+1
+        lda @a+2
+        sta @b+2
+@b:     lda $FFFF
+        cmp #'='
+        beq @y
+@n:     clc
+        rts
+@y:     sec
+        rts
+tb_fr0: .byte $FF                       ; the cursor's row : its first and last line ($FF : none)
+tb_fr1: .byte 0
+        .segment "CODE"
 tb_scol: .byte $FF
 tb_sk:  .res 4
 
@@ -2230,6 +2295,14 @@ tbl_rowin:
         beq @u
 @f:     inx
         stx tr_x
+        stx tr_r0
+@d:     inx                             ; the row's last content line
+        cpx nlines
+        bcs :+
+        jsr tb_isc
+        beq @d
+:       dex
+        stx tr_r1
         ld24 win_base                   ; (ld24 takes X)
         ldx tr_x
         lda LSL,x
@@ -2243,19 +2316,52 @@ tbl_rowin:
         bne @n
         lda a24+2
         cmp tr_g+2
-        beq @x
+        bne @n
+        lda tr_r0                       ; (the same row : its lines now)
+        sta tb_fr0
+        lda tr_r1
+        sta tb_fr1
+        rts
 @n:     lda a24
         sta tr_g
         lda a24+1
         sta tr_g+1
         lda a24+2
         sta tr_g+2
+        jsr tbl_rowout                  ; the old row : its formulas hidden
+        lda tr_r0
+        sta tb_fr0
+        lda tr_r1
+        sta tb_fr1
         lda #0
         sta tb_ins
         ocall OV_FIX, tbl_fix
+        ldx tb_fr0                      ; the new one : its formulas shown
+        ldy tb_fr1
+        jmp draw_lines
+tbl_rowx:                               ; (tb_post2) A : 0 the cursor in a table, 1 out of them
+        cmp #0
+        bne tbl_rowout
+        jmp tbl_rowin
+; the old row (tb_fr0 .. tb_fr1) redrawn without its formulas ; tb_fr0 = $FF
+tbl_rowout:
+        ldx tb_fr0
+        bmi @x
+        ldy tb_fr1
+        lda #$FF
+        sta tb_fr0
+        cpx nlines
+        bcs @x
+        cpy nlines
+        bcc :+
+        ldy nlines
+        dey
+:       jsr draw_lines
 @x:     rts
 tr_g:   .res 3
 tr_x:   .byte 0
+tr_r0:  .byte 0
+tr_r1:  .byte 0
 ; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
 tbl_ecmd:
         sta ts_a
@@ -2548,6 +2654,20 @@ tf_wrapc:
         lda #$FF
         sta tf_lb+1
         mvw tf_i, tf_s
+        lda tf_j                        ; (the cell's first line : does it start with '=' ?)
+        cmp #1
+        bne @ch
+        lda #0
+        sta tf_eq
+        lda tf_i
+        cmp tf_e
+        lda tf_i+1
+        sbc tf_e+1
+        bcs @ch
+        jsr tf_get
+        cmp #'='
+        bne @ch
+        inc tf_eq
 @ch:    lda tf_i                        ; i < e ?
         cmp tf_e
         lda tf_i+1
@@ -2571,7 +2691,13 @@ tf_wrapc:
         jsr tf_addw                     ; a space : on this line, a break after it
         incw tf_i
         mvw tf_lb, tf_i
-        jmp @ch
+        lda tf_j                        ; (26f-U : a formula cell "=result =formula" : the result alone on its line)
+        cmp #1
+        bne :+
+        lda tf_eq
+        beq :+
+        jmp @end
+:       jmp @ch
 @nsp:   lda tf_i                        ; too wide (and not the line's first character) : break
         cmp tf_s
         bne :+
@@ -2996,6 +3122,7 @@ tf_K0:  .byte 0
 tf_len: .word 0
 tf_in:  .word 0
 tf_bi:  .byte 0
+tf_eq:  .byte 0
 tf_j:   .byte 0
 tf_x:   .word 0
 tf_w:   .byte 0
