@@ -2119,6 +2119,86 @@ ts_lo2: .word 0
 ts_hi2: .word 0
 ts_dl:  .word 0
 ts_kk:  .byte 0
+; (26f-U : here for the room ; ocall) C = 1 if the selection's global anchor is in the window (26d sel_in_window)
+sel_in: lda anchor
+        and anchor+1
+        cmp #$FF
+        beq @y
+        ld24 agl
+        cp24 win_base
+        bcc @n
+        sb24 win_base
+        lda a24+2
+        bne @n
+        lda doclen
+        cmp a24
+        lda doclen+1
+        sbc a24+1
+        bcc @n
+@y:     sec
+        rts
+@n:     clc
+        rts
+; before a selection is deleted (delete_selection) : C = 1 and dl_lo, dl_hi when it may go - no table code in it, or
+; both its ends outside the tables (whole tables) ; else the message, C = 0. (A selection in one cell : its own code.)
+tbl_selok:
+        jsr sel_range
+        mvw r0, dl_lo                   ; any table code in it ?
+@f:     lda r0
+        cmp dl_hi
+        lda r0+1
+        sbc dl_hi+1
+        bcs @ok
+        jsr tget
+        cmp #TB_BORD
+        beq @t
+        cmp #TB_CELL
+        beq @t
+        incw r0
+        jmp @f
+@t:     mvw r0, dl_lo                   ; both ends : not inside a table
+        jsr ts_in
+        bcs @no
+        mvw r0, dl_hi
+        jsr ts_in
+        bcs @no
+@ok:    sec
+        rts
+@no:    lda #MSG_TSEL
+        ocall OV_DLG, dlg_show
+        clc
+        rts
+; C = 1 if r0 is inside a table : on a table line past its start, or at the start of a table line under another one
+ts_in:  jsr line_of
+        stx ts_l
+        lda r0
+        cmp LSL,x
+        bne @p
+        lda r0+1
+        cmp LSH,x
+        bne @p
+        dex                             ; at a line start : inside when both this line and the one above are table lines
+        cpx #$FF
+        beq @n
+        jsr ts_tbl
+        bne @n
+        ldx ts_l
+        cpx nlines
+        bcs @n
+        jsr ts_tbl
+        bne @n
+        sec
+        rts
+@p:     jsr ts_tbl                      ; past the start of a table line
+        bne @n
+        sec
+        rts
+@n:     clc
+        rts
+ts_tbl: jsr tb_isc                      ; Z = 1 : line X is a table line
+        beq :+
+        jsr tb_isb
+:       rts
 ; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
 tbl_ecmd:
         sta ts_a
@@ -2756,17 +2836,15 @@ tf_emit:
         lda #>NB
         adc tf_p+1
         sta rp_src+1
+        lda #2                          ; (all the pieces : one block in the journal, one undo)
+        sta jr_blk
 @ch:    lda tf_m+1                      ; this piece : min(m, 255)
         bne @255
         lda tf_m
         jmp :+
 @255:   lda #255
 :       sta rp_n
-        lda #2                          ; (one block in the journal)
-        sta jr_blk
         jsr replace
-        lda #0
-        sta jr_blk
         sec
         lda tf_m
         sbc rp_n
@@ -2792,7 +2870,9 @@ tf_emit:
         bcc @ch
         inc rp_src+1
         jmp @ch
-tf_cur: mvw cursor, tf_nc
+tf_cur: lda #0
+        sta jr_blk
+        mvw cursor, tf_nc
         jmp cursor_moved
 ; NB[tf_p] -> A ; NB[tf_i] -> A
 tf_nb:  lda tf_p

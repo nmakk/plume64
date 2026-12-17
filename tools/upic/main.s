@@ -982,6 +982,8 @@ insert_char:
         jsr tget
         cmp #13
         beq @ow
+        cmp #TB_BORD                    ; (26f-U : not a table code ; the markers above them : mk_dec)
+        bcs @ow
         jsr mk_dec
         bcs @ow
         incw rp_b
@@ -1067,36 +1069,17 @@ key_click:
 @x:     rts
 ; C = 0 if abandoned (a selection beyond the window goes through bdel, 26d)
 delete_selection:
-        jsr sel_in
+        ocall OV_TBL, sel_in
         bcs @in
         ocall OV_DOC2, bdel
         rts
-@in:    jsr sel_range
+@in:    ocall OV_TBL, tbl_selok         ; (26f-U : a selection cutting a table : refused ; else dl_lo, dl_hi)
+        bcc @r
         mvw dr_a, dl_lo
         mvw dr_b, dl_hi
         jsr delete_range
         sec
-        rts
-; C = 1 if the selection's global anchor is in the window (26d sel_in_window)
-sel_in: lda anchor
-        and anchor+1
-        cmp #$FF
-        beq @y
-        ld24 agl
-        cp24 win_base
-        bcc @n
-        sb24 win_base
-        lda a24+2
-        bne @n
-        lda doclen
-        cmp a24
-        lda doclen+1
-        sbc a24+1
-        bcc @n
-@y:     sec
-        rts
-@n:     clc
-        rts
+@r:     rts
 
 delete_before:
         jsr key_click

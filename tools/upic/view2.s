@@ -88,11 +88,11 @@ draw_view:
         sta r0+1
         jsr div10
         sta dv_a
-        lda r0
+        lda vp                          ; (div10 leaves the quotient in r0 : from vp again)
         clc
         adc #<(RR-1)
         sta r0
-        lda r0+1
+        lda vp+1
         adc #>(RR-1)
         sta r0+1
         jsr div10

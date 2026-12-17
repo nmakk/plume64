@@ -414,6 +414,7 @@ MSG_NOIMG = 135
 MSG_BADIMG = 144
 MSG_CELL  = 153
 MSG_TIMG  = 162
+MSG_TSEL  = 171
 dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
         .word st_undo, st_nundo, 0, 0
@@ -452,6 +453,8 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_tbl, st_tim, 0, 0
         .byte 0
+        .word st_tbl, st_ts1, st_ts2, 0
+        .byte 0
 st_img:   .byte "Insert image", 0
 st_ni1:   .byte "Images need a 16 MB REU.", 0
 st_bi1:   .byte "The picture cannot be read.", 0
@@ -461,7 +464,9 @@ st_tins:  .byte "Insert table", 0
 st_tc:    .byte "Columns:   3   (LEFT / RIGHT)", 0
 st_tr:    .byte "Rows:      2   (UP / DOWN)", 0
 st_th:    .byte "RETURN : insert", 0
-st_cfl:   .byte "Cell full (5 lines).", 0
+st_cfl:   .byte "Cell full (24 lines).", 0
+st_ts1:   .byte "Select whole tables,", 0
+st_ts2:   .byte "or text inside one cell.", 0
 st_tim:   .byte "No pictures in a table.", 0
 st_del:   .byte "Delete", 0
 st_bd1:   .byte "Too large to undo.", 0

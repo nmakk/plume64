@@ -61,9 +61,13 @@ style_g:
 
 copy_:  jsr has_selection
         bcs @g
-        clc
+@no:    clc
         rts
-@g:     jsr sel_g
+@g:     ocall OV_TBL, sel_in            ; (26f-U : a selection cutting a table : not copied either)
+        bcc @g2
+        ocall OV_TBL, tbl_selok
+        bcc @no
+@g2:    jsr sel_g
         ld24 cl_hi                      ; hi - lo <= c_cap
         sb24 cl_lo
         cp24 c_cap
@@ -177,7 +181,31 @@ paste_: lda cliplen
         ldy cursor+1
         jsr add24w
         st24 ugp
-        lda pa_pre
+        lda UBUF                        ; (26f-U : a table first, inside a paragraph : a CR before it)
+        cmp #TB_BORD
+        bne @nt
+        lda cursor
+        ora cursor+1
+        beq @nt
+        mvw r0, cursor
+        decw r0
+        jsr tget
+        cmp #13
+        beq @nt
+        lda #13
+        sta pa_t
+        mvw rp_a, cursor
+        mvw rp_b, cursor
+        lda #1
+        sta rp_n
+        ldw rp_src, pa_t
+        jsr replace
+        ld24 ugp
+        lda #1
+        ldy #0
+        jsr add24w
+        st24 ugp
+@nt:    lda pa_pre
         beq @np
         lda clip_st                     ; the clipboard's start style first
         jsr mko2::mark_of

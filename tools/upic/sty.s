@@ -107,7 +107,7 @@ apply_style_a:
         sta style
 @tz:    uidirty UI_TOOLS
         rts
-@sel:   ocall OV_ED, sel_in             ; (26d : a selection beyond the window is not restyled)
+@sel:   ocall OV_TBL, sel_in        ; (26d : a selection beyond the window is not restyled)
         bcs @si
         lda #MSG_BIGSEL
         ocall OV_DLG, dlg_show

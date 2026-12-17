@@ -22,6 +22,8 @@ run imgscroll imgscroll.py
 run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
 run tblsel  tblsel.py
+run tblfuzz1 tblfuzz.py 1 60
+run tblfuzz2 tblfuzz.py 2 60
 run tblbig tblbig.py
 run sbpage sbpage.py
 run imgedit imgview.py /tmp/imgview.png --edit
