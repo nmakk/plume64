@@ -70,15 +70,16 @@ ly = row_line(b'Sum')
 yf = 24 + (ly + 1) * 10 - w('vp')                   # the formula line under the result
 h = e.indices().copy()
 check('the formulas hidden (the cursor row too)', ram[L['tb_fr0']] == 255)
-click(X0 + 100 + 4, ly)                             # the '#' of B (Sum)
+click(X0 + 100 + 30, ly)                            # on the number of B (Sum)
 a1 = e.indices().copy()
-check('a click on # : that cell opened', ram[L['tb_fr0']] == ly and ram[L['tb_fcol']] == 1, (ram[L['tb_fr0']], ly, ram[L['tb_fcol']]))
+check('a click on its number : that cell opened', ram[L['tb_fr0']] == ly and ram[L['tb_fcol']] == 1, (ram[L['tb_fr0']], ly, ram[L['tb_fcol']]))
 check('... its formula drawn, the cell beside not', (h[yf:yf + 10, X0 + 100:X0 + 200] != a1[yf:yf + 10, X0 + 100:X0 + 200]).sum() > 30
       and (h[yf:yf + 10, X0 + 210:X0 + 300] != a1[yf:yf + 10, X0 + 210:X0 + 300]).sum() == 0)
 e.snapshot('/tmp/tblcalc2.png', 1)
 click(X0 + 100 + 40, ly)                            # inside the opened cell : kept
 check('a click inside the opened cell : still open', ram[L['tb_fr0']] == ly, (ram[L['tb_fr0']], ram[L['hc_r0']], ram[L['hc_c']], ram[L['hc_x']], w('hc_p'), w('cursor'), ram[L['tb_fcol']]))
 click(X0 + 20, row_line(b'Apple'))                  # elsewhere : closed
+check('a click in a cell without a formula : nothing opened', ram[L['tb_fr0']] == 255)
 check('a click elsewhere : closed, hidden again', ram[L['tb_fr0']] == 255 and (h[yf:yf + 10, X0 + 100:X0 + 200] != e.indices()[yf:yf + 10, X0 + 100:X0 + 200]).sum() == 0)
 print('failures:', fails)
 sys.exit(fails != 0)

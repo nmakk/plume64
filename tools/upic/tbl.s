@@ -1627,8 +1627,8 @@ tb_clip:
         ldx dl_L
         jsr tb_isc
         bne @y
-        jsr tb_hash                     ; (26f-U : a formula cell's '=' drawn as '#' ; its formula lines not drawn,
-        jsr tb_fhid                     ; but in the cell opened with its '#')
+        jsr tb_fhid                     ; (26f-U : a formula cell's lines under its result : not drawn, but in the cell
+                                        ; opened with a click)
         bcc @fs
         lda #0
         sta dl_w
@@ -1659,12 +1659,6 @@ tb_clip:
         rts
 ; (tbh_post, nothing typed) the cursor into another row : that row rewrapped - a loaded row's long cells ; a row
 ; already right : nothing written
-IC_FORM = 197                           ; the font's formula mark (mkfont.py)
-th_dx:  lda dl_x                        ; (the mark 1 pixel to the left : 1 pixel from the grid line)
-        bne :+
-        dec dl_x+1
-:       dec dl_x
-        rts
 ; Z = 1 : row X (its first line) and the cell tc_i are the cell opened with its '#'
 fh_op:  cpx tb_fr0
         bne :+
@@ -1725,29 +1719,6 @@ fh_i:   inc fh_a+1
         inc fh_a+2
 :       rts
         .segment "CODEH"
-; the glyph '=' first in a cell of its row's first line : drawn as '#' (the formula's mark : click it)
-tb_hash:
-        lda g_ch
-        cmp #'='
-        bne @x
-        ldx dl_L                        ; (the line above a content line : not the row's first)
-        dex
-        jsr tb_isc
-        beq @x
-        lda dl_tp                       ; the byte before : the cell's $BF
-        sec
-        sbc #1
-        sta @b+1
-        lda dl_tp+1
-        sbc #0
-        sta @b+2
-@b:     lda $FFFF
-        cmp #TB_CELL
-        bne @x
-        lda #IC_FORM
-        sta g_ch
-        jmp th_dx
-@x:     rts
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0
 tb_fcol: .byte 0
@@ -2399,29 +2370,33 @@ tbl_hclick:
         lda hc_c
         cmp tb_fcol
         beq @x
-@h:     ldx hc_x                        ; its '#' : the row's first line, the cell's '=' (past markers) at or just before r0
-        cpx hc_r0
-        bne @cl
-        incw hc_s
-@m:     mvw r0, hc_s
-        jsr tget
+@h:     ldx hc_r0                       ; a formula cell (its piece on the row's first line starts with '=') : opened
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta hc_k
+@p:     jsr tget                        ; to its $BF
+        incw r0
+        cmp #13
+        beq @cj
+        cmp #TB_CELL
+        bne @p
+        inc hc_k
+        lda hc_k
+        cmp hc_c
+        bne @p
+@m:     jsr tget                        ; its first character (past style markers)
         cmp #'='
-        beq @eq
+        beq @op
+        incw r0
         cmp #$20
-        bcc :+
+        bcc @m
         cmp #$C0
-        bcc @cl
-:       incw hc_s
-        jmp @m
-@eq:    lda hc_p                        ; r0 - its place : 0 or 1
-        sec
-        sbc hc_s
-        tax
-        lda hc_p+1
-        sbc hc_s+1
-        bne @cl
-        cpx #2
-        bcs @cl
+        bcs @m
+@cj:    jmp @cl
+@op:
         jsr tbl_rowout                  ; the old one closed, this one opened
         ldx hc_r0
         stx tb_fr0
@@ -2447,6 +2422,7 @@ hc_s:   .word 0
 hc_x:   .byte 0
 hc_r0:  .byte 0
 hc_c:   .byte 0
+hc_k:   .byte 0
 ; the old row (tb_fr0 .. tb_fr1) redrawn without its formulas ; tb_fr0 = $FF
 tbl_rowout:
         ldx tb_fr0
