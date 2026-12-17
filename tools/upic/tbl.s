@@ -2169,7 +2169,15 @@ tbl_selok:
         clc
         rts
 ; C = 1 if r0 is inside a table : on a table line past its start, or at the start of a table line under another one
-ts_in:  jsr line_of
+ts_in:  lda r0                          ; (the document's end : outside)
+        cmp doclen
+        bne :+
+        lda r0+1
+        cmp doclen+1
+        bne :+
+        clc
+        rts
+:       jsr line_of
         stx ts_l
         lda r0
         cmp LSL,x

@@ -4758,7 +4758,8 @@ static const unsigned char rpal[8][3] = {
 #pragma code-name (push, "OVERLAY1")
 #pragma rodata-name (push, "OVERLAY1")
 
-/* Unicode des codes internes 128 a 189 (voir font_map.txt). */
+/* Unicode des codes internes 128 a 189 (voir font_map.txt). (26f-U : resident, the room of OVERLAY1 : the RTF tables) */
+#pragma rodata-name (push, "RODATA")
 static const unsigned ucode[62] = {
     0xE0, 0xE2, 0xE4, 0xE7, 0xE9, 0xE8, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xF9, 0xFB, 0xFC,
     0xC0, 0xC2, 0xC7, 0xC9, 0xC8, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD9, 0xDB, 0xDC,
@@ -4766,6 +4767,7 @@ static const unsigned ucode[62] = {
     0xE1, 0xC1, 0xED, 0xCD, 0xF3, 0xD3, 0xFA, 0xDA, 0x151, 0x150, 0x171, 0x170, 0xD6, 0x2190,
     0x201E, 0x201D, 0x201C, 0x2018, 0x2019, 0x2013, 0x2014, 0x2022
 };
+#pragma rodata-name (pop)
 /* Windows-1252, octets 0x80 a 0x9F. */
 static const unsigned cp1252_hi[32] = {
     0x20AC, '?', ',', 'f', 0x201E, 0x2026, '+', '+', '^', '%', 'S', '<', 0x152, '?', 'Z', '?',
@@ -4805,6 +4807,39 @@ static void r_emit(unsigned char c)
     text[doclen++] = c;
 }
 
+#ifdef CMDMODE
+/* 26f-U : an RTF table (\trowd \cellx.. then \intbl cell text \cell .. \row) -> the Upic table : a border line
+   ($BE, $20 + n, $20 + the widths in 76 units, proportional to \cellx), each row one content line ($BF piece $BF ..)
+   then a border line ; the Upic rewraps a row when it is edited. */
+static unsigned char rtn, rtc, rto, rtin, rtb, rtp;
+static void t_bord(void)                        /* (equal widths : 76 / n, the last the rest) */
+{
+    unsigned char i, n = rtn ? rtn : 1;
+    r_emit(0xBE);
+    r_emit(0x20 + n);
+    for (i = 1; i < n; ++i) r_emit(0x20 + 76 / n);
+    r_emit(0x20 + 76 - (n - 1) * (76 / n));
+    r_emit(CR);
+}
+static void t_open(void)
+{
+    if (rtb != 2 || rtn != rtp) {               /* a new table (another column count : an empty line between) */
+        if (rtb == 2 || !rnewp) r_emit(CR);
+        t_bord();
+        rtp = rtn;
+    }
+    r_emit(0xBF);
+    rto = 1; rtc = 0; rnewp = 0; rtb = 1;
+}
+static void t_cell(unsigned char e)             /* \cell (e = 0) ; \row (e = 1) : the missing cells, the CR, a border */
+{
+    if (!rto) t_open();
+    do {
+        if (rtc + 1 < rtn) { r_emit(0xBF); ++rtc; }
+    } while (e && rtc + 1 < rtn);
+    if (e) { r_emit(CR); t_bord(); rto = 0; rtb = 2; rnewp = 1; }
+}
+#endif
 /* Un caractere visible : saute les caracteres de repli apres \u, ignore les
    groupes de destination, insere les marqueurs de style. */
 static void r_put(unsigned char c)
@@ -4812,6 +4847,11 @@ static void r_put(unsigned char c)
     unsigned char w;
     if (rskip) { --rskip; return; }
     if (rcur & 8) return;
+#ifdef CMDMODE
+    if (rtin && !rto) t_open();                 /* (a table cell's text : its row first) */
+    if (rto && c == CR) c = ' ';                /* (a paragraph in a cell : a space) */
+    if (rtb == 2 && !rtin) rtb = 0;
+#endif
     if (rnewp) { rnewp = 0; if (ral) r_emit(ral == 1 ? AL_C : ral == 2 ? AL_R : AL_J); }
     w = rhl ? (unsigned char)(0xC0 | (rcur & 1) | ((rhl - 1) << 3)) : (unsigned char)((rcur & 7) | (rcol ? 0x40 | ((rcol - 1) << 3) : 0));     /* kiemeles = RVS a kiemeles szinevel */
     if (w != remit) {
@@ -4859,10 +4899,14 @@ static void r_pic(void)
 }
 #endif
 
+static const char r_kw[] = "b\0i\0ul\0ulnone\0plain\0ql\0pard\0qc\0qr\0qj\0cf\0cb\0highlig\0red\0green\0blue\0par\0line\0tab\0u\0uc\0ansicpg\0"
+    "endash\0emdash\0bullet\0lquote\0rquote\0ldblquo\0rdblquo\0trowd\0cellx\0cell\0row\0intbl\0";
+static const unsigned r_kwu[7] = { 0x2013, 0x2014, 0x2022, 0x2018, 0x2019, 0x201C, 0x201D };
 static void r_word(void)
 {
     const char *k = r_skip, *e;
     char *w = (char *)rword;
+    unsigned char i;
     w[rlen] = 0;
     if (rfirst) {                               /* premier mot du groupe : destination a ignorer ? */
         rfirst = 0;
@@ -4875,32 +4919,41 @@ static void r_word(void)
             if (!strncmp(w, k, (unsigned)(e - k))) { rcur |= 8; if (*k == 'c') { rctbl = rdepth; rcn = 0; rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; } return; }
         }
     }
-    if (!strcmp(w, "b")) r_style(BOLD);
-    else if (!strcmp(w, "i")) r_style(ITALIC);
-    else if (!strcmp(w, "ul")) r_style(UNDERLINE);
-    else if (!strcmp(w, "ulnone")) rcur &= ~UNDERLINE;
-    else if (!strcmp(w, "plain")) { rcur &= 8; rcol = rhl = 0; }
-    else if (!strcmp(w, "ql") || !strcmp(w, "pard")) ral = 0;
-    else if (!strcmp(w, "qc")) ral = 1;
-    else if (!strcmp(w, "qr")) ral = 2;
-    else if (!strcmp(w, "qj")) ral = 3;
-    else if (!strcmp(w, "cf")) rcol = rnum < rcn ? rctab[rnum] : 0;
-    else if (!strcmp(w, "cb") || !strcmp(w, "highlig")) rhl = rnum < rcn ? rctab[rnum] : 0;
-    else if (!strcmp(w, "red")) { rrgb[0] = (unsigned char)rnum; rseen = 1; }
-    else if (!strcmp(w, "green")) { rrgb[1] = (unsigned char)rnum; rseen = 1; }
-    else if (!strcmp(w, "blue")) { rrgb[2] = (unsigned char)rnum; rseen = 1; }
-    else if (!strcmp(w, "par") || !strcmp(w, "line")) r_put(CR);
-    else if (!strcmp(w, "tab")) r_tab();
-    else if (!strcmp(w, "u")) { r_uni(rneg ? 0 - rnum : rnum); rskip = ruc; }
-    else if (!strcmp(w, "uc")) ruc = (unsigned char)rnum;
-    else if (!strcmp(w, "ansicpg")) rcp = rnum;
-    else if (!strcmp(w, "endash")) r_uni(0x2013);
-    else if (!strcmp(w, "emdash")) r_uni(0x2014);
-    else if (!strcmp(w, "bullet")) r_uni(0x2022);
-    else if (!strcmp(w, "lquote")) r_uni(0x2018);
-    else if (!strcmp(w, "rquote")) r_uni(0x2019);
-    else if (!strcmp(w, "ldblquo")) r_uni(0x201C);               /* a szo 7 beture vagott (rword[8]) */
-    else if (!strcmp(w, "rdblquo")) r_uni(0x201D);
+    for (k = r_kw, i = 0; *k; k += strlen(k) + 1, ++i) if (!strcmp(w, k)) break;
+    switch (i) {
+    case 0: r_style(BOLD); break;
+    case 1: r_style(ITALIC); break;
+    case 2: r_style(UNDERLINE); break;
+    case 3: rcur &= ~UNDERLINE; break;
+    case 4: rcur &= 8; rcol = rhl = 0; break;
+    case 5: ral = 0; break;
+    case 6: ral = 0;
+#ifdef CMDMODE
+        rtin = 0;
+#endif
+        break;
+    case 7: ral = 1; break;
+    case 8: ral = 2; break;
+    case 9: ral = 3; break;
+    case 10: rcol = rnum < rcn ? rctab[rnum] : 0; break;
+    case 11: case 12: rhl = rnum < rcn ? rctab[rnum] : 0; break;
+    case 13: rrgb[0] = (unsigned char)rnum; rseen = 1; break;
+    case 14: rrgb[1] = (unsigned char)rnum; rseen = 1; break;
+    case 15: rrgb[2] = (unsigned char)rnum; rseen = 1; break;
+    case 16: case 17: r_put(CR); break;
+    case 18: r_tab(); break;
+    case 19: r_uni(rneg ? 0 - rnum : rnum); rskip = ruc; break;
+    case 20: ruc = (unsigned char)rnum; break;
+    case 21: rcp = rnum; break;
+    case 22: case 23: case 24: case 25: case 26: case 27: case 28: r_uni(r_kwu[i - 22]); break;
+#ifdef CMDMODE
+    case 29: rtn = 0; break;                                    /* \trowd : a row's cells follow (\cellx) */
+    case 30: if (rtn < 10) ++rtn; break;
+    case 31: t_cell(0); break;
+    case 32: t_cell(1); break;
+    case 33: rtin = 1; break;
+#endif
+    }
 }
 
 /* A szintabla egy bejegyzese (egy ';'-ig) : a legkozelebbi CTRL+1..8 szin (0 : automatikus) */
@@ -5104,6 +5157,7 @@ static void load_rtf_a(void)
     rcur = remit = rdepth = rfirst = rst = rskip = rfull = rhex = rneg = rcol = rhl = rctbl = rcn = rseen = ral = 0;
 #ifdef CMDMODE
     rpic = rnop = 0;
+    rtn = rto = rtin = rtb = rtp = 0;
     img_clear();                                /* a new document : the image slots from the first */
 #endif
     rnewp = 1;
