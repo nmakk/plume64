@@ -12,7 +12,7 @@ python3 - <<'PY'
 import re
 s = open('upic.cfg').read()
 s = re.sub(r'(OV_\w+:\s*load = )STASH(, run = OVR(\d+))', lambda m: m.group(1) + 'OVF' + m.group(3) + m.group(2), s)
-mem = ''.join('    OVF%d:   start = $C000, size = $1000, file = "upic.ovl", fill = yes;\n' % i for i in range(14))
+mem = ''.join('    OVF%d:   start = $C000, size = $1000, file = "upic.ovl", fill = yes;\n' % i for i in range(15))
 s = s.replace('MEMORY {\n', 'MEMORY {\n' + mem, 1)
 open('upic-crt.cfg', 'w').write(s)
 PY

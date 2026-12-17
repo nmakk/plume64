@@ -316,7 +316,7 @@ handle_pet:
         cmp #$13
         bne @k8
         jsr clear_selection
-        ocall OV_MS, home_end           ; (26f-U : in OV_TBL, the table's cells)
+        ocall OV_TBL, home_end           ; (26f-U : in OV_TBL, the table's cells)
         jmp cursor_moved
 @k8:    cmp #3                          ; RUN/STOP (not CTRL+C) : the menu bar, File first
         bne @k8a
@@ -522,7 +522,7 @@ restore_key:
         and #1
 ; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
 edit_cmd:
-        ocall OV_MS, tbl_ecmd           ; (26f-U : in a table : paste, copy, cut of a cell ; C = 1 : done)
+        ocall OV_TBL, tbl_ecmd           ; (26f-U : in a table : paste, copy, cut of a cell ; C = 1 : done)
         bcc @np
         rts
 @np:    asl
@@ -752,7 +752,7 @@ selmove:
         ldy anchor+1
         jsr add24w
         st24 agl
-@sa:    ocall OV_MS, tbl_sclk           ; (26f-U : a selection in a table cell stays in it)
+@sa:    ocall OV_TBL, tbl_sclk           ; (26f-U : a selection in a table cell stays in it)
         mvw r0, sm_oc                   ; only the lines between the old and the new cursor change
         jsr line_of                     ; (the anchor moves only when the cursor crosses it)
         stx sl_a

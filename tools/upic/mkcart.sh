@@ -33,7 +33,7 @@ UOPT="-D CRT $*" ./build.sh >/dev/null
 PAGES=$(python3 -c "import os;print((os.path.getsize('upic.prg')-2+255)//256)")
 python3 - <<PY
 o = open("upic.ovl", "rb").read()                 # 26f-U : the overlays, 2 a bank, banks 23..29
-assert len(o) == 14 * 4096, len(o)
+assert len(o) == 15 * 4096, len(o)
 for k in range(0, len(o), 0x2000):
     open("$ROOT/build/cls/ov%d.bin" % (k // 0x2000), "wb").write(o[k:k + 0x2000])
 PY
@@ -43,7 +43,7 @@ ld65 -C $ROOT/crt-md.cfg -o $ROOT/build/crt-upic.bin $ROOT/build/crt-upic.o
 EXTRA=""
 i=0
 for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); done
-for i in 0 1 2 3 4 5 6; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
+for i in 0 1 2 3 4 5 6 7; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
 for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
 cat fsmall.bin fnormal.bin > $ROOT/build/ufonts.bin
 python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26E-U HU" md \

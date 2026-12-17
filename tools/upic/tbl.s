@@ -296,7 +296,7 @@ tbh_post:
         beq @x
         lda #0
         sta tb_dirty
-        ocall OV_TBL, tbl_fix
+        ocall OV_FIX, tbl_fix
 @x:     rts
 tb_dirty: .byte 0
 tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
@@ -710,9 +710,9 @@ tk_sel: lda #0
         sta tk_ds
         jsr has_selection
         bcc @x
-        ocall OV_MS, tbl_selc
+        jsr tbl_selc
         bmi @lin
-        ocall OV_MS, tbl_seldel
+        jsr tbl_seldel
         inc tk_ds
         clc
         rts
@@ -811,741 +811,9 @@ tk_bf:  decw r0
         bne tk_bf
         rts
 
-; ---------------- the row of the cursor rewrapped (after a key that changed it) ----------------
-TFB     = 400                           ; the cells' text, the new row : at most so many bytes
-tbl_fix:
-        jsr tb_curt
-        beq :+
-        rts
-:       stx tf_r0                       ; the row : its content lines tf_r0 .. tf_r1
-@up:    ldx tf_r0
-        dex
-        cpx #$FF
-        beq @dn
-        jsr tb_isc
-        bne @dn
-        stx tf_r0
-        jmp @up
-@dn:    ldx tf_r0
-        stx tf_r1
-@d1:    ldx tf_r1
-        inx
-        jsr tb_isc
-        bne @rg
-        stx tf_r1
-        jmp @d1
-@rg:    ldx tf_r0
-        jsr tbl_geom
-        lda #0                          ; the cells' texts : cell c of every line, one after the other
-        sta tf_len
-        sta tf_len+1
-        lda #$FF
-        sta tf_cc
-        sta tf_c
-@cel:   inc tf_c
-        lda tf_c
-        cmp tc_n
-        bcc :+
-        jmp @wrap
-:       tax
-        lda tf_len
-        sta tf_csl,x
-        lda tf_len+1
-        sta tf_csh,x
-        lda tf_r0
-        sta tf_l
-@ln:    ldx tf_l                        ; the piece of cell tf_c on line tf_l
-        lda LSL,x
-        sta r0
-        lda LSH,x
-        sta r0+1
-        lda #$FF
-        sta tf_k
-@bf:    jsr tget
-        cmp #13
-        bne :+
-        jmp @pn
-:
-        cmp #TB_CELL
-        bne :+
-        inc tf_k
-        lda tf_k
-        cmp tf_c
-        beq @pc
-:       incw r0
-        jmp @bf
-@pc:    incw r0                         ; r0 : the piece's start
-        lda cursor                      ; the cursor in it ?
-        cmp r0
-        lda cursor+1
-        sbc r0+1
-        bcc @cp
-        lda tf_cc
-        bpl @cp
-        mvw tf_ps, r0
-@cp:    jsr tget
-        cmp #13
-        beq @pe
-        cmp #TB_CELL
-        beq @pe
-        ldx tf_len+1                    ; (full : leave the row as it is)
-        cpx #>TFB
-        bcc :+
-        ldx tf_len
-        cpx #<TFB
-        bcc :+
-        rts
-:       ldy tf_len
-        pha
-        lda #<CTB
-        clc
-        adc tf_len+1
-        sta p1+1
-        pla
-        jsr tf_put
-        incw r0
-        jmp @cp
-@pe:    lda tf_cc                       ; the cursor at the piece's end or inside : cell, offset
-        bpl @pn
-        lda cursor
-        cmp r0
-        lda cursor+1
-        sbc r0+1
-        bcs @pn0
-        lda cursor                      ; (before the piece's start : not this one)
-        cmp tf_ps
-        lda cursor+1
-        sbc tf_ps+1
-        bcc @pn
-        jmp @in
-@pn0:   lda cursor                      ; cursor <= r0 (the end) and >= the start
-        cmp r0
-        bne @pn
-        lda cursor+1
-        cmp r0+1
-        bne @pn
-        lda cursor
-        cmp tf_ps
-        lda cursor+1
-        sbc tf_ps+1
-        bcc @pn
-@in:    lda tf_c                        ; offset = len - (r0 - cursor)
-        sta tf_cc
-        sec
-        lda r0
-        sbc cursor
-        sta tf_ct
-        lda r0+1
-        sbc cursor+1
-        sta tf_ct+1
-        sec
-        lda tf_len
-        sbc tf_ct
-        sta tf_ct
-        lda tf_len+1
-        sbc tf_ct+1
-        sta tf_ct+1
-@pn:    lda #$FF                        ; (the next line's piece : a fresh start)
-        sta tf_ps+1
-        inc tf_l
-        lda tf_l
-        cmp tf_r1
-        beq :+
-        bcs @ce
-:       jmp @ln
-@ce:    ldx tf_c
-        lda tf_len
-        sta tf_cel,x
-        lda tf_len+1
-        sta tf_ceh,x
-        jmp @cel
-@wrap:  lda #1                          ; each cell's lines : greedy, the spaces at the line's end
-        sta tf_K
-        lda #0
-        sta tf_c
-@wc:    jsr tf_wrapc
-        ldx tf_c
-        lda tf_kc,x
-        cmp tf_K
-        bcc :+
-        sta tf_K
-:       inc tf_c
-        lda tf_c
-        cmp tc_n
-        bne @wc
-        lda tf_r1                       ; more than 5 lines (and more than before) : the cell is full
-        sec
-        sbc tf_r0
-        clc
-        adc #1
-        sta tf_K0
-        lda tb_ins                      ; (not typed or pasted - a column added, a row loaded : any height)
-        beq @emit
-        lda tf_K
-        cmp #6
-        bcc @emit
-        cmp tf_K0
-        beq @emit
-        bcc @emit
-        jmp tf_full
-@emit:  jmp tf_emit
-
-; A -> CTB + tf_len (p1 high set by the caller), tf_len + 1
-tf_put: ldy #0
-        pha
-        lda #<CTB
-        clc
-        adc tf_len
-        sta p1
-        lda #>CTB
-        adc tf_len+1
-        sta p1+1
-        pla
-        sta (p1),y
-        inc tf_len
-        bne :+
-        inc tf_len+1
-:       rts
-
-; the lines of cell tf_c : tf_kc (1..9), breaks tf_bk (offsets in CTB, lo / hi), index tf_c * 10 + j
-tf_wrapc:
-        ldx tf_c
-        lda #0                          ; inner width = 4 w - 6 (16 bit)
-        sta tf_in+1
-        lda tc_wd,x
-        asl a
-        rol tf_in+1
-        asl a
-        rol tf_in+1
-        sec
-        sbc #6
-        sta tf_in
-        bcs :+
-        dec tf_in+1
-:
-        lda tf_c
-        asl a
-        sta tf_bi
-        asl a
-        asl a
-        clc
-        adc tf_bi
-        sta tf_bi                       ; c * 10
-        lda tf_csl,x
-        sta tf_s
-        lda tf_csh,x
-        sta tf_s+1
-        lda tf_cel,x
-        sta tf_e
-        lda tf_ceh,x
-        sta tf_e+1
-        lda #0
-        sta tf_j
-        ldy tf_bi                       ; the first break : the start
-        lda tf_s
-        sta tf_bkl,y
-        lda tf_s+1
-        sta tf_bkh,y
-@line:  inc tf_j
-        lda tf_j
-        cmp #9                          ; (the 9th line : all the rest - the breaks have 10 places a cell)
-        bcc :+
-        lda tf_bi
-        clc
-        adc #9
-        tay
-        lda tf_e
-        sta tf_bkl,y
-        lda tf_e+1
-        sta tf_bkh,y
-        jmp @done
-:
-        lda #0
-        sta tf_x
-        sta tf_x+1
-        lda #$FF
-        sta tf_lb+1
-        mvw tf_i, tf_s
-@ch:    lda tf_i                        ; i < e ?
-        cmp tf_e
-        lda tf_i+1
-        sbc tf_e+1
-        bcc :+
-        jmp @end
-:
-        jsr tf_get
-        sta tf_ch
-        jsr mk_dec
-        bcs @nx
-        lda tf_ch
-        cmp #32
-        bcc @nx
-        ldx #0
-        jsr cwidth
-        sta tf_w
-        lda tf_ch
-        cmp #' '
-        bne @nsp
-        jsr tf_addw                     ; a space : on this line, a break after it
-        incw tf_i
-        mvw tf_lb, tf_i
-        jmp @ch
-@nsp:   lda tf_i                        ; too wide (and not the line's first character) : break
-        cmp tf_s
-        bne :+
-        lda tf_i+1
-        cmp tf_s+1
-        beq @fit
-:       lda tf_x                        ; x + w > inner : break
-        clc
-        adc tf_w
-        tax
-        lda tf_x+1
-        adc #0
-        cmp tf_in+1
-        bcc @fit
-        bne @brk
-        cpx tf_in
-        beq @fit
-        bcs @brk
-@fit:   jsr tf_addw
-@nx:    incw tf_i
-        jmp @ch
-@brk:   lda tf_lb+1                     ; after the last space, else here
-        cmp #$FF
-        beq @end
-        mvw tf_i, tf_lb
-@end:   ldy tf_bi
-        tya
-        clc
-        adc tf_j
-        tay
-        lda tf_i
-        sta tf_bkl,y
-        lda tf_i+1
-        sta tf_bkh,y
-        mvw tf_s, tf_i
-        lda tf_s                        ; more text : another line
-        cmp tf_e
-        lda tf_s+1
-        sbc tf_e+1
-        bcs @done
-        jmp @line
-@done:  ldx tf_c
-        lda tf_j
-        sta tf_kc,x
-        rts
-tf_addw:
-        lda tf_x
-        clc
-        adc tf_w
-        sta tf_x
-        bcc :+
-        inc tf_x+1
-:       rts
-; CTB[tf_i] -> A
-tf_get: lda #<CTB
-        clc
-        adc tf_i
-        sta p1
-        lda #>CTB
-        adc tf_i+1
-        sta p1+1
-        ldy #0
-        lda (p1),y
-        rts
-
-; the new row into NB : tf_K lines, each : n x ($BF + the piece) + CR ; the new cursor ; then the changed middle replaced
-tf_emit:
-        lda #0
-        sta tf_n
-        sta tf_n+1
-        lda #$FF
-        sta tf_nc+1
-        lda #0
-        sta tf_j
-@ln:    lda #0
-        sta tf_c
-@cl:    lda #TB_CELL
-        jsr tf_out
-        lda tf_c                        ; this cell's line j : [bk(j), bk(j+1)) if j < k
-        asl a
-        sta tf_bi
-        asl a
-        asl a
-        clc
-        adc tf_bi
-        clc
-        adc tf_j
-        tay
-        ldx tf_c
-        lda tf_j
-        cmp tf_kc,x
-        bcc :+
-        jmp @nc
-:
-        lda tf_bkl,y
-        sta tf_i
-        lda tf_bkh,y
-        sta tf_i+1
-        lda tf_bkl+1,y
-        sta tf_e
-        lda tf_bkh+1,y
-        sta tf_e+1
-        lda tf_c                        ; the cursor's cell : here if bk(j) <= t < bk(j+1), or t = bk(j+1) on its last line
-        cmp tf_cc
-        bne @cp
-        lda tf_ct
-        cmp tf_i
-        lda tf_ct+1
-        sbc tf_i+1
-        bcc @cp
-        lda tf_ct
-        cmp tf_e
-        lda tf_ct+1
-        sbc tf_e+1
-        bcc @hit
-        lda tf_ct
-        cmp tf_e
-        bne @cp
-        lda tf_ct+1
-        cmp tf_e+1
-        bne @cp
-        ldx tf_c
-        lda tf_j
-        clc
-        adc #1
-        cmp tf_kc,x
-        bne @cp
-@hit:   lda tf_ct                       ; new cursor = n + (t - bk(j))
-        sec
-        sbc tf_i
-        sta tf_nc
-        lda tf_ct+1
-        sbc tf_i+1
-        sta tf_nc+1
-        clc
-        lda tf_nc
-        adc tf_n
-        sta tf_nc
-        lda tf_nc+1
-        adc tf_n+1
-        sta tf_nc+1
-@cp:    lda tf_i
-        cmp tf_e
-        lda tf_i+1
-        sbc tf_e+1
-        bcs @nc
-        jsr tf_get
-        jsr tf_out
-        incw tf_i
-        jmp @cp
-@nc:    inc tf_c
-        lda tf_c
-        cmp tc_n
-        beq :+
-        jmp @cl
-:
-        lda #13
-        jsr tf_out
-        inc tf_j
-        lda tf_j
-        cmp tf_K
-        beq :+
-        jmp @ln
-:
-        ; the old row : [A, B)
-        ldx tf_r0
-        lda LSL,x
-        sta tf_A
-        lda LSH,x
-        sta tf_A+1
-        ldx tf_r1
-        inx
-        lda LSL,x
-        sta tf_B
-        lda LSH,x
-        sta tf_B+1
-        cpx nlines
-        bcc :+
-        mvw tf_B, doclen
-:       lda tf_nc+1                     ; the new cursor (none found : the old one)
-        cmp #$FF
-        bne :+
-        sec
-        lda cursor
-        sbc tf_A
-        sta tf_nc
-        lda cursor+1
-        sbc tf_A+1
-        sta tf_nc+1
-:       clc
-        lda tf_nc
-        adc tf_A
-        sta tf_nc
-        lda tf_nc+1
-        adc tf_A+1
-        sta tf_nc+1
-        ; the common start and end
-        sec                             ; old length
-        lda tf_B
-        sbc tf_A
-        sta tf_ol
-        lda tf_B+1
-        sbc tf_A+1
-        sta tf_ol+1
-        lda #0
-        sta tf_p
-        sta tf_p+1
-@pre:   lda tf_p                        ; p < min(n, old) and new[p] == old[p]
-        cmp tf_n
-        lda tf_p+1
-        sbc tf_n+1
-        bcs @pd
-        lda tf_p
-        cmp tf_ol
-        lda tf_p+1
-        sbc tf_ol+1
-        bcs @pd
-        jsr tf_nb
-        sta tf_ch
-        clc
-        lda tf_A
-        adc tf_p
-        sta r0
-        lda tf_A+1
-        adc tf_p+1
-        sta r0+1
-        jsr tget
-        cmp tf_ch
-        bne @pd
-        incw tf_p
-        jmp @pre
-@pd:    lda tf_p                        ; the same text : only the cursor
-        cmp tf_n
-        bne @suf
-        lda tf_p+1
-        cmp tf_n+1
-        bne @suf
-        lda tf_p
-        cmp tf_ol
-        bne @suf
-        lda tf_p+1
-        cmp tf_ol+1
-        bne @suf
-        jmp tf_cur
-@suf:   lda #0                          ; s : new[n-1-s] == old[ol-1-s], p + s < min(n, old)
-        sta tf_s
-        sta tf_s+1
-@sl:    clc
-        lda tf_p
-        adc tf_s
-        sta tf_i
-        lda tf_p+1
-        adc tf_s+1
-        sta tf_i+1
-        lda tf_i
-        cmp tf_n
-        lda tf_i+1
-        sbc tf_n+1
-        bcs @sd
-        lda tf_i
-        cmp tf_ol
-        lda tf_i+1
-        sbc tf_ol+1
-        bcs @sd
-        sec                             ; new[n - 1 - s]
-        lda tf_n
-        sbc tf_s
-        sta tf_i
-        lda tf_n+1
-        sbc tf_s+1
-        sta tf_i+1
-        decw tf_i
-        lda tf_i
-        ldx tf_i+1
-        sta tf_e
-        stx tf_e+1
-        jsr tf_nbi
-        sta tf_ch
-        sec                             ; old[ol - 1 - s]
-        lda tf_B
-        sbc tf_s
-        sta r0
-        lda tf_B+1
-        sbc tf_s+1
-        sta r0+1
-        decw r0
-        jsr tget
-        cmp tf_ch
-        bne @sd
-        incw tf_s
-        jmp @sl
-@sd:    clc                             ; replace [A + p, B - s) by new[p, n - s), 255 bytes at a time
-        lda tf_A
-        adc tf_p
-        sta rp_a
-        lda tf_A+1
-        adc tf_p+1
-        sta rp_a+1
-        sec
-        lda tf_B
-        sbc tf_s
-        sta rp_b
-        lda tf_B+1
-        sbc tf_s+1
-        sta rp_b+1
-        sec                             ; m = n - s - p
-        lda tf_n
-        sbc tf_s
-        sta tf_m
-        lda tf_n+1
-        sbc tf_s+1
-        sta tf_m+1
-        sec
-        lda tf_m
-        sbc tf_p
-        sta tf_m
-        lda tf_m+1
-        sbc tf_p+1
-        sta tf_m+1
-        lda #<NB
-        clc
-        adc tf_p
-        sta rp_src
-        lda #>NB
-        adc tf_p+1
-        sta rp_src+1
-@ch:    lda tf_m+1                      ; this piece : min(m, 255)
-        bne @255
-        lda tf_m
-        jmp :+
-@255:   lda #255
-:       sta rp_n
-        lda #2                          ; (one block in the journal)
-        sta jr_blk
-        jsr replace
-        lda #0
-        sta jr_blk
-        sec
-        lda tf_m
-        sbc rp_n
-        sta tf_m
-        lda tf_m+1
-        sbc #0
-        sta tf_m+1
-        ora tf_m
-        beq tf_cur
-        clc                             ; the next piece : inserted after this one
-        lda rp_a
-        adc rp_n
-        sta rp_a
-        sta rp_b
-        lda rp_a+1
-        adc #0
-        sta rp_a+1
-        sta rp_b+1
-        clc
-        lda rp_src
-        adc rp_n
-        sta rp_src
-        bcc @ch
-        inc rp_src+1
-        jmp @ch
-tf_cur: mvw cursor, tf_nc
-        jmp cursor_moved
-; NB[tf_p] -> A ; NB[tf_i] -> A
-tf_nb:  lda tf_p
-        ldx tf_p+1
-        jmp :+
-tf_nbi: lda tf_i
-        ldx tf_i+1
-:       clc
-        adc #<NB
-        sta p1
-        txa
-        adc #>NB
-        sta p1+1
-        ldy #0
-        lda (p1),y
-        rts
-; A -> NB + tf_n
-tf_out: pha
-        lda #<NB
-        clc
-        adc tf_n
-        sta p1
-        lda #>NB
-        adc tf_n+1
-        sta p1+1
-        pla
-        ldy #0
-        sta (p1),y
-        incw tf_n
-        rts
-; the cell would need a 6th line : the typed character goes, "Cell full"
-tf_full:
-        lda tb_ins                      ; (a deletion never fills a cell)
-        beq @x
-        mvw rp_b, cursor
-        sec
-        lda cursor
-        sbc tb_ins
-        sta rp_a
-        sta cursor
-        lda cursor+1
-        sbc #0
-        sta rp_a+1
-        sta cursor+1
-        lda #0
-        sta rp_n
-        sta tb_ins
-        jsr replace
-        jsr cursor_moved
-        lda #MSG_CELL
-        ocall OV_DLG, dlg_show
-@x:     rts
-
 tk_k:   .byte 0
 tk_ds:  .byte 0
 tk_a:   .word 0
-tf_r0:  .byte 0
-tf_r1:  .byte 0
-tf_c:   .byte 0
-tf_cc:  .byte 0                         ; the cursor's cell, its offset in the cell's text
-tf_ct:  .word 0
-tf_ps:  .word 0
-tf_l:   .byte 0
-tf_k:   .byte 0
-tf_K:   .byte 0
-tf_K0:  .byte 0
-tf_len: .word 0
-tf_in:  .word 0
-tf_bi:  .byte 0
-tf_j:   .byte 0
-tf_x:   .word 0
-tf_w:   .byte 0
-tf_ch:  .byte 0
-tf_s:   .word 0
-tf_e:   .word 0
-tf_i:   .word 0
-tf_lb:  .word 0
-tf_n:   .word 0
-tf_nc:  .word 0
-tf_A:   .word 0
-tf_B:   .word 0
-tf_ol:  .word 0
-tf_p:   .word 0
-tf_m:   .word 0
-tf_csl: .res 10
-tf_csh: .res 10
-tf_cel: .res 10
-tf_ceh: .res 10
-tf_kc:  .res 10
-tf_bkl: .res 100
-tf_bkh: .res 100
-CTB:    .res TFB
-NB:     .res TFB+16
 
 tu_x:   .word 0
 tu_a:   .word 0
@@ -2132,7 +1400,7 @@ tc_c1:  mvw r0, cursor                  ; the cursor's cell (its index), its row
         sta cursor+1
         lda #0
         sta tb_ins
-        ocall OV_TBL, tbl_fix
+        ocall OV_FIX, tbl_fix
         mvw r0, cursor                  ; to the row's border below
         jsr line_of
 @rb:    inx
@@ -2293,7 +1561,7 @@ tbl_paste:
         sta cursor
         bcc :+
         inc cursor+1
-:       ocall OV_TBL, tbl_fix
+:       ocall OV_FIX, tbl_fix
         jsr cursor_moved
 @x:     rts
 
@@ -2382,7 +1650,7 @@ tb_sk:  .res 4
 ; ======================================================================================
 ; OV_MS : a selection inside a table cell (26f-U) : the anchor's cell is the only one ; its pieces in the row's lines
 ; ======================================================================================
-        .segment "OV_MS"
+        .segment "OV_IMG"               ; (OV_TBL)
 ; -> A = tb_scol : the column of the anchor's cell, or $FF (N = 1) ; tb_sk set (the drawing uses it) ; r0 kept
 tbl_selc:
         mvw tb_sk, anchor
@@ -2553,6 +1821,8 @@ tbl_seldel:
         mvw r0, anchor
         jsr line_of
         jsr ts_row
+        lda #2                          ; (one undo step)
+        sta jr_blk
         ldx ts_r1
 @ln:    stx ts_l
         jsr ts_pc                       ; [max(s, lo), min(e, hi))
@@ -2583,11 +1853,13 @@ tbl_seldel:
         beq @dn
         dex
         jmp @ln
-@dn:    mvw cursor, ts_lo
+@dn:    lda #0
+        sta jr_blk
+        mvw cursor, ts_lo
         jsr clear_selection
         lda #0
         sta tb_ins
-        ocall OV_TBL, tbl_fix
+        ocall OV_FIX, tbl_fix
         rts
 
 ; Copy (3) / Cut (2) of a cell selection : its column's bytes in [lo, hi) to the clipboard (cut : then deleted)
@@ -2757,6 +2029,96 @@ tbl_home:
         rts
 
 
+; the style of a cell selection (OV_STY) : piece A from the row's last line up, clipped to [r0, r1) -> r0, r1 ; C = 1 : no more
+tbl_pcn:
+        sta ts_k
+        mvw ts_lo, r0
+        mvw ts_hi, r1
+        jsr tbl_selc
+        bpl :+
+        jmp @no
+:       mvw r0, anchor
+        jsr line_of
+        jsr ts_row
+        lda ts_r1
+        sec
+        sbc ts_k
+        bcc @n2
+        cmp ts_r0
+        bcc @n2
+        tax
+        jsr ts_pc
+        lda ts_s                        ; s = max(s, lo), e = min(e, hi) (empty : s = e)
+        cmp ts_lo
+        lda ts_s+1
+        sbc ts_lo+1
+        bcs :+
+        mvw ts_s, ts_lo
+:       lda ts_hi
+        cmp ts_e
+        lda ts_hi+1
+        sbc ts_e+1
+        bcs :+
+        mvw ts_e, ts_hi
+:       lda ts_e
+        cmp ts_s
+        lda ts_e+1
+        sbc ts_s+1
+        bcs :+
+        mvw ts_e, ts_s
+:       mvw r0, ts_s
+        mvw r1, ts_e
+        clc
+        rts
+@no:
+@n2:    sec
+        rts
+; the style (OV_STY apply_style_a, its settings made) on a cell selection : piece by piece, the row's last line first ;
+; then the whole selection again
+tbl_sty:
+        mvw ts_lo2, dl_lo
+        mvw ts_hi2, dl_hi
+        mvw ts_dl, doclen
+        lda #2                          ; (one undo step : the pieces a block)
+        sta jr_blk
+        lda #0
+        sta ts_kk
+@pl:    mvw r0, ts_lo2
+        mvw r1, ts_hi2
+        lda ts_kk
+        jsr tbl_pcn
+        bcs @pd
+        inc ts_kk
+        lda r0                          ; (an empty piece : nothing)
+        cmp r1
+        bne :+
+        lda r0+1
+        cmp r1+1
+        beq @pl
+:       ocall OV_STY, as_gp             ; (r0, r1 : as_a, as_b)
+        jmp @pl
+@pd:    lda #0
+        sta jr_blk
+        mvw anchor, ts_lo2
+        lda ts_hi2
+        clc
+        adc doclen
+        tax
+        lda ts_hi2+1
+        adc doclen+1
+        tay
+        txa
+        sec
+        sbc ts_dl
+        sta cursor
+        tya
+        sbc ts_dl+1
+        sta cursor+1
+        jmp cursor_moved
+ts_lo2: .word 0
+ts_hi2: .word 0
+ts_dl:  .word 0
+ts_kk:  .byte 0
 ; Edit menu (A : 2 cut, 3 copy, 4 paste) in a table -> C = 1 : done here ; else A kept, C = 0
 tbl_ecmd:
         sta ts_a
@@ -2793,4 +2155,733 @@ ts_lo:  .word 0
 ts_hi:  .word 0
 ts_n:   .word 0
 ts_o:   .word 0
+        .segment "CODE"
+
+; ======================================================================================
+; OV_FIX (26f-U) : the row rewrap, its own overlay (room for long rows)
+; ======================================================================================
+        .segment "OV_FIX"
+; ---------------- the row of the cursor rewrapped (after a key that changed it) ----------------
+TFB     = 800                           ; the cells' text, the new row : at most so many bytes
+TFL     = 24                            ; a cell : at most so many lines (the last : the rest, clipped)
+tbl_fix:
+        jsr tb_curt
+        beq :+
+        rts
+:       stx tf_r0                       ; the row : its content lines tf_r0 .. tf_r1
+@up:    ldx tf_r0
+        dex
+        cpx #$FF
+        beq @dn
+        jsr tb_isc
+        bne @dn
+        stx tf_r0
+        jmp @up
+@dn:    ldx tf_r0
+        stx tf_r1
+@d1:    ldx tf_r1
+        inx
+        jsr tb_isc
+        bne @rg
+        stx tf_r1
+        jmp @d1
+@rg:    ldx tf_r0
+        jsr tbl_geom
+        lda #0                          ; the cells' texts : cell c of every line, one after the other
+        sta tf_len
+        sta tf_len+1
+        lda #$FF
+        sta tf_cc
+        sta tf_c
+@cel:   inc tf_c
+        lda tf_c
+        cmp tc_n
+        bcc :+
+        jmp @wrap
+:       tax
+        lda tf_len
+        sta tf_csl,x
+        lda tf_len+1
+        sta tf_csh,x
+        lda tf_r0
+        sta tf_l
+@ln:    ldx tf_l                        ; the piece of cell tf_c on line tf_l
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta tf_k
+@bf:    jsr tget
+        cmp #13
+        bne :+
+        jmp @pn
+:
+        cmp #TB_CELL
+        bne :+
+        inc tf_k
+        lda tf_k
+        cmp tf_c
+        beq @pc
+:       incw r0
+        jmp @bf
+@pc:    incw r0                         ; r0 : the piece's start
+        lda cursor                      ; the cursor in it ?
+        cmp r0
+        lda cursor+1
+        sbc r0+1
+        bcc @cp
+        lda tf_cc
+        bpl @cp
+        mvw tf_ps, r0
+@cp:    jsr tget
+        cmp #13
+        beq @pe
+        cmp #TB_CELL
+        beq @pe
+        ldx tf_len+1                    ; (full : leave the row as it is)
+        cpx #>TFB
+        bcc :+
+        ldx tf_len
+        cpx #<TFB
+        bcc :+
+        rts
+:       ldy tf_len
+        pha
+        lda #<CTB
+        clc
+        adc tf_len+1
+        sta p1+1
+        pla
+        jsr tf_put
+        incw r0
+        jmp @cp
+@pe:    lda tf_cc                       ; the cursor at the piece's end or inside : cell, offset
+        bpl @pn
+        lda cursor
+        cmp r0
+        lda cursor+1
+        sbc r0+1
+        bcs @pn0
+        lda cursor                      ; (before the piece's start : not this one)
+        cmp tf_ps
+        lda cursor+1
+        sbc tf_ps+1
+        bcc @pn
+        jmp @in
+@pn0:   lda cursor                      ; cursor <= r0 (the end) and >= the start
+        cmp r0
+        bne @pn
+        lda cursor+1
+        cmp r0+1
+        bne @pn
+        lda cursor
+        cmp tf_ps
+        lda cursor+1
+        sbc tf_ps+1
+        bcc @pn
+@in:    lda tf_c                        ; offset = len - (r0 - cursor)
+        sta tf_cc
+        sec
+        lda r0
+        sbc cursor
+        sta tf_ct
+        lda r0+1
+        sbc cursor+1
+        sta tf_ct+1
+        sec
+        lda tf_len
+        sbc tf_ct
+        sta tf_ct
+        lda tf_len+1
+        sbc tf_ct+1
+        sta tf_ct+1
+@pn:    lda #$FF                        ; (the next line's piece : a fresh start)
+        sta tf_ps+1
+        inc tf_l
+        lda tf_l
+        cmp tf_r1
+        beq :+
+        bcs @ce
+:       jmp @ln
+@ce:    ldx tf_c
+        lda tf_len
+        sta tf_cel,x
+        lda tf_len+1
+        sta tf_ceh,x
+        jmp @cel
+@wrap:  lda #1                          ; each cell's lines : greedy, the spaces at the line's end
+        sta tf_K
+        lda #0
+        sta tf_c
+@wc:    jsr tf_wrapc
+        ldx tf_c
+        lda tf_kc,x
+        cmp tf_K
+        bcc :+
+        sta tf_K
+:       inc tf_c
+        lda tf_c
+        cmp tc_n
+        bne @wc
+        lda tf_r1                       ; more than 5 lines (and more than before) : the cell is full
+        sec
+        sbc tf_r0
+        clc
+        adc #1
+        sta tf_K0
+        lda tb_ins                      ; (not typed or pasted - a column added, a row loaded : any height)
+        beq @emit
+        lda tf_K
+        cmp #TFL
+        bcc @emit
+        cmp tf_K0
+        beq @emit
+        bcc @emit
+        jmp tf_full
+@emit:  jmp tf_emit
+
+; A -> CTB + tf_len (p1 high set by the caller), tf_len + 1
+tf_put: ldy #0
+        pha
+        lda #<CTB
+        clc
+        adc tf_len
+        sta p1
+        lda #>CTB
+        adc tf_len+1
+        sta p1+1
+        pla
+        sta (p1),y
+        inc tf_len
+        bne :+
+        inc tf_len+1
+:       rts
+
+; the lines of cell tf_c : tf_kc (1..9), breaks tf_bk (offsets in CTB, lo / hi), index tf_c * 10 + j
+tf_wrapc:
+        ldx tf_c
+        lda #0                          ; inner width = 4 w - 6 (16 bit)
+        sta tf_in+1
+        lda tc_wd,x
+        asl a
+        rol tf_in+1
+        asl a
+        rol tf_in+1
+        sec
+        sbc #6
+        sta tf_in
+        bcs :+
+        dec tf_in+1
+:
+        lda tf_mul,x
+        sta tf_bi                       ; c * (TFL + 1)
+        lda tf_csl,x
+        sta tf_s
+        lda tf_csh,x
+        sta tf_s+1
+        lda tf_cel,x
+        sta tf_e
+        lda tf_ceh,x
+        sta tf_e+1
+        lda #0
+        sta tf_j
+        ldy tf_bi                       ; the first break : the start
+        lda tf_s
+        sta tf_bkl,y
+        lda tf_s+1
+        sta tf_bkh,y
+@line:  inc tf_j
+        lda tf_j
+        cmp #TFL                        ; (the last line : all the rest - the breaks have TFL + 1 places a cell)
+        bcc :+
+        lda tf_bi
+        clc
+        adc #TFL
+        tay
+        lda tf_e
+        sta tf_bkl,y
+        lda tf_e+1
+        sta tf_bkh,y
+        jmp @done
+:
+        lda #0
+        sta tf_x
+        sta tf_x+1
+        lda #$FF
+        sta tf_lb+1
+        mvw tf_i, tf_s
+@ch:    lda tf_i                        ; i < e ?
+        cmp tf_e
+        lda tf_i+1
+        sbc tf_e+1
+        bcc :+
+        jmp @end
+:
+        jsr tf_get
+        sta tf_ch
+        jsr mk_dec
+        bcs @nx
+        lda tf_ch
+        cmp #32
+        bcc @nx
+        ldx #0
+        jsr cwidth
+        sta tf_w
+        lda tf_ch
+        cmp #' '
+        bne @nsp
+        jsr tf_addw                     ; a space : on this line, a break after it
+        incw tf_i
+        mvw tf_lb, tf_i
+        jmp @ch
+@nsp:   lda tf_i                        ; too wide (and not the line's first character) : break
+        cmp tf_s
+        bne :+
+        lda tf_i+1
+        cmp tf_s+1
+        beq @fit
+:       lda tf_x                        ; x + w > inner : break
+        clc
+        adc tf_w
+        tax
+        lda tf_x+1
+        adc #0
+        cmp tf_in+1
+        bcc @fit
+        bne @brk
+        cpx tf_in
+        beq @fit
+        bcs @brk
+@fit:   jsr tf_addw
+@nx:    incw tf_i
+        jmp @ch
+@brk:   lda tf_lb+1                     ; after the last space, else here
+        cmp #$FF
+        beq @end
+        mvw tf_i, tf_lb
+@end:   ldy tf_bi
+        tya
+        clc
+        adc tf_j
+        tay
+        lda tf_i
+        sta tf_bkl,y
+        lda tf_i+1
+        sta tf_bkh,y
+        mvw tf_s, tf_i
+        lda tf_s                        ; more text : another line
+        cmp tf_e
+        lda tf_s+1
+        sbc tf_e+1
+        bcs @done
+        jmp @line
+@done:  ldx tf_c
+        lda tf_j
+        sta tf_kc,x
+        rts
+tf_addw:
+        lda tf_x
+        clc
+        adc tf_w
+        sta tf_x
+        bcc :+
+        inc tf_x+1
+:       rts
+; CTB[tf_i] -> A
+tf_get: lda #<CTB
+        clc
+        adc tf_i
+        sta p1
+        lda #>CTB
+        adc tf_i+1
+        sta p1+1
+        ldy #0
+        lda (p1),y
+        rts
+
+; the new row into NB : tf_K lines, each : n x ($BF + the piece) + CR ; the new cursor ; then the changed middle replaced
+tf_emit:
+        lda #0
+        sta tf_n
+        sta tf_n+1
+        lda #$FF
+        sta tf_nc+1
+        lda #0
+        sta tf_j
+@ln:    lda #0
+        sta tf_c
+@cl:    lda #TB_CELL
+        jsr tf_out
+        ldx tf_c                        ; this cell's line j : [bk(j), bk(j+1)) if j < k
+        lda tf_mul,x
+        clc
+        adc tf_j
+        tay
+        ldx tf_c
+        lda tf_j
+        cmp tf_kc,x
+        bcc :+
+        jmp @nc
+:
+        lda tf_bkl,y
+        sta tf_i
+        lda tf_bkh,y
+        sta tf_i+1
+        lda tf_bkl+1,y
+        sta tf_e
+        lda tf_bkh+1,y
+        sta tf_e+1
+        lda tf_c                        ; the cursor's cell : here if bk(j) <= t < bk(j+1), or t = bk(j+1) on its last line
+        cmp tf_cc
+        bne @cp
+        lda tf_ct
+        cmp tf_i
+        lda tf_ct+1
+        sbc tf_i+1
+        bcc @cp
+        lda tf_ct
+        cmp tf_e
+        lda tf_ct+1
+        sbc tf_e+1
+        bcc @hit
+        lda tf_ct
+        cmp tf_e
+        bne @cp
+        lda tf_ct+1
+        cmp tf_e+1
+        bne @cp
+        ldx tf_c
+        lda tf_j
+        clc
+        adc #1
+        cmp tf_kc,x
+        bne @cp
+@hit:   lda tf_ct                       ; new cursor = n + (t - bk(j))
+        sec
+        sbc tf_i
+        sta tf_nc
+        lda tf_ct+1
+        sbc tf_i+1
+        sta tf_nc+1
+        clc
+        lda tf_nc
+        adc tf_n
+        sta tf_nc
+        lda tf_nc+1
+        adc tf_n+1
+        sta tf_nc+1
+@cp:    lda tf_i
+        cmp tf_e
+        lda tf_i+1
+        sbc tf_e+1
+        bcs @nc
+        jsr tf_get
+        jsr tf_out
+        incw tf_i
+        jmp @cp
+@nc:    inc tf_c
+        lda tf_c
+        cmp tc_n
+        beq :+
+        jmp @cl
+:
+        lda #13
+        jsr tf_out
+        inc tf_j
+        lda tf_j
+        cmp tf_K
+        beq :+
+        jmp @ln
+:
+        ; the old row : [A, B)
+        ldx tf_r0
+        lda LSL,x
+        sta tf_A
+        lda LSH,x
+        sta tf_A+1
+        ldx tf_r1
+        inx
+        lda LSL,x
+        sta tf_B
+        lda LSH,x
+        sta tf_B+1
+        cpx nlines
+        bcc :+
+        mvw tf_B, doclen
+:       lda tf_nc+1                     ; the new cursor (none found : the old one)
+        cmp #$FF
+        bne :+
+        sec
+        lda cursor
+        sbc tf_A
+        sta tf_nc
+        lda cursor+1
+        sbc tf_A+1
+        sta tf_nc+1
+:       clc
+        lda tf_nc
+        adc tf_A
+        sta tf_nc
+        lda tf_nc+1
+        adc tf_A+1
+        sta tf_nc+1
+        ; the common start and end
+        sec                             ; old length
+        lda tf_B
+        sbc tf_A
+        sta tf_ol
+        lda tf_B+1
+        sbc tf_A+1
+        sta tf_ol+1
+        lda #0
+        sta tf_p
+        sta tf_p+1
+@pre:   lda tf_p                        ; p < min(n, old) and new[p] == old[p]
+        cmp tf_n
+        lda tf_p+1
+        sbc tf_n+1
+        bcs @pd
+        lda tf_p
+        cmp tf_ol
+        lda tf_p+1
+        sbc tf_ol+1
+        bcs @pd
+        jsr tf_nb
+        sta tf_ch
+        clc
+        lda tf_A
+        adc tf_p
+        sta r0
+        lda tf_A+1
+        adc tf_p+1
+        sta r0+1
+        jsr tget
+        cmp tf_ch
+        bne @pd
+        incw tf_p
+        jmp @pre
+@pd:    lda tf_p                        ; the same text : only the cursor
+        cmp tf_n
+        bne @suf
+        lda tf_p+1
+        cmp tf_n+1
+        bne @suf
+        lda tf_p
+        cmp tf_ol
+        bne @suf
+        lda tf_p+1
+        cmp tf_ol+1
+        bne @suf
+        jmp tf_cur
+@suf:   lda #0                          ; s : new[n-1-s] == old[ol-1-s], p + s < min(n, old)
+        sta tf_s
+        sta tf_s+1
+@sl:    clc
+        lda tf_p
+        adc tf_s
+        sta tf_i
+        lda tf_p+1
+        adc tf_s+1
+        sta tf_i+1
+        lda tf_i
+        cmp tf_n
+        lda tf_i+1
+        sbc tf_n+1
+        bcs @sd
+        lda tf_i
+        cmp tf_ol
+        lda tf_i+1
+        sbc tf_ol+1
+        bcs @sd
+        sec                             ; new[n - 1 - s]
+        lda tf_n
+        sbc tf_s
+        sta tf_i
+        lda tf_n+1
+        sbc tf_s+1
+        sta tf_i+1
+        decw tf_i
+        lda tf_i
+        ldx tf_i+1
+        sta tf_e
+        stx tf_e+1
+        jsr tf_nbi
+        sta tf_ch
+        sec                             ; old[ol - 1 - s]
+        lda tf_B
+        sbc tf_s
+        sta r0
+        lda tf_B+1
+        sbc tf_s+1
+        sta r0+1
+        decw r0
+        jsr tget
+        cmp tf_ch
+        bne @sd
+        incw tf_s
+        jmp @sl
+@sd:    clc                             ; replace [A + p, B - s) by new[p, n - s), 255 bytes at a time
+        lda tf_A
+        adc tf_p
+        sta rp_a
+        lda tf_A+1
+        adc tf_p+1
+        sta rp_a+1
+        sec
+        lda tf_B
+        sbc tf_s
+        sta rp_b
+        lda tf_B+1
+        sbc tf_s+1
+        sta rp_b+1
+        sec                             ; m = n - s - p
+        lda tf_n
+        sbc tf_s
+        sta tf_m
+        lda tf_n+1
+        sbc tf_s+1
+        sta tf_m+1
+        sec
+        lda tf_m
+        sbc tf_p
+        sta tf_m
+        lda tf_m+1
+        sbc tf_p+1
+        sta tf_m+1
+        lda #<NB
+        clc
+        adc tf_p
+        sta rp_src
+        lda #>NB
+        adc tf_p+1
+        sta rp_src+1
+@ch:    lda tf_m+1                      ; this piece : min(m, 255)
+        bne @255
+        lda tf_m
+        jmp :+
+@255:   lda #255
+:       sta rp_n
+        lda #2                          ; (one block in the journal)
+        sta jr_blk
+        jsr replace
+        lda #0
+        sta jr_blk
+        sec
+        lda tf_m
+        sbc rp_n
+        sta tf_m
+        lda tf_m+1
+        sbc #0
+        sta tf_m+1
+        ora tf_m
+        beq tf_cur
+        clc                             ; the next piece : inserted after this one
+        lda rp_a
+        adc rp_n
+        sta rp_a
+        sta rp_b
+        lda rp_a+1
+        adc #0
+        sta rp_a+1
+        sta rp_b+1
+        clc
+        lda rp_src
+        adc rp_n
+        sta rp_src
+        bcc @ch
+        inc rp_src+1
+        jmp @ch
+tf_cur: mvw cursor, tf_nc
+        jmp cursor_moved
+; NB[tf_p] -> A ; NB[tf_i] -> A
+tf_nb:  lda tf_p
+        ldx tf_p+1
+        jmp :+
+tf_nbi: lda tf_i
+        ldx tf_i+1
+:       clc
+        adc #<NB
+        sta p1
+        txa
+        adc #>NB
+        sta p1+1
+        ldy #0
+        lda (p1),y
+        rts
+; A -> NB + tf_n
+tf_out: pha
+        lda #<NB
+        clc
+        adc tf_n
+        sta p1
+        lda #>NB
+        adc tf_n+1
+        sta p1+1
+        pla
+        ldy #0
+        sta (p1),y
+        incw tf_n
+        rts
+; the cell would need a 6th line : the typed character goes, "Cell full"
+tf_full:
+        lda tb_ins                      ; (a deletion never fills a cell)
+        beq @x
+        mvw rp_b, cursor
+        sec
+        lda cursor
+        sbc tb_ins
+        sta rp_a
+        sta cursor
+        lda cursor+1
+        sbc #0
+        sta rp_a+1
+        sta cursor+1
+        lda #0
+        sta rp_n
+        sta tb_ins
+        jsr replace
+        jsr cursor_moved
+        lda #MSG_CELL
+        ocall OV_DLG, dlg_show
+@x:     rts
+
+tf_r0:  .byte 0
+tf_r1:  .byte 0
+tf_c:   .byte 0
+tf_cc:  .byte 0                         ; the cursor's cell, its offset in the cell's text
+tf_ct:  .word 0
+tf_ps:  .word 0
+tf_l:   .byte 0
+tf_k:   .byte 0
+tf_K:   .byte 0
+tf_K0:  .byte 0
+tf_len: .word 0
+tf_in:  .word 0
+tf_bi:  .byte 0
+tf_j:   .byte 0
+tf_x:   .word 0
+tf_w:   .byte 0
+tf_ch:  .byte 0
+tf_s:   .word 0
+tf_e:   .word 0
+tf_i:   .word 0
+tf_lb:  .word 0
+tf_n:   .word 0
+tf_nc:  .word 0
+tf_A:   .word 0
+tf_B:   .word 0
+tf_ol:  .word 0
+tf_p:   .word 0
+tf_m:   .word 0
+tf_csl: .res 10
+tf_csh: .res 10
+tf_cel: .res 10
+tf_ceh: .res 10
+tf_kc:  .res 10
+tf_mul: .byte 0, 25, 50, 75, 100, 125, 150, 175, 200, 225
+tf_bkl: .res 250
+tf_bkh: .res 250
+CTB:    .res TFB
+NB:     .res TFB+16
         .segment "CODE"

@@ -6494,11 +6494,43 @@ static unsigned char *tw(unsigned char *o, const char *s)
     if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
     return o;
 }
+static unsigned char *to_;
+static dpos tls[24];
+static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at g (after its (i+1)th $BF) -> to_, read in
+                                                  32-byte parts : any length */
+{
+    dpos tot = doc_total();
+    unsigned char k, j, c = 0, *o = to_;
+    unsigned u;
+    while (g < tot) {
+        k = tot - g > 32 ? 32 : (unsigned char)(tot - g);
+        doc_read(TLC, g, k);
+        for (j = 0; j < k; ++j) {
+            ++g;
+            u = TLC[j];
+            if (u == CR) { to_ = o; return; }
+            if (u == 0xBF) { if (c == i + 1) { to_ = o; return; } ++c; continue; }
+            if (c != i + 1) continue;
+            if (IS_MARK(u) || u < 32) continue;
+            if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
+            if (u >= 128) {
+                u = u - 128u < 62 ? tu_w[u - 128] : '?';
+                *o++ = '\\'; *o++ = 'u';
+                o = (unsigned char *)utoa_simple((char *)o, u);
+                *o++ = '?';
+            } else {
+                if (u == '\\' || u == '{' || u == '}') *o++ = '\\';
+                *o++ = (unsigned char)u;
+            }
+        }
+    }
+    to_ = o;
+}
 static dpos tbl_rtf(dpos g)
 {
-    dpos tot = doc_total(), e, nb, ls[16];
-    unsigned char n, w[10], i, j, m, c, *o = outbuf;
-    unsigned x, u;
+    dpos tot = doc_total(), e, nb;
+    unsigned char n, w[10], i, j, m, *o = outbuf;
+    unsigned x;
     e = tline(g);
     n = TLB[1] - 0x20;
     if (n < 1 || n > 10 || tl_n < n + 2) return e;
@@ -6509,7 +6541,7 @@ static dpos tbl_rtf(dpos g)
         while (nb < tot) {
             e = tline(nb);                      /* (the line read whole : its first byte) */
             if (!tl_n || TLB[0] != 0xBF) break;
-            if (m < 16) { ls[m] = nb; ++m; }
+            if (m < 24) { tls[m] = nb; ++m; }
             nb = e;
         }
         if (!m) break;                          /* (no row : the table's last border line) */
@@ -6523,25 +6555,9 @@ static dpos tbl_rtf(dpos g)
         o = tw(o, "\n");
         for (i = 0; i < n; ++i) {
             o = tw(o, "\\pard\\intbl ");
-            for (j = 0; j < m; ++j) {
-                tline(ls[j]);
-                for (c = 0, x = 0; x < tl_n; ++x) {     /* piece i : after the (i+1)th $BF */
-                    if (TLB[x] == 0xBF) { if (c == i + 1) break; ++c; continue; }
-                    if (c != i + 1) continue;
-                    u = TLB[x];
-                    if (IS_MARK(u) || u < 32) continue;
-                    if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
-                    if (u >= 128) {
-                        u = u - 128u < 62 ? tu_w[u - 128] : '?';
-                        *o++ = '\\'; *o++ = 'u';
-                        o = (unsigned char *)utoa_simple((char *)o, u);
-                        *o++ = '?';
-                    } else {
-                        if (u == '\\' || u == '{' || u == '}') *o++ = '\\';
-                        *o++ = (unsigned char)u;
-                    }
-                }
-            }
+            to_ = o;
+            for (j = 0; j < m; ++j) tpiece(tls[j], i);
+            o = to_;
             o = tw(o, "\\cell ");
         }
         o = tw(o, "\\row\n");

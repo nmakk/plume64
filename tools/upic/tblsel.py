@@ -60,6 +60,16 @@ check('C= + left past the piece : the line above, cell 1', col(w('cursor')) == 0
 at(t.index(b'cccc')); key('RIGHT', 'CBM')
 cx = w('cursor')                                    # (the drag : the mouse to cell 2 of the line below)
 check('a selection : anchor in cell 1', w('anchor') == t.index(b'cccc'), w('anchor'))
+at(pa); key('DOWN', 'CBM'); key('RIGHT', 'CBM'); key('RIGHT', 'CBM')
+menu(2, 2)                                          # Style > Italic : only cell 1's pieces
+t4 = txt(); ls4 = [l for l in t4.split(b'\r') if l.startswith(C)]
+c2 = b''.join(l.split(C)[2] for l in ls4 if l.count(C) >= 2)
+c1 = b''.join(l.split(C)[1] for l in ls4)
+check('Italic on a cell selection : only cell 1 has markers', any(x < 0x20 for x in c1) and not any(x < 0x20 for x in c2), ls4)
+check('Italic : the selection is the cell\'s again', w('anchor') != 0xFFFF and col(w('anchor')) == 0 and col(w('cursor')) == 0, (w('anchor'), w('cursor')))
+e.snapshot('/tmp/tblsel2.png', 1)
+menu(1, 0)                                          # Edit > Undo : one step
+check('Undo : the italic gone in one step', txt() == t, txt()[8:60])
 at(pa); key('DOWN', 'CBM')                          # 'aaaa bbbb ' + 'cccc ' ... (to the same x in the line below)
 menu(1, 3)                                          # Edit > Copy
 at(txt().index(b'After.') + 6); menu(1, 4)          # Edit > Paste after 'After.'

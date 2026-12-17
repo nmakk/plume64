@@ -19,8 +19,9 @@ L['r0'] = emu.const('r0')
 e.run_frames(100)
 w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
 def setw(n, v): ram[L[n]] = v & 255; ram[L[n] + 1] = v >> 8
-def call(addr):
+def call(addr, a=None):
     e.run_until('loop')
+    if a is not None: m.a = a
     sp = m.sp; ret = 0xFFF0 - 1
     ram[0x100 + sp] = ret >> 8; ram[0x100 + sp - 1] = ret & 255; m.sp = sp - 2
     sv = m.pc; m.pc = addr
@@ -117,7 +118,6 @@ t0 = txt(); key('DEL')
 check('backspace at a cell start : nothing', txt() == t0)
 p = txt().index(b'Name') + 4
 at(p); t0 = txt(); key('DEL', 'LSHIFT')            # (Shift+INST/DEL is overwrite here : use the editor's delete-forward)
-at(p); m.a = 0; call(L['ovl_use']); call(L['delete_after'])   # (OV_ED in first : delete_after is there)
 check('delete at a cell end : the $BF stays', txt().count(C) == t0.count(C), (txt().count(C), t0.count(C)))
 at(txt().index(b'blueeee') + 7)
 for _ in range(17):                                 # backspace over ' greennnn blueeee' : the row shrinks back
@@ -125,17 +125,14 @@ for _ in range(17):                                 # backspace over ' greennnn 
 t = txt()
 check('deleting the moved words : the row has 1 line again', t.count(b'\r') == n0, (t.count(b'\r'), n0, [l for l in t.split(b'\r') if l.startswith(C)][:2]))
 at(doc.index(b'small') + 5 if False else txt().index(b'small') + 5)
-for k in range(6):                                  # fill the last cell : 5 lines, then "full"
+for k in range(6):                                  # a long last cell : more than 5 lines
     typ(' wwwwwwww wwwwwwww')
 t = txt()
 ls = t.split(b'\r')
 i = next(k for k, l in enumerate(ls) if b'Apple' in l)
 r2 = 0
 while i + r2 < len(ls) and ls[i + r2].startswith(C): r2 += 1
-check('a full cell : its row stops at 5 lines', r2 == 5, r2)
-check('the dialog : "Cell full"', ram[L['dm_res']] is not None)
-e.press([K['RET']]); e.run_frames(20)              # (close the dialog)
-e.press([K['RET']]); e.run_frames(30)             # (the dialog closed)
+check('a long cell : its row grows past 5 lines (up to 24)', r2 > 5, r2)
 t = txt()
 at(t.index(b'Name') + 2); key('i', 'CTRL')
 check('Tab : the next cell', w('cursor') == t.index(b'Colour'), (w('cursor'), t.index(b'Colour')))

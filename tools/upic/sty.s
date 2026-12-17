@@ -52,7 +52,7 @@ apply_style_a:
         mvw as_b, r0
         incw as_b
         mvw as_a, cursor
-        jmp @go
+        jmp as_go
 @bef:   mvw r0, cursor
 @b1:    lda r0
         ora r0+1
@@ -69,7 +69,7 @@ apply_style_a:
         mvw as_a, r0
         incw r0
         mvw as_b, r0
-        jmp @go
+        jmp as_go
 @typ:   lda as_col                      ; the typing style only
         beq @t1
         lda style
@@ -115,6 +115,13 @@ apply_style_a:
 @si:    jsr sel_range
         mvw as_a, dl_lo
         mvw as_b, dl_hi
+        ocall OV_TBL, tbl_selc          ; (26f-U : a selection in a table cell : its pieces, tbl_sty)
+        bmi as_go
+        ocall OV_TBL, tbl_sty
+        rts
+as_gp:  mvw as_a, r0                    ; (from tbl_sty : r0, r1 the piece)
+        mvw as_b, r1
+as_go:
 @go:    mvw r0, as_a                    ; start style ; "every" : all of it already has the property
         jsr style_before
         sta as_start

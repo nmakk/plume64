@@ -7,7 +7,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__, __OV_FIX_LOAD__, __OV_FIX_SIZE__
         .ifdef CRT
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
@@ -270,7 +270,7 @@ classic:
         ldx #OVL_BANK0                  ; REU bank 0 $8000.., 8..12 -> bank 3 $8000.. (as ovl_bank / ovl_reu)
         ldy #0
         jsr ov_cp
-        lda #6*16
+        lda #7*16                       ; (8..14)
         ldx #OVL_BANK0+4
         ldy #3
         jsr ov_cp
@@ -663,6 +663,8 @@ ovt:    .word __OV_ED_LOAD__
         .byte $C0, <__OV_IMG_SIZE__, >__OV_IMG_SIZE__
         .word __OV_TB2_LOAD__
         .byte $D0, <__OV_TB2_SIZE__, >__OV_TB2_SIZE__
+        .word __OV_FIX_LOAD__
+        .byte $E0, <__OV_FIX_SIZE__, >__OV_FIX_SIZE__
         .ifdef CRT
 FONT_BANK = 20
 fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command)
