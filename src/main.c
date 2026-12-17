@@ -6507,10 +6507,10 @@ static dpos tbl_rtf(dpos g)
         m = 0;                                  /* the row's content lines : after this border, up to the next one */
         nb = e;
         while (nb < tot) {
-            doc_read(&c, nb, 1);
-            if (c != 0xBF) break;
+            e = tline(nb);                      /* (the line read whole : its first byte) */
+            if (!tl_n || TLB[0] != 0xBF) break;
             if (m < 16) ls[m++] = nb;
-            nb = tline(nb);
+            nb = e;
         }
         if (!m) break;                          /* (no row : the table's last border line) */
         o = tw(o, "\\trowd\\trgaph60");
