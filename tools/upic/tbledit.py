@@ -117,7 +117,7 @@ t0 = txt(); key('DEL')
 check('backspace at a cell start : nothing', txt() == t0)
 p = txt().index(b'Name') + 4
 at(p); t0 = txt(); key('DEL', 'LSHIFT')            # (Shift+INST/DEL is overwrite here : use the editor's delete-forward)
-at(p); call(L['delete_after']) if 'delete_after' in L else None
+at(p); m.a = 0; call(L['ovl_use']); call(L['delete_after'])   # (OV_ED in first : delete_after is there)
 check('delete at a cell end : the $BF stays', txt().count(C) == t0.count(C), (txt().count(C), t0.count(C)))
 at(txt().index(b'blueeee') + 7)
 for _ in range(17):                                 # backspace over ' greennnn blueeee' : the row shrinks back
@@ -218,5 +218,23 @@ for nc in (2, 1):                                   # 2 and 1 columns : the whol
     edge = ram[L['tc_el'] + n] | ram[L['tc_eh'] + n] << 8
     check('%d columns : widths %d, the right edge at 312' % (nc, 76 // nc), c == nc and tl[0][2:2 + nc] == bytes([0x20 + 76 // nc]) * nc and edge == 312, (c, tl[0], edge))
     menu(6, 7)                                      # (deleted again)
+at(txt().rindex(b'After.') + 6)                     # a full cell, then 2 more columns : the row taller than 5 lines
+menu(6, 0)
+for _ in range(2):
+    e.press([K['RIGHT'], K['LSHIFT']]); e.run_frames(8)
+e.press([K['RET']]); e.run_frames(40)
+for k in range(4):
+    typ(' wwwwwww wwwwwww wwwww')
+e.run_frames(60)                                    # (the rewrap after the typing done : then the menu)
+r, c, tl = rows_cols(txt()); h0 = sum(1 for l in tl if l.startswith(C))
+c0 = rows_cols(txt())[1]
+menu(6, 5); e.run_frames(30); menu(6, 5)              # Column right x 2
+r, c, tl = rows_cols(txt())
+h = sum(1 for l in tl if l.startswith(C))
+check('a column added to a full row : it grows past 5 lines', c == c0 + 2 and h > 5 and b''.join(tl).count(b'w') == 4 * 19, (h0, h, c))
+cur = txt().rindex(b'\xbe', 0, len(txt()) - 2)
+at(txt().rindex(C * 2) + 1 if C * 2 in txt() else w('cursor'))
+t7 = txt(); typ('q')
+check('typing in another cell of that row works', txt().count(b'q') == t7.count(b'q') + 1)
 print('failures:', fails)
 sys.exit(1 if fails else 0)

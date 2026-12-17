@@ -37,6 +37,12 @@ class Reu:
             ra = g[4] | g[5] << 8 | g[6] << 16
             n = (g[7] | g[8] << 8) or 0x10000
             ram = self.m._subject
+            if (ra & 0xFFFF) + n <= 0x10000 and c64 + n <= 0x10000:     # (the fast way : no bank end crossed)
+                if v & 3 == 0:
+                    self.reu[ra:ra + n] = bytes(ram[c64:c64 + n])
+                elif v & 3 == 1:
+                    ram[c64:c64 + n] = self.reu[ra:ra + n]
+                return v
             bank = ra & 0xFF0000                    # (as the C64U : no carry into the bank byte, the address wraps in its bank)
             for i in range(n):
                 a = bank | ((ra + i) & 0xFFFF)

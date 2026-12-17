@@ -1035,6 +1035,8 @@ tbl_fix:
         clc
         adc #1
         sta tf_K0
+        lda tb_ins                      ; (not typed or pasted - a column added, a row loaded : any height)
+        beq @emit
         lda tf_K
         cmp #6
         bcc @emit
@@ -1709,7 +1711,15 @@ tb_bord:
         jmp tb_out
 ; A -> TB + tb_n (keeps X)
 tb_out: stx tb_xs
-        pha
+        ldx tb_n+1                      ; (the buffer's end : no more)
+        cpx #>TBN
+        bcc :+
+        ldx tb_n
+        cpx #<TBN
+        bcc :+
+        ldx tb_xs
+        rts
+:       pha
         lda #<TB
         clc
         adc tb_n
@@ -1791,18 +1801,23 @@ tb_put: ld24 win_base                   ; ugp : the global place
 :       jmp @ch
 
 ; the window again, starting a paragraph before ugp - 400 (not before 0)
-tb_rel: ld24 ugp
+tb_rel: lda #<400
+        ldy #>400
+tb_reld:                                ; (A / Y bytes before ugp)
+        sta tb_dl
+        sty tb_dl+1
+        ld24 ugp
         lda a24+2
         bne :+
         lda a24
-        cmp #<400
+        cmp tb_dl
         lda a24+1
-        sbc #>400
+        sbc tb_dl+1
         bcs :+
         z24 a24
         jmp :++
-:       lda #<400
-        ldy #>400
+:       lda tb_dl
+        ldy tb_dl+1
         jsr sub24w
 :       ocall OV_DOC, para_start
         ocall OV_DOC, relocate
@@ -1937,12 +1952,14 @@ td_go:  lda #0
         jmp cursor_moved
 
 ; Insert column left / right, delete column : the whole table rewritten (equal widths), every row rewrapped
-tc_col: lda tb_t0                       ; the whole table in the window
+tc_col: lda #0
+        sta tb_try
+tc_c0:  lda tb_t0                       ; the whole table in the window
         bne :+
         lda win_base
         ora win_base+1
         ora win_base+2
-        bne @far
+        bne @mv
 :       ldx tb_t1
         inx
         cpx nlines
@@ -1950,8 +1967,31 @@ tc_col: lda tb_t0                       ; the whole table in the window
         lda suf_len
         ora suf_len+1
         ora suf_len+2
-        bne @far
-:       mvw r0, cursor                  ; the cursor's cell (its index), its row (borders above it in the table)
+        bne @mv
+:       jmp tc_c1
+@mv:    lda tb_try                      ; at the window's edge : the window once more round the cursor, then again
+        bne tc_far
+        inc tb_try
+        ld24 win_base
+        lda cursor
+        ldy cursor+1
+        jsr add24w
+        st24 ugp
+        lda #<1600                      ; (1600 before the cursor : the table's start in the window)
+        ldy #>1600
+        jsr tb_reld
+        ld24 ugp
+        sb24 win_base
+        mvw cursor, a24
+        jsr tb_rowof
+        bcs tc_far
+        ldx tb_ba
+        jsr tbl_geom
+        jmp tc_c0
+tc_far: lda #MSG_FAR
+        ocall OV_DLG, dlg_show
+        rts
+tc_c1:  mvw r0, cursor                  ; the cursor's cell (its index), its row (borders above it in the table)
         jsr line_of
         lda LSL,x
         sta r0
@@ -1970,9 +2010,6 @@ tc_col: lda tb_t0                       ; the whole table in the window
         inc tb_cc
 :       incw r0
         jmp @cc
-@far:   lda #MSG_FAR
-        ocall OV_DLG, dlg_show
-        rts
 @cd:    lda #0                          ; the row : the border lines above its own in the table
         sta tb_rw
         ldx tb_t0
@@ -2289,6 +2326,8 @@ tbl_paste:
 @x:     rts
 
 tb_it:  .byte 0
+tb_try: .byte 0
+tb_dl:  .word 0
 tb_ys:  .byte 0
 tb_ba:  .byte 0
 tb_bb:  .byte 0
@@ -2309,5 +2348,6 @@ tb_w:   .byte 0
 tb_k:   .byte 0
 tb_xs:  .byte 0
 tb_cur: .byte 0
-TB:     .res 2084
+TBN     = 1960
+TB:     .res TBN
         .segment "CODE"
