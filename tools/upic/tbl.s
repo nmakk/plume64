@@ -1659,6 +1659,12 @@ tb_clip:
         rts
 ; (tbh_post, nothing typed) the cursor into another row : that row rewrapped - a loaded row's long cells ; a row
 ; already right : nothing written
+IC_FORM = 197                           ; the font's formula mark (mkfont.py)
+th_dx:  lda dl_x                        ; (the mark 1 pixel to the left : 1 pixel from the grid line)
+        bne :+
+        dec dl_x+1
+:       dec dl_x
+        rts
 ; Z = 1 : row X (its first line) and the cell tc_i are the cell opened with its '#'
 fh_op:  cpx tb_fr0
         bne :+
@@ -1738,8 +1744,9 @@ tb_hash:
 @b:     lda $FFFF
         cmp #TB_CELL
         bne @x
-        lda #'#'
+        lda #IC_FORM
         sta g_ch
+        jmp th_dx
 @x:     rts
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0

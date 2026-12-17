@@ -1342,6 +1342,7 @@ main_ov:
         jsr set_r0
         jsr ptr_hide
         jsr draw_chrome
+        uidirty UI_THUMB                ; (26f-U : the first refresh works out the tables in the view)
         jsr ptr_show
         jsr draw_view
         jsr cur_wake

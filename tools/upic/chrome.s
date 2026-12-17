@@ -164,9 +164,16 @@ ui_refresh:
         and #UI_STAT
         beq @s
         jsr draw_status
-@s:     lda #0
+@s:     lda ui_dirty                    ; (26f-U : the view moved : its tables' formulas once, calc.s)
+        and #UI_THUMB
+        pha
+        lda #0
         sta ui_dirty
-        jmp font_restore
+        jsr font_restore
+        pla
+        beq :+
+        ocall OV_CALC, calc_auto
+:       rts
 
 ; ---------------- the static frame ----------------
 draw_chrome:
