@@ -6602,7 +6602,8 @@ static dpos tbl_rtf(dpos g)
             if (m < 24) { tls[m] = nb; ++m; }
             nb = e;
         }
-        if (!m) break;                          /* (no row : the table's last border line) */
+        if (!m) { e = nb; break; }              /* (no row : the table's last border line ; the place after it : the
+                                                   next line's start, not its end) */
         o = tw(o, "\\trowd\\trgaph60");
         x = 0;
         for (i = 0; i < n; ++i) {
