@@ -77,5 +77,37 @@ call(L['ptr_hide']); call(L['cur_hide'])
 a0 = e.indices().copy(); call(L['draw_view']); a1 = e.indices()
 d = (a0[24:232, 8:340] != a1[24:232, 8:340]).sum()
 check('no pointer traces on the text', d == 0, d)
+t = txt()                                           # a long formula typed into the empty cell under Pear's name : its 2nd line seen
+p = t.index(b'\xbfSum') + 1
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT'); key('RIGHT', 'LSHIFT')
+for k_ in range(4): key('DEL', 'CBM')                # (Sum away : the cell empty)
+for ch in '=b1+b1+b1+b1+b1+b1+b1+b1':
+    if ch == '=': key('7', 'LSHIFT')               # (HU : = and + are shifted)
+    elif ch == '+': key('3', 'LSHIFT')
+    else: key(ch)
+e.run_frames(30)
+t = txt(); ls = [l for l in t.split(b'\r') if l.startswith(C)]
+nl = ram[L['nlines']]; LSL = emu.const('LSL'); LSH = emu.const('LSH')
+st = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl)]
+cur = w('cursor'); cl = max(i for i in range(nl) if st[i] <= cur)
+y = 24 + cl * 10 - w('vp')
+a = e.indices()
+ink = (a[y:y + 9, 12:150] != a[y + 3, 13]).sum()
+check('a long formula : it wraps, its 2nd line drawn while typed', cl > 0 and t[st[cl]:st[cl] + 1] == C and ink > 20, (cl, ink))
+key('RET'); e.run_frames(40)
+t = txt()
+check('Return in the formula cell : the table worked out', b'\xbf=100,00 \xbf' in t and b'\xbf=b1+b1+b1' in t, t[40:140])
+p = t.index(b'Pear') + 2                             # Return in a cell without a formula : nothing worked out
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT'); key('RIGHT', 'LSHIFT')
+hits = [0]; orig = e.step
+def st():
+    if m.pc == L['calc_at'] and ram[L['ovl_cur']] == 15: hits[0] += 1
+    orig()
+e.step = st
+key('RET'); e.run_frames(20)
+e.step = orig
+check('Return in a cell without a formula : no recalculation', hits[0] == 0, hits[0])
 print('failures:', fails)
 sys.exit(fails != 0)

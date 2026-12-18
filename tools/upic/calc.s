@@ -1037,6 +1037,12 @@ calc_auto:
         sta ca_ch
         lda #1
         sta cc_auto
+        jsr tb_curt                     ; the cursor's line (not in a table : nothing to do)
+        beq :+
+        jmp @done
+:       mvw r0, cursor
+        jsr line_of
+        stx ca_cl
         mvw r0, vp                      ; the view's lines
         jsr div10
         sta ca_x
@@ -1062,6 +1068,18 @@ calc_auto:
         inc ca_x
         jmp @l
 @tb:    jsr cc_bx                       ; the table : its lines, its global start
+        lda cc_t0                       ; (26f-U : only the cursor's table)
+        cmp ca_cl
+        beq :+
+        bcs @skip
+:       lda cc_t1
+        cmp ca_cl
+        bcs :+
+@skip:  ldx cc_t1
+        inx
+        stx ca_x
+        jmp @l
+:
         ldx cc_t0
         ld24 win_base
         ldx cc_t0
@@ -1253,6 +1271,7 @@ ca_fixc:
 ca_gc:  .res 3
 ca_g:   .res 3
 ca_n:   .byte 0
+ca_cl:  .byte 0
 ca_nn:  .byte 0
 ca_x:   .byte 0
 ca_y:   .byte 0

@@ -20,7 +20,7 @@ def check(name, ok, info=''):
     global fails
     print('%-50s %s %s' % (name, 'OK' if ok else 'FAIL', info)); fails += not ok
 t = txt()
-check('the table in the view : worked out at once', t.count(b'=13,50') == 1 and t.count(b'=1,00') == 1, t.count(b'=13,50'))
+check('the cursor not in a table : nothing worked out', t.count(b'=1,00') == 2, t.count(b'=13,50'))
 check('the cursor where it was', w('cursor') == 0, w('cursor'))
 m = e.mpu
 def call(addr):
@@ -29,11 +29,11 @@ def call(addr):
     sv = m.pc; m.pc = addr
     while m.pc != 0xFFF0: e.step()
     m.pc = sv; m.sp = sp
-dl = w('doclen'); ram[L['cursor']] = (dl - 1) & 255; ram[L['cursor'] + 1] = (dl - 1) >> 8
+dl = txt().rindex(b'=1,00') + 1; ram[L['cursor']] = dl & 255; ram[L['cursor'] + 1] = dl >> 8
 call(L['cursor_moved'])                             # (the view glides to the end)
 for _ in range(8): e.run_frames(50)
 t = txt()
-check('the second table : when it comes into the view', b'=1,00' not in t and t.count(b'=13,50') == 2, t.count(b'=13,50'))
+check('the cursor in the second table : only that one worked out', t.count(b'=1,00') == 1 and t.count(b'=13,50') == 1 and t.index(b'=13,50') > t.index(b'line 59'), t.count(b'=13,50'))
 ram[L['m_x']] = 120; ram[L['m_x'] + 1] = 0; ram[L['m_y']] = 100; e.run_frames(10)
 call(L['ptr_hide']); call(L['cur_hide'])
 a0 = e.indices().copy(); call(L['draw_view']); a1 = e.indices()

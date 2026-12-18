@@ -640,9 +640,15 @@ tu_end: lda r0
 ; ---------------- the keys in a cell (handle_pet, before its own) : A = key ; C = 1 : done here ----------------
 tbl_key:
         sta tk_k
-        cmp #13                         ; Return : down to the cell's next line (no hard breaks in a cell)
-        bne @t
-        lda #$11
+        cmp #13                         ; Return : the table worked out, then down to the cell's next line (no hard
+        bne @t                          ; breaks in a cell)
+        jsr ret_isf                     ; (only in a formula cell)
+        beq :+
+        mvw r0, cursor
+        jsr line_of
+        txa
+        ocall OV_CALC, calc_at
+:       lda #$11
         sta key
         clc
         rts
@@ -1660,11 +1666,16 @@ tb_clip:
 ; (tbh_post, nothing typed) the cursor into another row : that row rewrapped - a loaded row's long cells ; a row
 ; already right : nothing written
 ; Z = 1 : row X (its first line) and the cell tc_i are the cell opened with its '#'
-fh_op:  cpx tb_fr0
+fh_op:  cpx tb_fr0                      ; (the cell opened with a click)
         bne :+
         lda tc_i
         cmp tb_fcol
-:       rts
+        beq @x
+:       cpx tb_cr0                      ; (the cursor's cell : a formula being typed)
+        bne @x
+        lda tc_i
+        cmp tb_ccol
+@x:     rts
 tb_post2:
         jsr tb_curt
         beq @in
@@ -1724,6 +1735,8 @@ fh_i:   inc fh_a+1
 ; the busy pointer (a little calculator : the outline black, its display red) : rows of 8 pixels, 13 rows
 busy_k: .byte %11111110, %10000010, %11111110, %10101010, %11111110, %10101010, %11111110, %10101010, %11111110, 0, 0, 0, 0
 busy_r: .byte %00000000, %01111100, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, 0, 0, 0, 0
+tb_cr0: .byte $FF                       ; the cursor's cell : its row's first line ($FF : none), its column
+tb_ccol: .byte 0
 cl_on:  .byte 0                         ; the cursor's cell is watched (tbl_rowin : its table worked out when it leaves it)
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0
@@ -2408,11 +2421,21 @@ tbl_rowin:
         lda tr_y
         ocall OV_CALC, calc_at
         jmp tbl_rowin                   ; (the places moved : the cursor's cell again)
-@nw:    lda cr_c                        ; the cursor's cell watched now (out of the tables : none)
+@nw:    jsr cc_draw                     ; (the old cursor cell's row : its formula hidden again)
+        lda cr_c                        ; the cursor's cell watched now (out of the tables : none)
         cmp #$FF
         bne :+
+        lda #$FF
+        sta tb_cr0
         rts
 :       sta cl_c
+        sta tb_ccol
+        lda tr_x
+        sta tb_cr0
+        sta ow_r0
+        lda tr_r1
+        sta ow_r1
+        jsr cc_draw0
         ldx #2
 :       lda cr_g,x
         sta cw_g,x
@@ -2485,6 +2508,65 @@ cl_sum: lda #0
 @x:     rts
 cs_v:   .word 0
 cs_x:   .byte 0
+; the rows of the old cursor cell (ow_r0 .. ow_r1) drawn again ; cc_draw0 : the new one's (tr_r0 .. tr_r1)
+cc_draw:
+        ldx ow_r0
+        cpx #$FF
+        beq @x
+        ldy ow_r1
+        lda #$FF
+        sta ow_r0
+        sta tb_cr0
+        cpx nlines
+        bcs @x
+        cpy nlines
+        bcc :+
+        ldy nlines
+        dey
+:       jmp draw_lines
+@x:     rts
+cc_draw0:
+        ldx tr_r0
+        ldy tr_r1
+        jmp draw_lines
+ow_r0:  .byte $FF
+ow_r1:  .byte 0
+; A = 1 (Z = 0) : the cursor's cell is a formula cell (Return)
+ret_isf:
+        mvw r0, cursor
+        jsr line_of
+        stx tr_y
+        lda LSL,x                       ; its column
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta cl_c
+@c:     lda r0
+        cmp cursor
+        lda r0+1
+        sbc cursor+1
+        bcs @r
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inc cl_c
+:       incw r0
+        jmp @c
+@r:     ldx tr_y                        ; its row's first line
+@u:     dex
+        cpx #$FF
+        beq :+
+        jsr tb_isc
+        beq @u
+:       inx
+        stx tr_x
+        jsr cl_isf
+        pha
+        lda #0                          ; (the watched cell : read again by tbl_rowin)
+        sta cl_on
+        pla
+        rts
 ; A = 1 : the watched cell's piece on its row's first line starts with '=' (past style markers)
 cl_isf: ldx tr_x
         lda LSL,x

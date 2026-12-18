@@ -69,6 +69,7 @@ def click(x, ly):
     e.btn = 1; e.run_frames(8); e.btn = 0; e.run_frames(30)
 X0 = emu.const('TX0') - 2
 ly = row_line(b'Sum')
+click(X0 + 20, 0)                                   # (out of the table first : no cell's formula shown)
 yf = 24 + (ly + 1) * 10 - w('vp')                   # the formula line under the result
 h = e.indices().copy()
 check('the formulas hidden (the cursor row too)', ram[L['tb_fr0']] == 255)
