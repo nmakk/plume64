@@ -7,7 +7,7 @@ B, C = b'\xbe', b'\xbf'
 def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'\r'
 def content(cells): return b''.join(C + c.encode('latin1') for c in cells) + b'\r'
 T = [38, 38]
-rows = [['Apple', '12,50'], ['Pear', '30'], ['Sum', '=42,50  =SUM(B1:B3)'.replace('  ', ' ')]]
+rows = [['Apple', '12,50'], ['Pear', '30'], ['Sum', '=42,50  =SUM(B1:B3)'.replace('  ', ' ')], ['=0,00 =B4+1', '=0,00 =A4+1']]
 doc = b'Top.\r' + border(T) + b''.join(content(r) + border(T) for r in rows) + b'End.\r'
 with open('/tmp/tblleave_doc.bin', 'wb') as f: f.write(doc)
 emu.DOC0 = '/tmp/tblleave_doc.bin'
@@ -38,6 +38,7 @@ check('typed into B2', b'301' in txt(), txt()[20:60])
 check('not worked out yet (the cursor still in the cell)', b'=42,50' in txt())
 key('DOWN', 'LSHIFT')                               # out of the cell : the table worked out
 e.run_frames(40)
+check('two cells over each other : the error, both', txt().count(b'=? ') == 2, txt()[60:160])
 check('left the changed cell : the sum 313,50', b'=313,50' in txt(), txt()[40:90])
 c0 = w('cursor')
 key('DOWN', 'LSHIFT')                               # up again into B2 (301 -> 302 : the same length), then out
@@ -52,7 +53,7 @@ check('... and the cursor where it went (not in the sum)', cur < t.index(b'302')
 p = txt().index(b'=314')                            # into the sum (a formula cell), then down : out of it
 ram[L['cursor']] = (p + 2) & 255; ram[L['cursor'] + 1] = (p + 2) >> 8; call(L['cursor_moved'])
 key('RIGHT'); key('RIGHT', 'LSHIFT')
-for _ in range(3): key('DOWN')
+for _ in range(6): key('DOWN')
 e.run_frames(40)
 t = txt(); cur = w('cursor')
 check('down out of a formula cell : the cursor leaves it', cur > t.index(b'End') - 1, (cur, t.index(b'End')))

@@ -61,6 +61,9 @@ cc_run1:
         jsr cc_form                     ; CFB : the formula ; the value
         jsr cc_eval
         jsr cc_fmt                      ; RB : the result
+        lda cc_r                        ; (the cell's text again : its references took the buffer)
+        ldx cc_c
+        jsr cc_cell
         jsr cc_new                      ; NB2 : "=formula=result" ; changed : written, the row rewrapped
         bcc @nc
         jsr cc_put
@@ -470,8 +473,112 @@ ce_cellv:
         jsr cc_cell
         pla
         sta fb_p
+        jsr ce_circ                     ; (a formula cell referring back to the one being worked out : the error)
         jmp cc_cval
 @z:     jmp v_zero
+; CCB : a formula cell ; its formula's names and ranges holding the cell being worked out (cc_r, cc_c) : the error
+ce_circ:
+        lda cb_n
+        beq @x
+        lda CCB
+        cmp #'='
+        bne @x
+        ldx #1                          ; its formula : after " =" (or after its '=')
+@s:     cpx cb_n
+        bcs @n1
+        lda CCB-1,x
+        cmp #' '
+        bne :+
+        lda CCB,x
+        cmp #'='
+        beq @f
+:       inx
+        bne @s
+@n1:    ldx #0
+@f:     inx
+@l:     cpx cb_n                        ; the names : a letter, digits ; "name:name" a range
+        bcs @x
+        jsr cr_name
+        bcc @l
+        lda CCB,x
+        cmp #':'
+        bne @one
+        lda qr_c
+        sta qr_c0
+        lda qr_r
+        sta qr_r0
+        inx
+        jsr cr_name
+        bcc @l
+        lda cc_c                        ; c0 <= c <= c1 and r0 <= r <= r1
+        cmp qr_c0
+        bcc @l
+        lda qr_c
+        cmp cc_c
+        bcc @l
+        lda cc_r
+        cmp qr_r0
+        bcc @l
+        lda qr_r
+        cmp cc_r
+        bcc @l
+        jmp ce_fail
+@one:   lda qr_c
+        cmp cc_c
+        bne @l
+        lda qr_r
+        cmp cc_r
+        bne @l
+        jmp ce_fail
+@x:     rts
+; a name at CCB, X (a letter, digits) -> qr_c, qr_r, X past it, C = 1 ; else X + 1, C = 0
+cr_name:
+        lda CCB,x
+        inx
+        ora #$20
+        sec
+        sbc #'a'
+        cmp #10
+        bcs @no
+        sta qr_c
+        lda #0
+        sta qr_r
+        cpx cb_n
+        bcs @no
+        lda CCB,x
+        cmp #'0'
+        bcc @no
+        cmp #'9'+1
+        bcs @no
+@d:     cpx cb_n
+        bcs @y
+        lda CCB,x
+        cmp #'0'
+        bcc @y
+        cmp #'9'+1
+        bcs @y
+        and #15
+        sta qr_t
+        lda qr_r
+        asl
+        asl
+        clc
+        adc qr_r
+        asl
+        clc
+        adc qr_t
+        sta qr_r
+        inx
+        bne @d
+@y:     sec
+        rts
+@no:    clc
+        rts
+qr_c:   .byte 0
+qr_r:   .byte 0
+qr_c0:  .byte 0
+qr_r0:  .byte 0
+qr_t:   .byte 0
 ; SUM : the cells cs_c0..cs_c1 x cs_r0..cs_r1 on VS
 ce_sum: jsr v_zero
         jsr vs_pushv
