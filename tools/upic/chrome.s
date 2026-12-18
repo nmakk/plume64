@@ -588,7 +588,8 @@ draw_status:
         jsr putnum24
         ldw p0, s_chars
         jsr utext
-@s3:    lda overwrite                   ; I / O and HUN / C64 (as 26d's Hungarian edition) : on a change
+@s3:    jsr st_cell                     ; (26f-U : the table cell : "B3 from A1-F3")
+        lda overwrite                   ; I / O and HUN / C64 (as 26d's Hungarian edition) : on a change
         asl
         ora hun_on
         cmp sv_mode
@@ -709,6 +710,163 @@ putnum24:
         ldw p0, numstr
         jmp utext
 numbuf: .res 9
+; the cursor's table cell and the table's size ("B3 from A1-F3") in its field ; empty out of the tables ; drawn only
+; when it changed
+st_cell:
+        ldy #0
+        jsr tb_curt
+        beq :+
+        jmp @put
+:       mvw r0, cursor
+        jsr line_of
+        stx sc_x
+        lda LSL,x                       ; the column : the $BF before the cursor
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta sc_c
+@c:     lda r0
+        cmp cursor
+        lda r0+1
+        sbc cursor+1
+        bcs @t0
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inc sc_c
+:       incw r0
+        jmp @c
+@t0:    ldx sc_x                        ; the table's first line
+@u:     dex
+        cpx #$FF
+        beq @u1
+        jsr sc_tl
+        beq @u
+@u1:    inx
+        stx sc_t0
+        lda LSL,x                       ; its columns : the border's n
+        sta r0
+        lda LSH,x
+        sta r0+1
+        incw r0
+        jsr tget
+        sec
+        sbc #$21
+        sta sc_n
+        lda #0                          ; the cursor's row : the borders down to its line ; all the rows : to the end
+        sta sc_r
+        sta sc_rr
+        ldx sc_t0
+@b:     jsr sc_tl
+        bne @be
+        jsr tb_isb
+        bne :+
+        inc sc_rr
+        cpx sc_x
+        bcs :+
+        inc sc_r
+:       inx
+        cpx nlines
+        bcc @b
+@be:    dec sc_rr
+        ldy #0                          ; "B3 from A1-F3"
+        lda sc_c
+        jsr sc_let
+        lda sc_r
+        jsr sc_num
+        ldx #0
+:       lda s_from,x
+        beq :+
+        sta sc_new,y
+        iny
+        inx
+        bne :-
+:       lda sc_n
+        jsr sc_let
+        lda sc_rr
+        jsr sc_num
+@put:   lda #0
+        sta sc_new,y
+        lda st_force                    ; the same as shown : nothing
+        bne @d
+        ldx #0
+:       lda sc_new,x
+        cmp sc_old,x
+        bne @d
+        inx
+        cmp #0
+        bne :-
+        rts
+@d:     ldx #0
+:       lda sc_new,x
+        sta sc_old,x
+        inx
+        cmp #0
+        bne :-
+        ldw r0, 192
+        ldw r1, 76
+        jsr st_field
+        ldw p0, sc_new
+        jmp utext
+; Z = 1 : line X is a table line
+sc_tl:  jsr tb_isc
+        beq :+
+        jsr tb_isb
+:       rts
+; the column A as a letter -> sc_new, Y
+sc_let: clc
+        adc #'A'
+        sta sc_new,y
+        iny
+        rts
+; A (0..255) as a number -> sc_new, Y
+sc_num: ldx #0
+@h:     cmp #100
+        bcc @t
+        sbc #100
+        inx
+        bne @h
+@t:     sta sc_v
+        txa
+        beq :+
+        ora #'0'
+        sta sc_new,y
+        iny
+:       ldx #0
+        lda sc_v
+@te:    cmp #10
+        bcc @o
+        sbc #10
+        inx
+        bne @te
+@o:     sta sc_v
+        txa
+        bne :+
+        lda sc_new-1,y                  ; (no tens : only when there were no hundreds)
+        cmp #'0'
+        bcc @one
+        cmp #'9'+1
+        bcs @one
+        lda #0
+:       ora #'0'
+        sta sc_new,y
+        iny
+@one:   lda sc_v
+        ora #'0'
+        sta sc_new,y
+        iny
+        rts
+s_from: .byte " from A1-", 0
+sc_x:   .byte 0
+sc_c:   .byte 0
+sc_t0:  .byte 0
+sc_n:   .byte 0
+sc_r:   .byte 0
+sc_rr:  .byte 0
+sc_v:   .byte 0
+sc_new: .res 20
+sc_old: .res 20
 numstr: .res 10
 
 ; ---------------- scroller knob ----------------
