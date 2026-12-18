@@ -36,10 +36,9 @@ loop:   jsr wait_frame
 @nb:    sta m_last
 @mb:    lda m_whl
         beq @nw
+        lda #0
+        sta idle
         jsr e_wheel
-        jsr need_slide
-        bcc @nw
-        jsr d_maybe_slide
 @nw:    mvw lp_vp, vp
         jsr scroll_step
         lda vp
@@ -147,36 +146,74 @@ ns_t:   .byte 0
         .segment "CODE"
 
         .segment "OV_ED"
-; ---------------- wheel : 3 lines per step ----------------
+; ---------------- wheel : as in 26d : the cursor up / down, 1, 2, 4 or 8 lines by the time since the last step ----------
+; (26d : less than 3, 6, 12 jiffies of 1/60 s ; here frames of 1/50 s)
 wheel_view:
-        jsr do_wheel
-        jmp cur_view
-do_wheel:
-        lda m_whl
-        beq @x
+        ldy m_whl                       ; (its sign ; more than one step in one pass : fast)
         ldx #0
         stx m_whl
+        stx key_m
+        lda #$11
+        cpy #$80
+        bcc :+
+        lda #$91
+:       sta wh_k
+        lda zr_frm
         tax
-        bmi @up
-@dn:    lda vt
-        clc
-        adc #3*LH
-        sta vt
-        bcc @d
-        inc vt+1
-@d:     dex
-        bne @dn
-        jmp clamp_vt
-@up:    lda vt
         sec
-        sbc #3*LH
+        sbc wh_t
+        stx wh_t
+        ldx #8
+        cpy #1
+        beq :+
+        cpy #$FF
+        bne @go
+:       cmp #3
+        bcc @go
+        ldx #4
+        cmp #5
+        bcc @go
+        ldx #2
+        cmp #10
+        bcc @go
+        dex
+@go:    stx wh_c
+@l:     mvw wh_p, cursor
+        lda wh_k
+        sta key
+        jsr handle_pet
+        lda cursor                      ; the cursor at the first / last line : the view on to its end (a table's edge)
+        cmp wh_p
+        bne @mv
+        lda cursor+1
+        cmp wh_p+1
+        bne @mv
+        ldx #0
+        lda #LH
+        bit wh_k
+        bpl :+
+        dex
+        lda #256-LH
+:       clc
+        adc vt
         sta vt
-        bcs @u
-        dec vt+1
-@u:     inx
-        bne @up
-        jmp clamp_vt
-@x:     rts
+        txa
+        adc vt+1
+        sta vt+1
+        jsr clamp_vt
+@mv:    jsr tbh_post                    ; (as after a key : the window slides line by line ; ocall : back in this overlay,
+        jsr need_slide                  ; d_maybe_slide would leave another one)
+        bcc :+
+        ocall OV_DOC, maybe_slide
+:
+        dec wh_c
+        beq *+5
+        jmp @l
+        jmp cur_wake
+wh_k:   .byte 0                         ; the key, the frame of the last step, lines to go
+wh_t:   .byte 0
+wh_c:   .byte 0
+wh_p:   .word 0
 
 ; the 26d handle_key (the part that exists so far) : key_i / key_m -> PETSCII first
 dec_tr: jsr decode                      ; (the find window : a key's character)

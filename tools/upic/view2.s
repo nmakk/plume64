@@ -1120,7 +1120,6 @@ cur_wake:                               ; after a key : visible, full period
         .segment "OV_ED"
 ; ---------------- positions ----------------
         .include "posat.inc"
-        .include "curview.inc"
         .segment "CODED"
 ; canonical position (before the markers that follow a character ; after a paragraph's alignment code) : r0 -> r0
 canonical:

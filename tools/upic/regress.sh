@@ -40,6 +40,7 @@ run imgdown imgview.py /tmp/imgdown.png --down
 run svtest ../imgtool/svtest.py
 run ittest ../imgtool/ittest.py
 run glide glidetest.py
+run wheel wheeltest.py
 run paste30k pastetest.py 30000
 if [ "${1:-}" != quick ]; then
     run bdel30k bdeltest.py 30000

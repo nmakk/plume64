@@ -135,7 +135,6 @@ u_refresh:
         ostub d_maybe_slide, OV_DOC, maybe_slide
         ostub d_pull_tail, OV_DOC, pull_tail
         ostub m_click, OV_MS, ms_click
-        ostub e_cur_view, OV_ED, cur_view
         ostub e_wheel, OV_ED, wheel_view
         ostub e_restore, OV_ED, restore_key
 
