@@ -3907,6 +3907,9 @@ static void print_end(void)
 #define PA_ADD()
 #define PA_ADD0()
 #endif
+#ifdef CMDMODE
+unsigned __fastcall__ pr_spec(unsigned p);      /* src/prspec.s (OVERLAY2) : tables, pictures on paper */
+#endif
 static void print_graphics(void)
 {
     unsigned p = 0, n, q, x;
@@ -3923,6 +3926,12 @@ static void print_graphics(void)
         memset(strip, 0, PRINT_CARDS * 8);      /* nem sizeof : REU-ban az outbuf mutato */
         gbase = (unsigned)strip;
         x = PRINT_LEFT + PA_OFF;
+#ifdef CMDMODE
+        q = pr_spec(p);                         /* 26f-U : a table line, a picture strip : drawn there */
+        if (q) n = q - 1;
+        else
+#endif
+        {
         for (q = p; q < n; ++q) {
             c = text[q];
             if (IS_MARK(c)) { st = STATE(c); continue; }
@@ -3936,6 +3945,7 @@ static void print_graphics(void)
         }
         PA_END();
         st = next_style;
+        }
         for (r = 0; r < 8; ++r) {
             for (card = 0; card < PRINT_CARDS; ++card) rows[pending + r][card] = strip[card * 8 + r];
         }
@@ -4028,6 +4038,8 @@ static void print_text(unsigned char wide)
 }
 
 #ifdef CMDMODE
+#pragma code-name (push, "OVERLAY7")           /* (26f-U : its own overlay : the room of overlay 2 for tables and pictures) */
+#pragma rodata-name (push, "OVERLAY7")
 /* 26e-U : "Write print to file" : the Ultimate's virtual printer flushed through its own REST API (UCI HTTP target) :
    the menu opened, F1 > Printer > Flush/Eject chosen with key taps, the menu closed (the C64 keeps running meanwhile). */
 static unsigned char ust;
@@ -4078,6 +4090,8 @@ static void print_flush(void)
     uci_http(2, "menu_button", 0);
 
 }
+#pragma rodata-name (pop)
+#pragma code-name (pop)
 #endif
 
 static void print_doc(unsigned char mode)
@@ -4167,11 +4181,13 @@ static unsigned char c_color_doc(void)
     if (PEEK(0xDF1D) != 0xC9) return 0;         /* csak Ultimate (UCI) : valodi nyomtatonak nem kuldunk Epson-kodokat */
     c_begin();
     do {
-        for (p = 0; p < doclen; ++p)
-            if (IS_MARK(text[p]) && (STATE(text[p]) & 0xC0)) { found = 1; break; }
-    } while (!found && c_more());
+        for (p = 0; p < doclen; ++p) {
+            if (text[p] == 0xBE || text[p] == IMG_C) { found = 2; break; }     /* 26f-U : tables, pictures : the b&w path */
+            if (IS_MARK(text[p]) && (STATE(text[p]) & 0xC0)) found = 1;
+        }
+    } while (found < 2 && c_more());
     c_end();
-    return found;
+    return found == 1;
 }
 static void c_graphics(void)
 {
@@ -7220,7 +7236,7 @@ static void do_menu(unsigned char m, unsigned char item)
 #endif
     case M_PRINT:
 #ifdef CMDMODE
-        if (item == 3) { ovl_load(2); print_flush(); break; }     /* (it lives in overlay 2 with the printing) */
+        if (item == 3) { ovl_load(7); print_flush(); break; }     /* (it lives in overlay 7) */
 #endif
         print_run(item);
         break;
