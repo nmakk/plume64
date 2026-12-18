@@ -9,12 +9,24 @@
 ; ======================================================================================
         .import _text, _doclen, _font_width, _draw_glyph, _gch, _gx, _gstyle, _is_mark, _mark_state
         .import _img_bank, _reu_addr, _reu_c64, _reu_len, _reu_fetch
+.ifdef OV13
+        .export _pr_spec13, _pr_ink
+        .import _c_pc
+_rows   = _text + 3200 - 14 * 60         ; (rows in src/main.c : text + PMAX ; MAXDOC checked there)
+        .importzp ptr1
+.else
         .export _pr_spec
+.endif
 STRIP   = $0540
 PLEFT   = 71
 PWIDTH  = 354
+.ifdef OV13                             ; (the same code in the colour print's overlay : src/prspec13.s)
+        .segment "OVERLAY13"
+_pr_spec13:
+.else
         .segment "OVERLAY2"
 _pr_spec:
+.endif
         sta sp_p
         stx sp_p+1
         lda pi_on
@@ -146,6 +158,17 @@ img:    lda pi_left                     ; done : its text (after the code)
         jmp retp
 @go:    lda #0
         sta sp_r
+.ifdef OV13
+        ldx pi_pass                     ; the pass : its ink, its levels
+        lda inks,x
+        sta _pr_ink
+        txa
+        asl
+        asl
+        asl
+        asl
+        sta sp_lt
+.endif
 @row:   lda pi_row                      ; y = row * 10 + r * 5 / 4
         ldx #10
         jsr mul8
@@ -221,6 +244,9 @@ img:    lda pi_left                     ; done : its text (after the code)
         lsr
         lsr
 :       and #15
+.ifdef OV13
+        ora sp_lt
+.endif
         tax
         lda lum,x
         sta sp_t
@@ -255,8 +281,18 @@ img:    lda pi_left                     ; done : its text (after the code)
         cmp #8
         beq :+
         jmp @row
-:       inc pi_row
+:
+.ifdef OV13
+        ldx pi_pass                     ; the same strip again with the next ink ; after the last one : the next strip
+        inx
+        txa
+        and #3
+        sta pi_pass
+        bne @sm
+.endif
+        inc pi_row
         dec pi_left
+@sm:
         lda #1
 retp:   clc                             ; 1 + p + A
         adc sp_p
@@ -414,6 +450,7 @@ content:
         sta sp_fm
         jmp @nx
 @ch:    jsr _is_mark
+        tax                             ; (its flags are not the result's)
         beq :+
         lda sp_c
         jsr _mark_state
@@ -447,10 +484,14 @@ content:
         lda pt_first                    ; a formula's lines : not on paper
         bne @pr
         lda pt_f,y
-        bne @nx
+        beq :+
+        jmp @nx
+:
         beq @pr
 @f2:    cmp #3
-        beq @nx
+        bne :+
+        jmp @nx
+:
         lda sp_c                        ; (2 : its result, up to the space)
         cmp #' '
         bne @pr
@@ -480,7 +521,22 @@ content:
         cpx sp_e
         beq @dr
         bcs @nx
-@dr:    lda sp_c
+@dr:
+.ifdef OV13
+        lda sp_st                       ; its ink on its columns ; white : not printed
+        jsr _c_pc
+        cmp #255
+        beq @wh
+        pha
+        jsr ccp
+        ldy sp_t
+        pla
+@ci:    dey
+        sta (ptr1),y
+        cpy #0
+        bne @ci
+.endif
+        lda sp_c
         sta _gch
         lda sp_st
         and #7
@@ -490,6 +546,12 @@ content:
         lda sp_x+1
         sta _gx+1
         jsr _draw_glyph
+.ifdef OV13
+        bit sp_st                       ; RVS : the character's columns turned over
+        bpl @wh
+        jsr rvs
+@wh:
+.endif
         lda sp_x
         clc
         adc sp_t
@@ -544,6 +606,11 @@ edges:  ldy #0
         sta sp_x
         lda pe_h,y
         sta sp_x+1
+.ifdef OV13
+        jsr ccp                         ; (a line is black : not the ink of the text before it)
+        tya
+        sta (ptr1),y
+.endif
         lda sp_r0
         sta sp_r
 @r:     jsr dot
@@ -567,17 +634,55 @@ dot:    lda sp_x
         and #$F8
         clc
         adc #<STRIP
-        sta @a+1
-        sta @b+1
+        sta dot_a+1
+        sta dot_b+1
         lda sp_x+1
         adc #>STRIP
-        sta @a+2
-        sta @b+2
+        sta dot_a+2
+        sta dot_b+2
         ldx sp_r
-@a:     lda $FFFF,x
-        ora sp_m
-@b:     sta $FFFF,x
+dot_a:  lda $FFFF,x
+dot_o:  ora sp_m
+dot_b:  sta $FFFF,x
         rts
+.ifdef OV13
+; ptr1 = the ink of the column sp_x ; Y = 0
+ccp:    lda sp_x
+        clc
+        adc #<_rows
+        sta ptr1
+        lda sp_x+1
+        adc #>_rows
+        sta ptr1+1
+        ldy #0
+        rts
+; sp_t columns from sp_x turned over (sp_x kept)
+rvs:    lda #$4D                        ; (eor)
+        sta dot_o
+        lda sp_x
+        pha
+        lda sp_x+1
+        pha
+        lda sp_t
+        sta sp_d
+@c:     lda #7
+        sta sp_r
+@r:     jsr dot
+        dec sp_r
+        bpl @r
+        inc sp_x
+        bne :+
+        inc sp_x+1
+:       dec sp_d
+        bne @c
+        lda #$0D                        ; (ora)
+        sta dot_o
+        pla
+        sta sp_x+1
+        pla
+        sta sp_x
+        rts
+.endif
 ; A = text[sp_q]
 ldq:    lda sp_q
         clc
@@ -659,7 +764,19 @@ fetch:  sta _reu_len
         sta _reu_c64+1
         jmp _reu_fetch
 bits:   .byte $80, $40, $20, $10, $08, $04, $02, $01
+.ifdef OV13
+_pr_ink: .byte 0
+pi_pass: .byte 0
+sp_lt:  .byte 0
+inks:   .byte 4, 1, 2, 0                ; yellow, magenta, cyan, black
+lum:                                    ; a C64 colour's level for each ink (255 : none) ; most of its grey taken out, black only deepens ; one dither for all
+        .byte 255, 255, 50, 239, 226, 73, 223, 114, 41, 0, 98, 255, 255, 137, 242, 255   ; yellow
+        .byte 255, 255, 64, 228, 63, 229, 49, 245, 121, 150, 109, 255, 255, 249, 105, 255   ; magenta
+        .byte 255, 255, 220, 103, 205, 95, 77, 223, 223, 198, 238, 255, 255, 151, 128, 255   ; cyan
+        .byte 0, 255, 207, 229, 213, 217, 209, 235, 209, 188, 227, 80, 120, 243, 231, 159   ; black
+.else
 lum:    .byte 0, 255, 104, 175, 112, 144, 72, 208, 122, 88, 152, 80, 120, 200, 136, 168
+.endif
 bay:    .byte 8, 136, 40, 168, 200, 72, 232, 104, 56, 184, 24, 152, 248, 120, 216, 88
 pt_n:   .byte 0
 pt_first: .byte 0
@@ -696,4 +813,8 @@ sp_m:   .byte 0
 sp_ma:  .byte 0
 sp_mb:  .byte 0
 sp_mh:  .byte 0
+.ifdef OV13
+sp_b    = _rows + 740                   ; (the work area's end : the inks take 0-479, the bytes sent 480-735 of its 840)
+.else
 sp_b:   .res 80
+.endif

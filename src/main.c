@@ -3909,6 +3909,11 @@ static void print_end(void)
 #endif
 #ifdef CMDMODE
 unsigned __fastcall__ pr_spec(unsigned p);      /* src/prspec.s (OVERLAY2) : tables, pictures on paper */
+unsigned __fastcall__ pr_spec13(unsigned p);    /* (the same in OVERLAY13 : the colour print) */
+#if MAXDOC != 3200u
+#error "src/prspec.s knows the place of rows : MAXDOC"
+#endif
+extern unsigned char pr_ink;                    /* the ink of a picture's pass ; 0 : black, or not a picture */
 #endif
 static void print_graphics(void)
 {
@@ -4043,27 +4048,34 @@ static void print_text(unsigned char wide)
 /* 26e-U : "Write print to file" : the Ultimate's virtual printer flushed through its own REST API (UCI HTTP target) :
    the menu opened, F1 > Printer > Flush/Eject chosen with key taps, the menu closed (the C64 keeps running meanwhile). */
 static unsigned char ust;
+static unsigned char uci_w(unsigned char m, unsigned char v, unsigned char fr)      /* while (status & m) == v (v 0 : != 0), at most fr frames (by the raster : the jiffy clock stands while the Ultimate menu is open) */
+{
+    while (((PEEK(0xDF1C) & m) == v) != !v) {
+        if (PEEK(0xD012) == 250) { if (!--fr) return 1; while (PEEK(0xD012) == 250) ; }
+    }
+    return 0;
+}
 static unsigned char uci_x(unsigned n)
 {
     unsigned char *b = outbuf, r = 0, f = 0, j;
     unsigned i;
-    j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x31) && (unsigned char)(PEEK(0xA2) - j) < 60) ;
+    if (uci_w(0x31, 0, 60)) { POKE(0xDF1C, 4); uci_w(0x31, 0, 60); }       /* (still busy : the command aborted) */
     for (i = 0; i < n; ++i) {                   /* (the C strings are PETSCII : the letters back to ASCII for HTTP) */
         j = b[i];
         if (j >= 0x41 && j <= 0x5A) j += 0x20; else if (j >= 0xC1 && j <= 0xDA) j -= 0x80;
         POKE(0xDF1D, j);
     }
     POKE(0xDF1C, 1);
-    j = PEEK(0xA2); while ((PEEK(0xDF1C) & 0x30) == 0x10 && (unsigned char)(PEEK(0xA2) - j) < 180) ;
+    if (uci_w(0x30, 0x10, 180)) { POKE(0xDF1C, 4); return 0; }
     while (PEEK(0xDF1C) & 0x80) { j = PEEK(0xDF1E); if (!f) { r = j; f = 1; } }
     f = 0;
     while (PEEK(0xDF1C) & 0x40) { j = PEEK(0xDF1F); if (!f) { ust = j; f = 1; } }
     POKE(0xDF1C, 2);
     return r;
 }
+static const char *const ks[] = { "f1", "s", "s", "s", "s", "return", "return" };     /* (at file level : inside the function the table lands at its entry, in the same segment, and runs as code) */
 static void uci_http(unsigned char verb, const char *path, unsigned char keys)
 {
-    static const char *const ks[] = { "f1", "s", "s", "s", "s", "return", "return" };
     char *s = (char *)outbuf + 3;
     unsigned char h, bh = 0xFF, i;
     outbuf[0] = 6; outbuf[1] = 0x10; uci_x(2);
@@ -4142,7 +4154,7 @@ static void c_ink(unsigned char c)
     b[0] = 27; b[1] = 'r'; b[2] = c;
     c_send(b, 3);
 }
-static unsigned char c_pc(unsigned char st) { return (st & 0x40) ? pcol[(st >> 3) & 7] : 0; }
+unsigned char __fastcall__ c_pc(unsigned char st) { return (st & 0x40) ? pcol[(st >> 3) & 7] : 0; }
 static unsigned char c_more(void)
 {
     dpos n;
@@ -4182,12 +4194,11 @@ static unsigned char c_color_doc(void)
     c_begin();
     do {
         for (p = 0; p < doclen; ++p) {
-            if (text[p] == 0xBE || text[p] == IMG_C) { found = 2; break; }     /* 26f-U : tables, pictures : the b&w path */
-            if (IS_MARK(text[p]) && (STATE(text[p]) & 0xC0)) found = 1;
+            if (text[p] == IMG_C || (IS_MARK(text[p]) && (STATE(text[p]) & 0xC0))) { found = 1; break; }     /* (a picture : in colour too) */
         }
-    } while (found < 2 && c_more());
+    } while (!found && c_more());
     c_end();
-    return found == 1;
+    return found;
 }
 static void c_graphics(void)
 {
@@ -4206,7 +4217,10 @@ static void c_graphics(void)
         memset(cc, 0xFE, PRINT_CARDS * 8);
         gbase = (unsigned)strip;
         x = PRINT_LEFT + PA_OFF;
-        for (q = p; q < n; ++q) {
+        q = pr_spec13(p);                       /* 26f-U : a table line, a picture strip (four passes over each other : pr_ink) */
+        if (pr_ink) memset(cc, pr_ink, PRINT_CARDS * 8);
+        if (q) n = q - 1;
+        else for (q = p; q < n; ++q) {
             c = text[q];
             if (IS_MARK(c)) { st = STATE(c); continue; }
             if (c < ' ') continue;
@@ -4251,7 +4265,7 @@ static void c_graphics(void)
             }
         }
         c_byte(CR);
-        c_byte(10);
+        if (!pr_ink) c_byte(10);                /* (black, the last pass : the paper moves) */
         if (n >= doclen) {
             if (!c_more()) break;
             p = 0;
@@ -4262,71 +4276,19 @@ static void c_graphics(void)
     for (r = 0; r < TEAR_GRAPH; ++r) c_byte(10);
     c_byte(27); c_byte('@');
 }
-static void c_text(void)
-{
-    unsigned char left = TEXT_LEFT, n, k, seg, cur = 0, st = 0, pc;
-    unsigned p = 0, word, w, q;
-    unsigned char *line = outbuf;
-#define TFLUSH() { c_send(line + seg, n - seg); seg = n; }
-#define TNL() { TFLUSH(); c_byte(CR); n = left; seg = 0; }
-    memset(line, ' ', left);
-    n = left;
-    seg = 0;
-    c_ink(0);
-    while (print_ok && !(PEEK(0x91) == 0x7F)) {
-        if (p >= doclen) {
-            if (!c_more()) break;
-            p = 0;
-            continue;
-        }
-        if (text[p] < ' ' && text[p] != CR && !IS_MARK(text[p])) { ++p; continue; }
-        if (IS_MARK(text[p])) { st = STATE(text[p]); ++p; pg_add(PGB(1)); continue; }
-        if (text[p] == CR) { TNL(); ++p; pg_add(PGB(1)); continue; }
-        w = 0;
-        for (word = p; word < doclen && text[word] != CR; ++word) {
-            if (IS_MARK(text[word])) continue;
-            ++w;
-            if (text[word] == ' ') { ++word; break; }
-        }
-        if (n - left + w > TEXT_COLS && n > left) TNL();
-        for (q = p; q < word; ++q) {
-            if (IS_MARK(text[q])) { st = STATE(text[q]); continue; }
-            if (n - left == TEXT_COLS) TNL();
-            pc = c_pc(st);
-            k = text[q];
-            if (pc == 255) k = ' ';
-            else if (pc != cur && k != ' ') { TFLUSH(); c_ink(pc); cur = pc; }
-            if (k >= 182) k = "\"\"\"''--*"[k - 182];
-            else if (k >= 128) {
-                k -= 128;
-                if (k == 28 || k == 29) k = 'O';
-                else if (k < sizeof accent_base - 1) k = (unsigned char)accent_base[k];
-                else k = ' ';
-            }
-            if (k >= 'a' && k <= 'z') k -= 0x20;
-            else if (k >= 'A' && k <= 'Z') k += 0x80;
-            line[n++] = k;
-        }
-        pg_add(PGB(word - p));
-        p = word;
-    }
-    if (n > left) TNL();
-    c_ink(0);
-    for (k = 0; k < TEAR_TEXT; ++k) c_byte(CR);
-}
-static void c_doc(unsigned char gr)
+static void c_doc(void)                         /* (26f-U : graphics only ; Text, Wide text : b&w, the room for tables and pictures) */
 {
     dialog(5, S_MENU3);
     put_text(DLG_X + 16, DLG_ROW + 2, S_PRINTING, 0);
-    led_theme(gr ? 8 : 9);                      /* PNG COLOR (+ Epson / Commodore) az Ultimate beallitasaiban */
+    led_theme(8);                               /* PNG COLOR + Epson az Ultimate beallitasaiban */
     pr_col = 1;
     print_ok = 1;
-    cbm_open(4, 4, gr ? 0 : 7, "");
+    cbm_open(4, 4, 0, "");
     if (cbm_k_readst() & 0x80) print_ok = 0;
     if (print_ok) {
         c_begin();
         pg_begin("", doc_total() * PGK);
-        if (gr) c_graphics(); else c_text();
+        c_graphics();
         pg_end();
         c_end();
     }
@@ -4340,7 +4302,7 @@ static void print_run(unsigned char mode)       /* a nyomtatas az aktualis betuk
 {
     nopad = 1;
     ovl_load(13);
-    if (c_color_doc()) c_doc(mode == 0);
+    if (mode == 0 && c_color_doc()) c_doc();
     else {
         if (pr_col) { pr_col = 0; led_theme(10); }       /* vissza a fekete-feher / Commodore beallitasra */
         ovl_load(2);
