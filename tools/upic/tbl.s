@@ -2343,7 +2343,9 @@ tbl_rowin:
 :       incw r0
         jmp @c
 @ck:    lda cl_on                       ; another cell than the watched one : that one's table worked out when it is a
-        beq @nw                         ; formula cell or its text changed
+        bne :+                          ; formula cell or its text changed
+        jmp @nw
+:
         lda cr_c
         cmp cl_c
         bne @df
@@ -2356,14 +2358,37 @@ tbl_rowin:
         jmp @rw                         ; (the same cell)
 @df:    lda #0
         sta cl_on
-        lda cl_fm
+        ldx #2                          ; its row in the window : the line
+:       lda cw_g,x
+        sta a24,x
+        dex
+        bpl :-
+        sb24 win_base
+        lda a24+2
+        beq :+
+        jmp @nw
+:
+        lda a24
+        cmp doclen
+        lda a24+1
+        sbc doclen+1
+        bcc :+
+        jmp @nw
+:
+        mvw r0, a24
+        jsr line_of
+        stx tr_y
+        lda cl_fm                       ; a formula cell, or its row's text changed (the checksum)
         bne @calc
-        lda doclen
+        jsr cl_sum
+        lda cs_v
         cmp cl_dl
         bne @calc
-        lda doclen+1
+        lda cs_v+1
         cmp cl_dl+1
-        beq @nw
+        bne :+
+        jmp @nw
+:
 @calc:  ldx #2                          ; its row in the window : the line
 :       lda cw_g,x
         sta a24,x
@@ -2377,9 +2402,7 @@ tbl_rowin:
         lda a24+1
         sbc doclen+1
         bcs @nw
-        mvw r0, a24
-        jsr line_of
-        txa
+        lda tr_y
         ocall OV_CALC, calc_at
         jmp tbl_rowin                   ; (the places moved : the cursor's cell again)
 @nw:    lda cr_c                        ; the cursor's cell watched now (out of the tables : none)
@@ -2396,7 +2419,9 @@ tbl_rowin:
         sta cl_on
         jsr cl_isf                      ; a formula cell ?
         sta cl_fm
-        mvw cl_dl, doclen
+        ldx tr_x
+        jsr cl_sum
+        mvw cl_dl, cs_v
 @rw:    ldx #2                          ; another row : rewrapped (a loaded row's long cells)
 :       lda cr_g,x
         cmp tr_g,x
@@ -2412,8 +2437,51 @@ tbl_rowin:
         lda #0
         sta tb_ins
         ocall OV_FIX, tbl_fix
-        mvw cl_dl, doclen               ; (the text as it is now : a change from here)
+        mvw r0, cursor                  ; (the row's text as it is now : a change from here)
+        jsr line_of
+@u2:    dex
+        cpx #$FF
+        beq :+
+        jsr tb_isc
+        beq @u2
+:       inx
+        jsr cl_sum
+        mvw cl_dl, cs_v
         rts
+; cs_v = a checksum of the row whose first content line is X (its content lines' bytes)
+cl_sum: lda #0
+        sta cs_v
+        sta cs_v+1
+@ln:    stx cs_x
+        jsr tb_isc
+        bne @x
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+@b:     jsr tget
+        pha
+        asl cs_v                        ; v = v * 2 (+ its top bit) + the byte
+        rol cs_v+1
+        bcc :+
+        inc cs_v
+:       pla
+        clc
+        adc cs_v
+        sta cs_v
+        bcc :+
+        inc cs_v+1
+:       lda (p0),y                      ; (tget : the byte at p0)
+        incw r0
+        cmp #13
+        bne @b
+        ldx cs_x
+        inx
+        cpx nlines
+        bcc @ln
+@x:     rts
+cs_v:   .word 0
+cs_x:   .byte 0
 ; A = 1 : the watched cell's piece on its row's first line starts with '=' (past style markers)
 cl_isf: ldx tr_x
         lda LSL,x

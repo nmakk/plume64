@@ -39,5 +39,22 @@ check('not worked out yet (the cursor still in the cell)', b'=42,50' in txt())
 key('DOWN', 'LSHIFT')                               # out of the cell : the table worked out
 e.run_frames(40)
 check('left the changed cell : the sum 313,50', b'=313,50' in txt(), txt()[40:90])
+c0 = w('cursor')
+key('DOWN', 'LSHIFT')                               # up again into B2 (301 -> 302 : the same length), then out
+p = txt().index(b'301') + 3
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT', 'LSHIFT'); key('RIGHT')
+key('DEL'); key('2')
+key('DOWN', 'LSHIFT'); e.run_frames(40)
+t = txt(); cur = w('cursor')
+check('a result of the same length : worked out', b'=314,50' in t, t[40:90])
+check('... and the cursor where it went (not in the sum)', cur < t.index(b'302'), (cur, t.index(b'302')))
+p = txt().index(b'=314')                            # into the sum (a formula cell), then down : out of it
+ram[L['cursor']] = (p + 2) & 255; ram[L['cursor'] + 1] = (p + 2) >> 8; call(L['cursor_moved'])
+key('RIGHT'); key('RIGHT', 'LSHIFT')
+for _ in range(3): key('DOWN')
+e.run_frames(40)
+t = txt(); cur = w('cursor')
+check('down out of a formula cell : the cursor leaves it', cur > t.index(b'End') - 1, (cur, t.index(b'End')))
 print('failures:', fails)
 sys.exit(fails != 0)

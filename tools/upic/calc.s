@@ -1099,10 +1099,8 @@ calc_auto:
         lda ca_nn
         sta ca_n
 ca_rest:
-        lda #0
-        sta cc_auto
-        lda ca_ch                       ; (changed : the cursor back, as it was)
-        beq @x
+        lda #0                          ; the cursor back where it was (cc_put moves it into the cells it writes : a
+        sta cc_auto                     ; result of the same length too)
         ldx #2
 :       lda ca_gc,x
         sta a24,x
