@@ -229,6 +229,10 @@ start:  sei
         txs
         lda #$35
         sta $01
+        lda #$0B                        ; (the picture off : the classic's screen is our buffers now ; only the border,
+        sta $D011                       ; the PlumE band colour, a lighter one while a picture is worked on)
+        lda #11
+        sta $D020
         lda #<nmi_rti
         sta $FFFA
         lda #>nmi_rti
@@ -266,6 +270,7 @@ start:  sei
         jsr stashn
         jmp TOOLBACK
 nmi_rti: rti
+sl_col: .byte 11, 12
 
 ; (d / 2) ^ 2 for d = 0..255 : the colour distance
 mk_sq:  ldx #0
@@ -323,6 +328,11 @@ slot_at:
         rts
 
 do_slot:
+        lda zslot                       ; (the border : dark / mid grey by turns, a slot after the other)
+        and #1
+        tax
+        lda sl_col,x
+        sta $D020
         lda #>(HDR_OFS)
         ldy #<(HDR_OFS)
         jsr slot_at

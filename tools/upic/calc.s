@@ -202,9 +202,42 @@ cc_form:
         bne @cp
 :       inx
         bne @s
-@new:   ldx #1
-@cp:    ldy #0
-@l:     cpx cb_n
+@new:   lda cb_n                        ; "=formula result" (a Word field read back) : the formula up to its last
+        sta cf_end                      ; space when only a number follows it
+        ldx cb_n
+@b:     dex
+        beq @nn
+        lda CCB,x
+        cmp #' '
+        beq @sp
+        cmp #'?'
+        beq @b
+        cmp #','
+        beq @b
+        cmp #'.'
+        beq @b
+        cmp #'-'
+        beq @b
+        cmp #'0'
+        bcc @nn
+        cmp #'9'+1
+        bcc @b
+        bcs @nn
+@sp:    lda CCB-1,x                     ; (two spaces before it : the writer's mark)
+        cmp #' '
+        bne @nn
+        inx                             ; (a number after them ?)
+        cpx cb_n
+        bcs @nn
+        dex
+        dex
+        stx cf_end
+@nn:    ldx #1
+        bne @cp1
+@cp:    lda cb_n
+        sta cf_end
+@cp1:   ldy #0
+@l:     cpx cf_end
         bcs @e
         lda CCB,x
         cmp #'='                        ; (an older "=formula=result" : up to its '=')
@@ -1205,6 +1238,7 @@ fb_p:   .byte 0
 fb_n:   .byte 0
 cb_n:   .byte 0
 cb_pre: .byte 0
+cf_end: .byte 0
 rb_n:   .byte 0
 nb2_n:  .byte 0
 vs_p:   .byte 0

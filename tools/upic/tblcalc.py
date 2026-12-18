@@ -9,7 +9,7 @@ def content(cells): return b''.join(C + c.encode('latin1') for c in cells) + b'\
 T = [25, 25, 26]
 rows = [['Item', 'Price', 'Qty'], ['Apple', '12,50', '2'], ['Pear', '30', '1'],
         ['Sum', '=SUM(B2:B3)', '=B2*C2+B3*C3'], ['x', '=(B2+B3)/C2', '=-B2-1,5'], ['y', '=B9', '=Q1+'],
-        ['old', '=SUM(B2:B3)=42,50', '\xca=B2+1']]
+        ['old', '=SUM(B2:B3)=42,50', '\xca=B2+1'], ['rtf', '=B2*2  9,99', '=B2 + 1']]
 doc = b'Above.\r' + border(T) + b''.join(content(r) + border(T) for r in rows) + b'Below.\r'
 with open('/tmp/tblcalc_doc.bin', 'wb') as f: f.write(doc)
 emu.DOC0 = '/tmp/tblcalc_doc.bin'
@@ -43,6 +43,8 @@ check('-B2-1,5 = -14,00', res(5, 2) == b'-14,00', cells.get((5, 2)))
 check('B9 (outside) = 0,00', res(6, 1) == b'0,00', cells.get((6, 1)))
 check('Q1+ : an error ?', res(6, 2) == b'?', cells.get((6, 2)))
 check('an older "=f=r" cell : its formula kept', res(7, 1) == b'42,50' and cells.get((7, 1), b'').endswith(b' =SUM(B2:B3)'), cells.get((7, 1)))
+check('a cell read from a Word field "=f r" : its formula', res(8, 1) == b'25,00' and cells.get((8, 1), b'').endswith(b' =B2*2'), cells.get((8, 1)))
+check('a typed formula with spaces : whole', res(8, 2) == b'13,50', cells.get((8, 2)))
 check('a coloured formula cell : its colour kept', res(7, 2) is None and cells.get((7, 2), b'')[:1] == b'\xca' and cells.get((7, 2), b'')[1:].split(b' =')[0] == b'=13,50', cells.get((7, 2)))
 firsts = []; prev = None
 for l in t.split(b'\r'):

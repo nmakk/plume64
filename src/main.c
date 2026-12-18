@@ -2974,6 +2974,64 @@ static unsigned char ask_filename(void)
 }
 #endif
 
+#ifdef CMDMODE
+#pragma code-name (push, "OVERLAY9")
+#pragma rodata-name (push, "OVERLAY9")
+/* 26f-U : the pictures after a PLM's text : for every decoded slot 'I', its number, its header (9), its pixels, its raw
+   file (PNG / JPEG ...) ; read back into the store (the raw data at the raw area's end) */
+static void img_plm_(unsigned char w)
+{
+#define h (outbuf + 300)                        /* (outbuf's end : no room in BSS ; the chunks use its first 256) */
+#define t (outbuf + 310)
+    unsigned char k;
+    dpos a, n, o;
+    if (!img_bank) return;
+    if (w) {
+        for (k = 0; k < 95; ++k) {
+            a = (dpos)k << 13;
+            reu_move(1, h, IIA(a + 0x1F40), 9);
+            if (h[0] != 2) continue;
+            t[0] = 'I'; t[1] = k;
+            fw(t, 2); fw(h, 9);
+            write_reu(IIA(a), (dpos)((h[7] + 1) >> 1) * h[8]);
+            write_reu(IIA(0x200000UL + h[1] + ((dpos)h[2] << 8) + ((dpos)h[3] << 16)), h[4] | (h[5] << 8) | ((dpos)h[6] << 16));
+        }
+        return;
+    }
+    while (fr(t, 2) == 2 && t[0] == 'I' && t[1] < 95 && fr(h, 9) == 9) {
+        a = (dpos)t[1] << 13;
+        o = rraw[0] | (rraw[1] << 8) | ((dpos)rraw[2] << 16);
+        h[1] = rraw[0]; h[2] = rraw[1]; h[3] = rraw[2];
+        reu_move(0, h, IIA(a + 0x1F40), 9);
+        n = (dpos)((h[7] + 1) >> 1) * h[8];
+        a = IIA(a);
+        for (k = 0; k < 2; ++k) {
+            while (n) {
+                t[0] = n > 256 ? 0 : (unsigned char)n;
+                if (fr(outbuf, t[0] ? t[0] : 256) <= 0) return;
+                reu_move(0, outbuf, a, t[0] ? t[0] : 256);
+                a += t[0] ? t[0] : 256;
+                n -= t[0] ? t[0] : 256;
+            }
+            n = h[4] | (h[5] << 8) | ((dpos)h[6] << 16);
+            a = IIA(0x200000UL + o);
+            o += n;
+            rraw[0] = (unsigned char)o; rraw[1] = (unsigned char)(o >> 8); rraw[2] = (unsigned char)(o >> 16);
+        }
+        if (rimg < 0x20 + t[1]) rimg = 0x20 + t[1];
+    }
+}
+#undef h
+#undef t
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+static void img_plm(unsigned char w)            /* (resident : OVERLAY9, then the caller's overlay 6 again) */
+{
+    ovl_load(9);
+    img_plm_(w);
+    ovl_load(6);
+}
+#endif
 /* Format PLM2 : "PLM2", longueur (2 octets), texte avec marqueurs. */
 #ifdef REU
 /* save_doc et load_named sont dans l'overlay 6 (RAM) : les versions residentes le chargent, puis font les
@@ -3030,6 +3088,9 @@ static void save_doc(void)
 #ifdef REU
         pg_add(doclen);
         write_reu(suf_end - suf_len, suf_len);
+#endif
+#ifdef CMDMODE
+        img_plm(1);
 #endif
         fc();
     }
@@ -3557,6 +3618,10 @@ static void load_named(void)
     } else {
         ok = 0;
     }
+#ifdef CMDMODE
+    img_clear();                                /* (the pictures after the text : into the store) */
+    if (ok) img_plm(0);
+#endif
     fc();
     disk_busy(0);
     if (!ok) {
@@ -4900,7 +4965,7 @@ static void r_pic(void)
 #endif
 
 static const char r_kw[] = "b\0i\0ul\0ulnone\0plain\0ql\0pard\0qc\0qr\0qj\0cf\0cb\0highlig\0red\0green\0blue\0par\0line\0tab\0u\0uc\0ansicpg\0"
-    "endash\0emdash\0bullet\0lquote\0rquote\0ldblquo\0rdblquo\0trowd\0cellx\0cell\0row\0intbl\0";
+    "endash\0emdash\0bullet\0lquote\0rquote\0ldblquo\0rdblquo\0trowd\0cellx\0cell\0row\0intbl\0fldinst\0";
 static const unsigned r_kwu[7] = { 0x2013, 0x2014, 0x2022, 0x2018, 0x2019, 0x201C, 0x201D };
 static void r_word(void)
 {
@@ -4952,6 +5017,7 @@ static void r_word(void)
     case 31: t_cell(0); break;
     case 32: t_cell(1); break;
     case 33: rtin = 1; break;
+    case 34: rcur &= ~8; break;                                 /* \*\fldinst : a Word formula -> its text ("=f r") */
 #endif
     }
 }
@@ -5222,13 +5288,7 @@ static dpos rtf_tbl(dpos g)                     /* 26f-U : a table at g as an RT
 #pragma code-name (push, "OVERLAY6")
 #pragma rodata-name (push, "OVERLAY6")
 /* Unicode des codes internes 128 a 189 (copie de ucode, pour cet overlay). */
-static const unsigned ucode_w[62] = {
-    0xE0, 0xE2, 0xE4, 0xE7, 0xE9, 0xE8, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xF9, 0xFB, 0xFC,
-    0xC0, 0xC2, 0xC7, 0xC9, 0xC8, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD9, 0xDB, 0xDC,
-    0x153, 0x152, 0xAB, 0xBB, 0xB0, 0x20AC, 0xE6, 0xF8, 0xE5, 0xC6, 0xD8, 0xC5,
-    0xE1, 0xC1, 0xED, 0xCD, 0xF3, 0xD3, 0xFA, 0xDA, 0x151, 0x150, 0x171, 0x170, 0xD6, 0x2190,
-    0x201E, 0x201D, 0x201C, 0x2018, 0x2019, 0x2013, 0x2014, 0x2022
-};
+/* (ucode_w : the resident ucode now) */
 /* Ecrit tout le document en RTF (octets non ASCII : \uN?). */
 static unsigned char *w_str(unsigned char *o, const char *s)
 {
@@ -5317,7 +5377,7 @@ static void rtf_body(void)
 #endif
                 o = w_str(o, rtf_txt ? "\n" : "\\par\\pard\n");
             } else if (c >= 128) {
-                u = c - 128u < sizeof ucode_w / 2 ? ucode_w[c - 128] : '?';
+                u = c - 128u < sizeof ucode / 2 ? ucode[c - 128] : '?';
                 if (!rtf_txt) {
                     o = w_str(o, "\\u");
                     o = (unsigned char *)utoa_simple((char *)o, u);
@@ -6518,13 +6578,7 @@ static void ii_(unsigned char op)
    ($BF piece $BF piece .. CR), joined, \cell ; \row. The lines are read again for every cell (doc_read). */
 #define TLB (outbuf + 362)                      /* a line read (86 bytes ; the output stays below 362, the progress bar uses $0400) */
 #define TLC (outbuf + 450)                      /* its pieces read (32) */
-static const unsigned tu_w[62] = {
-    0xE0, 0xE2, 0xE4, 0xE7, 0xE9, 0xE8, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xF9, 0xFB, 0xFC,
-    0xC0, 0xC2, 0xC7, 0xC9, 0xC8, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD9, 0xDB, 0xDC,
-    0x153, 0x152, 0xAB, 0xBB, 0xB0, 0x20AC, 0xE6, 0xF8, 0xE5, 0xC6, 0xD8, 0xC5,
-    0xE1, 0xC1, 0xED, 0xCD, 0xF3, 0xD3, 0xFA, 0xDA, 0x151, 0x150, 0x171, 0x170, 0xD6, 0x2190,
-    0x201E, 0x201D, 0x201C, 0x2018, 0x2019, 0x2013, 0x2014, 0x2022
-};
+/* (tu_w : the resident ucode now) */
 static unsigned char tl_n;
 static dpos tline(dpos g)                       /* the line at g -> TLB (tl_n bytes, the CR not) ; the place after it */
 {
@@ -6548,7 +6602,8 @@ static unsigned char *tw(unsigned char *o, const char *s)
     if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
     return o;
 }
-static unsigned char *to_, tq;                 /* tq : a cell : 0 its start, 1 a formula cell's result, 2 text, 3 the formula */
+static unsigned char *to_, tq, tr_n, tr_b[16];   /* tq : a cell : 0 its start, 1 a formula cell's result (kept in tr_b),
+                                                   2 text, 4 after its space, 5 the formula (a field : Word's formula) */
 static dpos tls[24];
 static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at g (after its (i+1)th $BF) -> to_, read in
                                                   32-byte parts : any length */
@@ -6566,13 +6621,15 @@ static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at
             if (u == 0xBF) { if (c == i + 1) { to_ = o; return; } ++c; continue; }
             if (c != i + 1) continue;
             if (IS_MARK(u) || u < 32) continue;
-            if (tq != 2) {                      /* (a formula cell "=result =formula" : only the result goes out) */
+            if (tq != 2 && tq != 5) {           /* (a formula cell "=result =formula" : {\field{\*\fldinst =formula}
+                                                   {\fldrslt  result}} - the result kept until the formula is out) */
                 if (!tq) { tq = u == '=' ? 1 : 2; if (tq == 1) continue; }
-                else if (tq == 3 || u == ' ') { tq = 3; continue; }
+                else if (tq == 1) { if (u == ' ') tq = 4; else if (tr_n < 16) tr_b[tr_n++] = (unsigned char)u; continue; }
+                else if (tq == 4) { if (u != '=') continue; o = tw(o, "{\\field{\\*\\fldinst "); tq = 5; }
             }
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
             if (u >= 128) {
-                u = u - 128u < 62 ? tu_w[u - 128] : '?';
+                u = u - 128u < 62 ? ucode[u - 128] : '?';
                 *o++ = '\\'; *o++ = 'u';
                 o = (unsigned char *)utoa_simple((char *)o, u);
                 *o++ = '?';
@@ -6587,7 +6644,7 @@ static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at
 static dpos tbl_rtf(dpos g)
 {
     dpos tot = doc_total(), e, nb;
-    unsigned char n, w[10], i, j, m, *o = outbuf;
+    unsigned char n, w[10], i, j, m, c, *o = outbuf;
     unsigned x;
     e = tline(g);
     n = TLB[1] - 0x20;
@@ -6615,9 +6672,14 @@ static dpos tbl_rtf(dpos g)
         for (i = 0; i < n; ++i) {
             o = tw(o, "\\pard\\intbl ");
             to_ = o;
-            tq = 0;
+            tq = tr_n = 0;
             for (j = 0; j < m; ++j) tpiece(tls[j], i);
             o = to_;
+            if (tq != 2) {                      /* a formula : its result field ; none : the result alone */
+                if (tq == 5) o = tw(o, "}{\\fldrslt   ");      /* (two spaces : the mark of our own field when read back) */
+                for (c = 0; c < tr_n; ++c) *o++ = tr_b[c];
+                if (tq == 5) o = tw(o, "}}");
+            }
             o = tw(o, "\\cell ");
         }
         o = tw(o, "\\row\n");
