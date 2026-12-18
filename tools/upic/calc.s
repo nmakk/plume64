@@ -446,6 +446,12 @@ ce_name:
 ; the value of cell (row A, column X) -> VAL (its text : a number, or a formula's result)
 ce_cellv:
         sta cv_r
+        cmp cc_r                        ; (the formula's own cell : 0 - SUM(A1:F3) in F3 : the others ; no growing)
+        bne :+
+        cpx cc_c
+        bne :+
+        jmp v_zero
+:       lda cv_r
         cmp cc_nr                       ; (outside the table : 0)
         beq :+
         bcs @z

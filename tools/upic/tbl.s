@@ -642,9 +642,17 @@ tbl_key:
         sta tk_k
         cmp #13                         ; Return : the table worked out, then down to the cell's next line (no hard
         bne @t                          ; breaks in a cell)
-        jsr ret_isf                     ; (only in a formula cell)
+        jsr ret_isf                     ; (a formula cell, or one whose text changed)
+        bne @rc
+        ldx tr_x
+        jsr cl_sum
+        lda cs_v
+        cmp cl_dl
+        bne @rc
+        lda cs_v+1
+        cmp cl_dl+1
         beq :+
-        mvw r0, cursor
+@rc:    mvw r0, cursor
         jsr line_of
         txa
         ocall OV_CALC, calc_at

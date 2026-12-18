@@ -7,7 +7,7 @@ B, C = b'\xbe', b'\xbf'
 def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'\r'
 def content(cells): return b''.join(C + c.encode('latin1') for c in cells) + b'\r'
 T = [38, 38]
-rows = [['Apple', '12,50'], ['Pear', '30'], ['Sum', '=42,50  =SUM(B1:B2)'.replace('  ', ' ')]]
+rows = [['Apple', '12,50'], ['Pear', '30'], ['Sum', '=42,50  =SUM(B1:B3)'.replace('  ', ' ')]]
 doc = b'Top.\r' + border(T) + b''.join(content(r) + border(T) for r in rows) + b'End.\r'
 with open('/tmp/tblleave_doc.bin', 'wb') as f: f.write(doc)
 emu.DOC0 = '/tmp/tblleave_doc.bin'
@@ -109,5 +109,14 @@ e.step = st
 key('RET'); e.run_frames(20)
 e.step = orig
 check('Return in a cell without a formula : no recalculation', hits[0] == 0, hits[0])
+t = txt(); p = t.index(b'304') + 3                   # a number changed, then Return : worked out
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT', 'LSHIFT'); key('RIGHT'); key('DEL'); key('5'); key('RET'); e.run_frames(40)
+check('a number changed, then Return : worked out', b'=317,50' in txt(), txt()[40:120])
+t0 = txt()                                          # (the sum over its own cell : again and again the same)
+for _ in range(3):
+    p = t0.index(b'=317'); ram[L['cursor']] = (p + 2) & 255; ram[L['cursor'] + 1] = (p + 2) >> 8; call(L['cursor_moved'])
+    key('RIGHT'); key('RET'); e.run_frames(30)
+check('a SUM over its own cell : no growing', b'=317,50' in txt(), txt()[40:120])
 print('failures:', fails)
 sys.exit(fails != 0)
