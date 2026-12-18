@@ -1,6 +1,6 @@
 # Images in PlumE 26f-U (design)
 
-Status: design, not implemented. Branch `upic`; 26e-U is frozen at tag `v26eU` (671ce82).
+Status: implemented in 26f-U; some details changed on the way (the README describes the result). Branch `upic`; 26e-U is frozen at tag `v26eU` (671ce82).
 
 ## What the user sees
 

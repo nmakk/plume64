@@ -4,6 +4,32 @@ This project is **PlumE** (*enhanced* Plume), and its edition for a C64 with a R
 
 The original Plume has since taken over two of the shared fixes (lost keystrokes, flicker-free line and status drawing). Nothing else of the original's later work (2.3 HU "Hide idle pointer", the `dist/*.prg` programs) is merged here.
 
+## 0e. New in PlumE 26f-U (C64 Ultimate only)
+
+### Pictures
+- *Edit > Insert image...*: PNG (not interlaced), baseline JPEG, Koala and Art Studio, in a new paragraph at the cursor. Scaled into 160 x 100, dithered to the 16 colours. Text flows beside left and right pictures; centred ones stand alone.
+- Up to 95 pictures, in a 4 MB store on a 16 MB REU (none on smaller REUs). The largest document is about 5.5 MB there.
+- RTF: pictures are read and saved (PNG and JPEG as the original file, C64 pictures as PNG). PLM keeps the pixels and the original file.
+
+### Tables and formulas
+- New *Table* menu: insert a table (1 to 10 columns), row above / below, column left / right, delete row / column / table, recalculate. Cells wrap and grow up to 24 lines; `CTRL`+`I` goes to the next cell.
+- Formulas: `+ - * /`, brackets, cell names (A1), `SUM(A1:B3)`, two decimals. Worked out when a changed cell is left, on `RETURN`, when a document is opened and before printing. Errors and circular references show `?`.
+- The status bar shows the cell and the table's size (`B3 from A1-F3`).
+- RTF: real tables (read with equal columns), formulas as Word fields.
+
+### Printing
+- Graphics printing puts tables and pictures on paper, in black and white and in colour. Pictures keep their proportions; on the colour page each ink gets its own error diffusion.
+- Text and Wide text are always black and white.
+- Fix: *U: Eject page* could hang the machine.
+
+### Editing and display
+- The mouse wheel moves the cursor as in 26d: 1, 2, 4 or 8 lines by the speed.
+- The scroll bar follows the document's real height, also with pictures and tables.
+- Typing in a document with pictures redraws only the lines that change.
+
+### Under the hood
+- The engine's overlays run from the cartridge, with a third program (the picture decoder) swapped in when needed. The build stops when a classic overlay function has data at its entry.
+
 ## 0d. New in PlumE 26e-U (C64 Ultimate only, 64 MHz turbo)
 
 A new native engine (Upic, `tools/upic`) draws every pixel with the CPU; files and printing go through the classic 26d engine, swapped in from the REU (same formats, same `.bck` quick saves).

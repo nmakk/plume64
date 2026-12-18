@@ -1,115 +1,165 @@
-# PlumE 26e-U
+# PlumE 26f-U
 
-**A graphical word processor for the C64 Ultimate with a REU.** Documents of up to about 9.5 MB, RTF and plain-text files, the SD card, USB and FTP of a C64 Ultimate, paragraph alignment, colours, find and replace, recent files, undo/redo and a quick save. Mouse or joystick, pull-down menus, Hungarian keyboard layout, and printing on a Commodore MPS-803 (in colour on an Ultimate), all on a Magic Desk cartridge that boots straight into the editor.
+**A graphical word processor for the C64 Ultimate: pictures, tables that calculate, and colour printing, at 64 MHz.**
 
-**PlumE 26e-U** is a new edition for the **C64 Ultimate only**, featuring a native engine (Upic) that draws every pixel with the CPU at 64 MHz: sixteen colours per pixel, smooth scrolling, and no colour clash. Files and printing still go through the classic PlumE 26d engine, swapped in when needed — so formats (PLM, RTF, TXT, `.bck`) and printing behaviour stay identical.
+PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) draws every pixel with the CPU at 64 MHz: sixteen colours per pixel, smooth scrolling and no colour clash. It opens and saves RTF, plain text and its own PLM format from SD card, USB, Flash, FTP and disk, and it boots straight from a cartridge file.
 
-![PlumE 26e-U](docs/images/upic-hero.png)
+![PlumE 26f-U: a picture with text beside it and a table with formulas](docs/images/upic-26f-hero.png)
 
-> **Beta.** 26e-U needs heavy testing, and some smaller features are not implemented yet (for example the fixed-width mode). Testers are welcome: please report problems in the [issues](https://github.com/nmakk/plume64/issues).
+> **Beta.** Testers are welcome: please report problems in the [issues](https://github.com/nmakk/plume64/issues). Keep a copy of important documents.
 
-## Requirements
+## What is new in 26f-U
 
-- **C64 Ultimate (U64 / C64U)** with the **REU enabled** (16 MB recommended).
-- **64 MHz turbo mode** — the engine runs *only* at 64 MHz.
-- **Turbo Control = C64U Turbo Registers** (U64 Specific Settings; the factory default is Off). With any other value the picture wobbles and the letters break. Keep [`dist/plume-26eU.cfg`](dist/plume-26eU.cfg) next to the `.crt` (newer firmware loads it with the cartridge) or load it from the file browser: it sets Turbo Control, CPU Speed 64 and Badline Timing Disabled in one go.
-- Cartridge: [`dist/plume-26eU.crt`](dist/plume-26eU.crt).
+- **Pictures** in the text: PNG, JPEG, Koala and Art Studio, with the text flowing beside them.
+- **Tables** of up to 10 columns, with row and column operations.
+- **Formulas** in table cells: `=B2*C2`, `=SUM(D2:D9)`.
+- **Pictures and tables in RTF**, in both directions: they are real pictures and tables in Word.
+- **Pictures and tables on paper**, in colour on the Ultimate's virtual printer.
+- **Mouse wheel** with acceleration, a more accurate scroll bar, and a fix for *Print > U: Eject page*, which could hang the machine.
 
-## Key feature: smooth pixel scrolling
+The full list is in [CHANGES.md](CHANGES.md).
 
-The screen is drawn entirely by the CPU at 64 MHz, enabling:
-- **Smooth scrolling one pixel per frame** with cursor keys; scroller arrows and track glide identically.
-- **16 colours per pixel**, with styles and colours side by side — no attribute clash.
-- Line numbers in the status bar (exact once the background index reaches that position; `~` marks an estimate).
-- Tool buttons and status fields redrawn only when they change.
+## Quick start
 
-## What is new in 26e-U
+You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU enabled**. Set the REU to **16 MB**: pictures need it.
 
-**Screen position** - if the picture is cut off or shifted on your display: CTRL+F1 / F3 move it up / down, CTRL+F5 / F7 left / right (see *? > Screen position...*). If the letters look broken at some position, press once more. The setting is saved automatically (`/Flash/config/plumeu.cfg`) and loaded at start.
+1. Copy [`plume-26fU.crt`](dist/plume-26fU.crt) and [`plume-26fU.cfg`](dist/plume-26fU.cfg) to the same folder on the SD card or USB drive. Both are also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26fU).
+2. Run the `.crt` from the Ultimate's file browser. Newer firmware loads the `.cfg` with it; with older firmware load the `.cfg` first.
+3. To see the new features, open [`docs/showcase-26fU.plm`](docs/showcase-26fU.plm), the document in the picture above.
 
-- **Undo journal expanded to 2 MB** on REUs of 8 MB or more; large pastes are journaled.
-- Undo/redo big blocks in one go (141 KB in 2.8 s instead of 7.8 s).
-- Selections that reach far beyond the screen can be deleted and aligned.
-- Far jumps (over 100 KB) and long searches use the whole frame for the REU DMA: 1.1 MB in about 1.5 s, a 400 KB search in 0.8 s; a progress bar shows far jumps.
-- After a font change, a scroller drag or a paste the view is rebuilt from its first visible character.
-- Key click, recent files in File menu, case LEDs follow theme and unsaved state.
+The `.cfg` makes three settings under *U64 Specific Settings*. You can also make them by hand:
 
-## Features
+| Setting | Value |
+|---|---|
+| Turbo Control | C64U Turbo Registers (the factory default is Off) |
+| CPU Speed | 64 |
+| Badline Timing | Disabled |
 
-### Editing
-- Graphical screen with proportional font; text appears as it prints  
-- Bold, italic, underline; eight text colours; reverse video (RVS)  
-  - Delete and align work on selections of any size; styles and colours on selections up to about 2500 characters  
-  - Inside RVS only bold is kept  
-- Paragraph alignment: left, centre, right, justify (*Align* menu, title-bar icons, `C=`+`F1/F3/F5/F7`)  
-- Small and normal proportional fonts  
-- Four colour themes (`CTRL`+`←`)  
-- Mouse selection; double click selects a word, triple click a sentence  
-- Cut, copy, paste, select all; `CTRL`+`X` / `C` / `V` also work  
-- Selection with `C=` + cursor keys  
-- Undo / redo back to the start of the session (`CTRL`+`Z` / `Y`, `RESTORE` / `Shift`+`RESTORE`)  
-- Find / replace window: find next, replace + next, replace all (`CTRL`+`F`)  
-- `HOME` goes to the line start, then the line end; delete forward; Tab (4 spaces, `CTRL`+`I`)  
-- Typographic punctuation `„ ” “ ‘ ’ – — •`  
+**If the picture wobbles or the letters break**, Turbo Control has another value. **If the picture is cut off or shifted**, move it with `CTRL`+`F1` / `F3` (up / down) and `CTRL`+`F5` / `F7` (left / right); the position is saved automatically.
 
-### Documents and files
-- Documents up to ~9.5 MB on a 16 MB REU  
-  - Whole document lives in the REU; sliding window in RAM follows cursor  
-  - Scrollbar and search cover full document  
-  - Exact line numbers from background index (`~` marks estimate)  
-- Formats `.plm`, `.rtf` (text, styles, colours, alignment) and `.txt` (UTF-8), detected from content  
-  - Save keeps document format and place; saving as text warns formatting is lost  
-- Save as: name field, PLM / RTF / TXT buttons override extension; overwrite question  
-- Open / Save as: folders, double click, keyboard control, mouse wheel, sizes  
-  - Files that do not fit in REU are greyed out (Ultimate file system)  
-  - A `*` marks files with a quick save  
-- Disk (IEC drive 8–11) and C64 Ultimate file systems (SD, USB, Flash, FTP)  
-  - Disk: capacity check before saving; delete file or swap disk when full  
-  - UTF-8 filenames shown and saved (including decomposed Mac names); up to 126 bytes, paths up to 255  
-  - File list uses small font: 6 entries, names up to 40 characters  
-  - Recent files in *File* menu (`/Flash/config/plume.cfg`)  
-- Quick save (`F1`) writes only changes to `.bck` file  
-  - Restored automatically on open; full save deletes it  
-  - *Reload file* and *Restore from .bck* in *File* menu only  
-  - New / Open warn when changes live only in `.bck`  
-- Binary files open unnamed to prevent overwriting original  
-- Progress bar for load, save and print  
+The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` switches to the C64 layout. For other C64s and languages use PlumE REU 26d (branch [`main`](https://github.com/nmakk/plume64/tree/main)).
+
+## How it works
+
+### Pictures
+
+**Edit > Insert image...** opens the file window. Choose a **PNG, JPEG, Koala or Art Studio** file; the type is recognised from the contents. The picture goes into a new paragraph at the cursor.
+
+- It is converted to the 16 C64 colours and scaled down to fit 160 x 100 pixels. A smaller picture keeps its size.
+- The **paragraph's alignment** places it: left puts the text at its right, right puts the text at its left, and centre puts the text below.
+- It behaves like one character: the cursor steps over it, and one Backspace removes it.
+- A document can hold up to 95 pictures. A picture cannot go into a table cell.
+- A large JPEG takes a while (about 15 seconds for 800 x 600). Progressive JPEG and interlaced PNG files are not read.
+
+### Tables
+
+**Table > Insert table...** asks for the size: cursor left / right sets the columns (1 to 10), up / down the rows, and `RETURN` inserts it.
+
+| Key | In a table |
+|---|---|
+| `CTRL`+`I` | next cell (with `SHIFT`: the previous one) |
+| cursor keys | through the text and from cell to cell |
+| `RETURN` | recalculates if needed, then moves down |
+| `HOME` | start of the cell, then its end |
+
+- Text wraps inside its cell and the row grows with it, up to 24 lines.
+- The *Table* menu inserts and deletes rows and columns, and deletes the table.
+- A selection that starts in a cell stays in that cell: cut, copy, paste and colours act on that cell only.
+- The status bar shows where you are: `B3 from A1-F3` is cell B3 of a table that goes from A1 to F3.
+
+### Formulas
+
+Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a spreadsheet.
+
+| Type | Result |
+|---|---|
+| `=B2*C2` | a product of two cells |
+| `=SUM(D2:D9)` | the sum of a range |
+| `=(B2+B3)/2-1,5` | `+ - * /`, brackets and numbers; comma or point |
+
+- The cell shows the **result**, with two decimals. Click the cell to see and edit its formula.
+- The table is worked out when you leave a changed cell, on `RETURN`, when a document is opened, before printing, and with **Table > Recalculate**. The pointer is a small calculator meanwhile.
+- `?` means an error, for example two cells that refer to each other.
+
+### Files: which format to use
+
+| Format | Keeps | Use it for |
+|---|---|---|
+| **PLM** | everything, including pictures and tables | your own documents |
+| **RTF** | text, styles, colours, alignment, pictures, tables, formulas | Word, LibreOffice and other programs |
+| **TXT** | the text only (UTF-8) | plain text |
+
+- The format is recognised from the contents when a file is opened. *Save* keeps the format and place; *Save as* has PLM / RTF / TXT buttons.
+- In RTF a table is a real table and a formula is a Word field. A table made in another program is read with columns of equal width.
+- **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one.
+- Files come from the Ultimate's file system (SD, USB, Flash, FTP) or from disk drives 8 to 11. Recent files are in the *File* menu.
 
 ### Printing
-- Graphics, text and wide text on MPS-803 / MPS-801  
-  - A4 margins and paper tear-off  
-  - Large documents printed in chunks  
-  - Graphics printing follows paragraph alignment (text modes do not)  
-- Colour printing on Ultimate’s virtual printer (PNG COLOR); real printers receive no colour codes  
 
-### Input
-- 1351 mouse (USB mouse on Ultimate) or joystick; mouse wheel  
-- Pull-down menus with key caps; fully usable from keyboard (`RUN/STOP` opens menu bar)  
-- Quick keys `CTRL`+`N O S F A P C X V`  
-- Key click (menu option)  
-- Hungarian keyboard layout; `C=`+`Space` switches to C64 layout  
+![A page printed in colour, from a simulation of the Ultimate's virtual printer](docs/images/upic-26f-print.png)
 
-### C64 Ultimate extras
-- Keyboard and LED strip follow colour theme; keyboard LED shows unsaved changes  
-- FTP: cached copy deleted before opening, ensuring current file is read  
-- *FILE ERROR n* shows Ultimate’s error code  
-- Screen palette files (`.vpl`) in `docs/palettes/`  
+*The document above as a colour page (simulated print output).*
 
-## Install
+| Print menu | What it does |
+|---|---|
+| **Graphics** (`CTRL`+`P`) | the page with its fonts, styles, alignment, tables and pictures |
+| **Text**, **Wide text** | fast text with the printer's own letters, always black and white |
+| **U: Eject page** | finishes the page on the Ultimate's virtual printer, so its file is written |
 
-1. Copy [`dist/plume-26eU.crt`](dist/plume-26eU.crt) to the SD card or USB drive of the C64 Ultimate (it is also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26eU)).
-2. Enable the REU (16 MB recommended). Copy [`dist/plume-26eU.cfg`](dist/plume-26eU.cfg) next to the `.crt` (newer firmware loads it with the cartridge), or load it in the Ultimate's file browser (or set Turbo Control = C64U Turbo Registers, CPU Speed = 64, Badline Timing = Disabled by hand), then run the `.crt` from the file browser.
+- Documents with colours or pictures print **in colour** on the Ultimate's virtual printer (PNG). Real printers (Commodore MPS-803 / 801) print in black and white.
+- A picture takes time: a page with a photo took 82 seconds in a test. `RUN/STOP` stops the print.
+- Text beside a picture is printed below it.
 
-This is a test build: English menus, Hungarian keyboard layout. For other C64s and editions use PlumE REU 26d (branch `main`).
+### Scrolling and the mouse
+
+- The cursor keys scroll the page smoothly, pixel by pixel.
+- The **wheel** moves the cursor by 1, 2, 4 or 8 lines, depending on how fast you turn it. *Mouse Wheel Sensitivity* in the Ultimate's menu sets how many steps one click sends.
+- A double click selects a word, a triple click a sentence. A 1351 mouse, a USB mouse or a joystick all work.
+
+## Keys
+
+| Keys | Function |
+|---|---|
+| `RUN/STOP` | menu bar (every menu works from the keyboard) |
+| `CTRL`+`N` `O` `S` `P` | new, open, save, print |
+| `F1` | quick save |
+| `CTRL`+`X` `C` `V` `A` | cut, copy, paste, select all |
+| `C=`+cursor | select |
+| `CTRL`+`Z` / `Y`, `RESTORE` / `SHIFT`+`RESTORE` | undo / redo |
+| `CTRL`+`F`, `F8` | find and replace, find next |
+| `F3` `F5` `F7` | bold, italic, underline |
+| `C=`+`F1` `F3` `F5` `F7` | left, centre, right, justify |
+| `CTRL`+`1`..`8` | text colour |
+| `CTRL`+`9` / `0` | reverse video on / off |
+| `CTRL`+`←` | next colour theme |
+| `HOME` | start of the line, then its end |
+| `SHIFT`+`INST/DEL` | insert / overwrite |
+
+## Limits
+
+| | 16 MB REU | 8 MB REU |
+|---|---|---|
+| Document size | about 5.5 MB | about 1.5 MB |
+| Pictures | up to 95 | none |
+| Undo journal | 2 MB | 2 MB |
+
+The picture store takes 4 MB, so the largest document is smaller than in 26e-U (9.5 MB).
+
+Known problems:
+
+- *Fixed width* in the *Style* menu is not implemented yet.
+- Word continues the next paragraph beside a short picture paragraph, where PlumE starts it below the picture.
+- A formula edited in Word may come back as a plain result.
+- Opening a file whose quick save holds very big deletions may show *Document full*; confirm it and the file opens.
 
 ## Building
 
-`cc65` and `python3` are needed (`brew install cc65` on macOS). Then `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt` (the Upic engine plus the classic PlumE in command mode). `tools/upic/regress.sh` runs the emulator test suite.
+You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt`: the Upic editor, the picture decoder and the classic PlumE, which does files and printing. `tools/upic/regress.sh` runs the emulator tests (they need `py65` and `numpy`). Design notes: [Upic](docs/UPIC-DESIGN.md), [pictures](docs/IMAGES-DESIGN.md), [tables](docs/TABLES-DESIGN.md).
 
 ## Credits and licence
 
-- **Plume**: LABBEJ27 — <https://github.com/labbej27/plume64> (the online editor at [labbej.eu/plume](https://labbej.eu/plume) writes `.d64` disks Plume opens).
-- **PlumE REU**: Norbert Makk.
+- **Plume**: LABBEJ27, <https://github.com/labbej27/plume64> (the online editor at [labbej.eu/plume](https://labbej.eu/plume) writes `.d64` disks Plume opens).
+- **PlumE REU and the Upic edition**: Norbert Makk.
 - **Hungarian edition and keyboard**: mkckOner.
 - **unscii font**: viznut (public domain).
 

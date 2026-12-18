@@ -1,6 +1,6 @@
 # Tables in PlumE 26f-U (design)
 
-Status: design, not implemented. Branch `upic`. The user's decisions (2026-12-16) are in the first section.
+Status: implemented in 26f-U; some details changed on the way (the README describes the result). Branch `upic`. The user's decisions (2026-12-16) are in the first section.
 
 ## What the user sees
 
