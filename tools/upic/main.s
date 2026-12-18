@@ -803,7 +803,7 @@ replace:
         bcc @ok
         clc
         rts
-@ok:    jsr jr_rem                      ; the deleted bytes to R (undo)
+@ok:    jsr del_img                     ; the deleted bytes to R (undo) ; an image among them ?
         lda rp_e                        ; move the tail
         clc
         adc #<TEXT

@@ -417,53 +417,32 @@ tk_dl:  cmp #IMG_C
         inc dl_tp+1
 @x:     rts
 
-; relayout's first line X : not inside an image's band ; with images in the window no joining : rl_full from there
+; relayout's first line X : not inside an image's band ; an image deleted : no joining (its old band would match), rl_full
+; from there, as with an image in the new lines (both : in relayout's loop). The other images do not matter : their lines only move.
 rl_img: jsr img_back
         stx rl_first
         stx rl_from
-        jsr win_img
-        bcc @x
-        pla
-        pla
-        jmp rl_full
-@x:     rts
-
-; C = 1 : an image code in the window, or there was one at the last call (relayout : then a full layout from the first line)
-win_img:
-        lda wi_f
-        sta wi_o
-        lda #0
-        sta wi_f
-        sta p1
-        lda #>TEXT                      ; (TEXT is page aligned : whole pages, then the rest ; ~10 cycles a byte)
-        sta p1+1
-        ldy #0
-        ldx doclen+1
-        beq @part
-@full:  lda (p1),y
-        cmp #IMG_C
-        beq @hit
-        iny
-        bne @full
-        inc p1+1
-        dex
-        bne @full
-@part:  ldy doclen
-        beq @e
-@pl:    dey
-        lda (p1),y
-        cmp #IMG_C
-        beq @hit
-        tya
-        bne @pl
-        beq @e
-@hit:   inc wi_f
-@e:     lda wi_f
-        ora wi_o
-        cmp #1
         rts
-wi_f:   .byte 0
-wi_o:   .byte 0
+
+; replace's deleted bytes [rp_a, rp_b) : to the journal ; img_del = 1.. : an image code among them
+del_img:
+        jsr jr_rem
+        lda #0
+        sta img_del
+        mvw r0, rp_a
+@l:     lda r0
+        cmp rp_b
+        lda r0+1
+        sbc rp_b+1
+        bcs @x
+        jsr tget
+        cmp #IMG_C
+        bne :+
+        sta img_del
+:       incw r0
+        jmp @l
+@x:     rts
+img_del: .byte 0
 
 ; justification extra after a space -> A
 ln_add: lda ln_done
@@ -760,9 +739,9 @@ relayout:
         adc rl_k
         adc #1
         cmp #MAXL-1
-        bcc *+5
-        jmp @full
-        lda lf_s
+        bcc :+
+@fl:    jmp @full
+:       lda lf_s
         sta nl_pos
         lda lf_s+1
         sta nl_pos+1
@@ -771,6 +750,10 @@ relayout:
         jsr next_line
         sta lf_s
         stx lf_s+1
+        lda nl_pad                      ; (26f-U : an image in the new lines : a full layout)
+        ora nl_band
+        ora img_del
+        bne @fl
         lda nl_st
         sta lf_st
         cpx doclen+1
@@ -1009,6 +992,7 @@ rl_splice:
         sta rl_all
 @x:     lda rl_first
         rts
+        .segment "CODED"                ; (the room in CODEF)
 rl_mv:  lda LSL,x                       ; table[Y] = table[X] + delta
         clc
         adc rl_d

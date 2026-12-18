@@ -19,6 +19,10 @@ run align3k aligntest.py 3000
 run index ixtest.py 12000
 run undo undotest.py
 run imgscroll imgscroll.py
+run imgrel1 imgrelfuzz.py 1 60
+run imgrel2 imgrelfuzz.py 2 60
+run imgrel3 imgrelfuzz.py 3 60
+run imgrel4 imgrelfuzz.py 4 60
 run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
 run tblsel  tblsel.py
