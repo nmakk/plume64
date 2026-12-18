@@ -1098,6 +1098,7 @@ calc_auto:
         bpl :-
         lda ca_nn
         sta ca_n
+ca_rest:
         lda #0
         sta cc_auto
         lda ca_ch                       ; (changed : the cursor back, as it was)
@@ -1119,6 +1120,40 @@ calc_auto:
 :       mvw cursor, a24
         uidirty UI_STAT
 @x:     rts
+; (tbl_rowin : the cursor left a formula cell, or a changed one) the table at line A worked out, the cursor kept
+calc_at:
+        pha
+        ld24 win_base                   ; the cursor's global place
+        lda cursor
+        ldy cursor+1
+        jsr add24w
+        ldx #2
+:       lda a24,x
+        sta ca_gc,x
+        dex
+        bpl :-
+        lda #0
+        sta ca_ch
+        lda #1
+        sta cc_auto
+        pla
+        tax
+        jsr cc_bx
+        bcs @o
+        ld24 win_base                   ; its start (ca_fixc)
+        ldx cc_t0
+        lda LSL,x
+        ldy LSH,x
+        jsr add24w
+        ldx #2
+:       lda a24,x
+        sta ca_g,x
+        dex
+        bpl :-
+        mvw ca_dl, doclen
+        jsr cc_run
+        jsr ca_fixc
+@o:     jmp ca_rest
 ; C = 1 : the table cc_t0 .. cc_t1 has a cell starting with '=' (past style markers)
 ca_hasf:
         ldx cc_t0

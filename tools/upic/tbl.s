@@ -1667,8 +1667,10 @@ fh_op:  cpx tb_fr0
 :       rts
 tb_post2:
         jsr tb_curt
-        bne @x
-        ocall OV_TBL, tbl_rowin
+        beq @in
+        lda cl_on                       ; (out of the tables : only when it left a cell being watched)
+        beq @x
+@in:    ocall OV_TBL, tbl_rowin
 @x:     rts
         .segment "CODEG"
 ; the glyph in cell tc_i of line dl_L : C = 1 when that line is not its row's first and the cell's first line starts
@@ -1719,6 +1721,7 @@ fh_i:   inc fh_a+1
         inc fh_a+2
 :       rts
         .segment "CODEH"
+cl_on:  .byte 0                         ; the cursor's cell is watched (tbl_rowin : its table worked out when it leaves it)
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0
 tb_fcol: .byte 0
@@ -2288,8 +2291,14 @@ ts_tbl: jsr tb_isc                      ; Z = 1 : line X is a table line
 :       rts
 ; the cursor's row : its first content line's global place ; another one than before : rewrapped (tbl_fix)
 tbl_rowin:
-        mvw r0, cursor
+        jsr tb_curt                     ; the cursor's cell : its row's global start, its column (none : out of the tables)
+        beq :+
+        lda #$FF
+        sta cr_c
+        jmp @ck
+:       mvw r0, cursor
         jsr line_of
+        stx tr_y
 @u:     dex                             ; up to the row's first content line
         cpx #$FF
         beq @f
@@ -2310,26 +2319,138 @@ tbl_rowin:
         lda LSL,x
         ldy LSH,x
         jsr add24w
-        lda a24                         ; the same row : nothing
-        cmp tr_g
-        bne @n
-        lda a24+1
-        cmp tr_g+1
-        bne @n
+        ldx #2
+:       lda a24,x
+        sta cr_g,x
+        dex
+        bpl :-
+        ldx tr_y                        ; the column : the $BF before the cursor in its line
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta cr_c
+@c:     lda r0
+        cmp cursor
+        lda r0+1
+        sbc cursor+1
+        bcs @ck
+        jsr tget
+        cmp #TB_CELL
+        bne :+
+        inc cr_c
+:       incw r0
+        jmp @c
+@ck:    lda cl_on                       ; another cell than the watched one : that one's table worked out when it is a
+        beq @nw                         ; formula cell or its text changed
+        lda cr_c
+        cmp cl_c
+        bne @df
+        ldx #2
+:       lda cr_g,x
+        cmp cw_g,x
+        bne @df
+        dex
+        bpl :-
+        jmp @rw                         ; (the same cell)
+@df:    lda #0
+        sta cl_on
+        lda cl_fm
+        bne @calc
+        lda doclen
+        cmp cl_dl
+        bne @calc
+        lda doclen+1
+        cmp cl_dl+1
+        beq @nw
+@calc:  ldx #2                          ; its row in the window : the line
+:       lda cw_g,x
+        sta a24,x
+        dex
+        bpl :-
+        sb24 win_base
         lda a24+2
-        cmp tr_g+2
-        bne @n
+        bne @nw
+        lda a24
+        cmp doclen
+        lda a24+1
+        sbc doclen+1
+        bcs @nw
+        mvw r0, a24
+        jsr line_of
+        txa
+        ocall OV_CALC, calc_at
+        jmp tbl_rowin                   ; (the places moved : the cursor's cell again)
+@nw:    lda cr_c                        ; the cursor's cell watched now (out of the tables : none)
+        cmp #$FF
+        bne :+
         rts
-@n:     lda a24
-        sta tr_g
-        lda a24+1
-        sta tr_g+1
-        lda a24+2
-        sta tr_g+2
+:       sta cl_c
+        ldx #2
+:       lda cr_g,x
+        sta cw_g,x
+        dex
+        bpl :-
+        lda #1
+        sta cl_on
+        jsr cl_isf                      ; a formula cell ?
+        sta cl_fm
+        mvw cl_dl, doclen
+@rw:    ldx #2                          ; another row : rewrapped (a loaded row's long cells)
+:       lda cr_g,x
+        cmp tr_g,x
+        bne @n
+        dex
+        bpl :-
+        rts
+@n:     ldx #2
+:       lda cr_g,x
+        sta tr_g,x
+        dex
+        bpl :-
         lda #0
         sta tb_ins
         ocall OV_FIX, tbl_fix
+        mvw cl_dl, doclen               ; (the text as it is now : a change from here)
         rts
+; A = 1 : the watched cell's piece on its row's first line starts with '=' (past style markers)
+cl_isf: ldx tr_x
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta hc_k
+@p:     jsr tget
+        incw r0
+        cmp #13
+        beq @no
+        cmp #TB_CELL
+        bne @p
+        inc hc_k
+        lda hc_k
+        cmp cl_c
+        bne @p
+@m:     jsr tget
+        incw r0
+        cmp #'='
+        beq @y
+        cmp #$20
+        bcc @m
+        cmp #$C0
+        bcs @m
+@no:    lda #0
+        rts
+@y:     lda #1
+        rts
+cr_g:   .res 3
+cr_c:   .byte 0
+cw_g:   .res 3
+cl_c:   .byte 0
+cl_fm:  .byte 0
+cl_dl:  .word 0
+tr_y:   .byte 0
 ; a click at r0 (ms_text) : on a formula cell's '#' : that cell opened (its formula drawn) ; elsewhere than the
 ; opened cell : it is closed
 tbl_hclick:
