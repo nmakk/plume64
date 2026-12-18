@@ -1283,6 +1283,30 @@ ca_rest:
 :       mvw cursor, a24
         uidirty UI_STAT
 @x:     rts
+; (an opened document, a print) every table in the window with a formula worked out, the cursor kept
+calc_all:
+        lda #0
+        sta ca_ax
+@l:     ldx ca_ax
+        cpx nlines
+        bcs @x
+        jsr cc_tl
+        beq @t
+        inc ca_ax
+        jmp @l
+@t:     jsr cc_bx
+        jsr ca_hasf
+        bcc @nx
+        lda ca_ax
+        jsr calc_at
+        ldx ca_ax                       ; (its lines again : the results moved them)
+        jsr cc_bx
+@nx:    ldx cc_t1
+        inx
+        stx ca_ax
+        jmp @l
+@x:     rts
+ca_ax:  .byte 0
 ; (tbl_rowin : the cursor left a formula cell, or a changed one) the table at line A worked out, the cursor kept
 calc_at:
         pha

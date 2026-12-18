@@ -39,5 +39,16 @@ call(L['ptr_hide']); call(L['cur_hide'])
 a0 = e.indices().copy(); call(L['draw_view']); a1 = e.indices()
 d = (a0[24:232, 8:340] != a1[24:232, 8:340]).sum()
 check('no pointer traces on the text', d == 0, d)
+c0 = w('cursor')                                    # every table at once (an opened document, a print) : calc_all
+e.run_until('loop'); sp = m.sp; ret = 0xFFF0 - 1
+for addr, a in ((L['ovl_use'], 15), (L['calc_all'], None)):
+    ram[0x100 + sp] = ret >> 8; ram[0x100 + sp - 1] = ret & 255; m.sp = sp - 2
+    sv = m.pc; m.pc = addr
+    if a is not None: m.a = a
+    while m.pc != 0xFFF0: e.step()
+    m.pc = sv; m.sp = sp
+e.run_frames(30)
+t = txt()
+check('calc_all : both tables worked out, the cursor kept', b'=1,00' not in t and t.count(b'=13,50') == 2 and abs(w('cursor') - c0) <= 8, (t.count(b'=13,50'), w('cursor'), c0))
 print('failures:', fails)
 sys.exit(fails != 0)
