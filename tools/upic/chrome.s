@@ -713,159 +713,59 @@ numstr: .res 10
 
 ; ---------------- scroller knob ----------------
 draw_thumb:
-        lda win_base                    ; all in the window : by lines (exact), otherwise by bytes (26d)
-        ora win_base+1
-        ora win_base+2
-        ora suf_len
-        ora suf_len+1
-        ora suf_len+2
-        bne @bytes
-        lda nlines                      ; knob height = (SB_H-2) * RR / (nlines*10), at least 8
-        jsr mul10
-        lda v_t+1
-        bne @calc
-        lda v_t
-        cmp #<RR+1
-        bcs @calc
-        lda #SB_H-2                     ; everything visible : full track
+        jsr kn_calc                     ; (26f-U : one model : pixels of lines - the total kn_t24, the top kn_p24, the
+        bcc @k                          ; range kn_v24 ; C = 1 : all of it visible)
+        lda #SB_H-2
         sta kn_h
         lda #0
         sta kn_y
         jmp @draw
-@calc:  mvw kn_tot, v_t                 ; h = 194 * 220 / tot
+@k:     lda kn_t24+2                    ; h = 194 * 220 / total (at least 8)
+        bne @h8
         ldw r0, (SB_H-2)*RR
-        mvw r1, kn_tot
-        jsr div16
-        lda r0
-        cmp #8
-        bcs @h
-        lda #8
-@h:     sta kn_h
-        lda #SB_H-2                     ; y = vt * (194 - h) / vmax
-        sec
-        sbc kn_h
-        sta kn_r
-        mvw r0, vt
-        lda kn_r
-        jsr mul16x8
-        mvw r1, vmax
-        jsr div16
-        lda r0
-        sta kn_y
-        jmp @draw
-@bytes: lda ix_tot                      ; (26f-U : the line index known : by lines - the bytes of images and tables
-        ora ix_tot+1                    ; are no measure, the knob jumped)
-        ora ix_tot+2
-        beq @byb
-        ldx #2                          ; (ix_tot : not a V24 variable)
-:       lda ix_tot,x
-        sta kn_t24,x
-        dex
-        bpl :-
-        mvw r0, vt                      ; the top line : lines_before + vt / 10
-        jsr div10
-        pha
-        ld24 lines_before
-        pla
-        ldy #0
-        jsr add24w
-        st24 kn_p24
-        lda #VISIBLE
-        sta kn_v24
-        lda #0
-        sta kn_v24+1
-        sta kn_v24+2
-        jmp @sh
-@byb:   ld24 win_base                   ; total
-        lda doclen
-        ldy doclen+1
-        jsr add24w
-        ad24 suf_len
-        st24 kn_t24
-        mvw r0, vt                      ; pos = win_base + lstart[top]
-        jsr div10
-        tax
-        cpx nlines
-        bcc @tp
-        ldx nlines
-        dex
-@tp:    stx kn_top
-        ld24 win_base
-        ldx kn_top
-        lda LSL,x
-        ldy LSH,x
-        jsr add24w
-        st24 kn_p24
-        ldx kn_top                      ; visible bytes : lstart[top+22] - lstart[top]
-        txa
-        clc
-        adc #VISIBLE
-        bcs @ve
-        cmp nlines
-        bcc @vi
-@ve:    lda nlines
-@vi:    tay
-        lda LSL,y
-        sec
-        sbc LSL,x
-        sta kn_v24
-        lda LSH,y
-        sbc LSH,x
-        sta kn_v24+1
-        lda #0
-        sta kn_v24+2
-@sh:    lda kn_t24+2                    ; scale down until total < 256 (products * 194 stay 16-bit)
-        bne @s1
-        lda kn_t24+1
-        beq @sd
-@s1:    lsr kn_t24+2
-        ror kn_t24+1
-        ror kn_t24
-        lsr kn_p24+2
-        ror kn_p24+1
-        ror kn_p24
-        lsr kn_v24+2
-        ror kn_v24+1
-        ror kn_v24
-        jmp @sh
-@sd:    lda kn_t24                      ; (total 0 : full)
-        ora kn_t24+1
-        bne @t1
-        inc kn_t24
-@t1:    mvw r0, kn_v24                  ; h = v * 194 / t
-        lda #SB_H-2
-        jsr mul16x8
         mvw r1, kn_t24
         jsr div16
         lda r0+1
-        bne @hm
+        bne @h8
         lda r0
-        cmp #SB_H-2
-        bcc @h1
-@hm:    lda #SB_H-2
-@h1:    cmp #8
-        bcs @h2
-        lda #8
-@h2:    sta kn_h
-        lda #SB_H-2                     ; y = p * (194 - h) / (t - v)
+        cmp #8
+        bcs @h
+@h8:    lda #8
+@h:     sta kn_h
+        lda #SB_H-2                     ; y = (194 - h) * top / range (both scaled below 256)
         sec
         sbc kn_h
         sta kn_r
-        mvw r0, kn_p24
-        lda kn_r
-        jsr mul16x8
-        lda kn_t24
-        sec
-        sbc kn_v24
-        sta r1
-        lda kn_t24+1
-        sbc kn_v24+1
-        sta r1+1
-        ora r1
-        bne @dv
+        ldx #2
+:       lda kn_v24,x
+        sta ky_r,x
+        lda kn_p24,x
+        sta ky_p,x
+        dex
+        bpl :-
+@sc:    lda ky_r+2
+        ora ky_r+1
+        beq @sd
+        lsr ky_r+2
+        ror ky_r+1
+        ror ky_r
+        lsr ky_p+2
+        ror ky_p+1
+        ror ky_p
+        jmp @sc
+@sd:    lda ky_r
+        bne :+
         lda #0
         beq @y1
-@dv:    jsr div16
+:       sta r1
+        lda #0
+        sta r1+1
+        sta r0+1
+        lda ky_p
+        sta r0
+        lda kn_r
+        jsr mul16x8
+        jsr div16
         lda r0+1
         bne @ym
         lda r0
@@ -873,17 +773,6 @@ draw_thumb:
         bcc @y1
 @ym:    lda kn_r
 @y1:    sta kn_y
-        lda suf_len                     ; the end of the document in view : the knob at the bottom
-        ora suf_len+1
-        ora suf_len+2
-        bne @draw
-        lda vt
-        cmp vmax
-        lda vt+1
-        sbc vmax+1
-        bcc @draw
-        lda kn_r
-        sta kn_y
 @draw:
 ; the knob at kn_y (height kn_h), the track cleared
 draw_knob:
@@ -912,6 +801,136 @@ draw_knob:
 kn_r:   .byte 0
 kn_tot: .word 0
 kn_top: .byte 0
+ky_r:   .res 3
+ky_p:   .res 3
+; the view in pixels of lines (LH a line) : kn_t24 the document's height, kn_p24 the view's top, kn_v24 the range
+; (height - RR) ; C = 1 : all of it in the view. The window holding all : its lines ; else the line index's total (at
+; least the lines known), or an estimate from the bytes after the window.
+kn_calc:
+        lda win_base
+        ora win_base+1
+        ora win_base+2
+        ora suf_len
+        ora suf_len+1
+        ora suf_len+2
+        bne @part
+        lda nlines
+        sta a24
+        lda #0
+        sta a24+1
+        sta a24+2
+        jsr k_x10
+        st24 kn_t24
+        lda vp
+        sta a24
+        lda vp+1
+        sta a24+1
+        lda #0
+        sta a24+2
+        st24 kn_p24
+        jmp @rng
+@part:  ld24 lines_before               ; the lines known : before + the window's
+        lda nlines
+        ldy #0
+        jsr add24w
+        st24 kn_v24
+        lda ix_tot
+        ora ix_tot+1
+        ora ix_tot+2
+        beq @est
+        ldx #2
+:       lda ix_tot,x
+        sta a24,x
+        dex
+        bpl :-
+        cp24 kn_v24
+        bcs @t
+        ld24 kn_v24
+        jmp @t
+@est:   mvw r0, doclen                  ; + the bytes after the window / the window's bytes a line
+        lda nlines
+        sta r1
+        lda #0
+        sta r1+1
+        jsr div16
+        lda r0
+        bne :+
+        lda #1
+:       sta kn_b
+        ld24 suf_len
+        lda kn_b
+        jsr k_div8
+        ad24 kn_v24
+@t:     jsr k_x10
+        st24 kn_t24
+        ld24 lines_before
+        jsr k_x10
+        lda vp
+        ldy vp+1
+        jsr add24w
+        st24 kn_p24
+@rng:   ld24 kn_t24                     ; the range : height - the view
+        lda #<RR
+        ldy #>RR
+        jsr sub24w
+        lda a24+2
+        bmi @all
+        ora a24+1
+        ora a24
+        beq @all
+        st24 kn_v24
+        ld24 kn_p24                     ; the top at most the range
+        cp24 kn_v24
+        bcc :+
+        ld24 kn_v24
+        st24 kn_p24
+:       clc
+        rts
+@all:   sec
+        rts
+; a24 = a24 * 10
+k_x10:  asl a24
+        rol a24+1
+        rol a24+2
+        ldx #2
+:       lda a24,x
+        sta k_t,x
+        dex
+        bpl :-
+        asl a24
+        rol a24+1
+        rol a24+2
+        asl a24
+        rol a24+1
+        rol a24+2
+        clc
+        lda a24
+        adc k_t
+        sta a24
+        lda a24+1
+        adc k_t+1
+        sta a24+1
+        lda a24+2
+        adc k_t+2
+        sta a24+2
+        rts
+; a24 = a24 / A
+k_div8: sta kn_b
+        lda #0
+        ldx #24
+@l:     asl a24
+        rol a24+1
+        rol a24+2
+        rol
+        cmp kn_b
+        bcc :+
+        sbc kn_b
+        inc a24
+:       dex
+        bne @l
+        rts
+k_t:    .res 3
+kn_b:   .byte 0
         .segment "V24"
 kn_t24: .res 3
 kn_p24: .res 3

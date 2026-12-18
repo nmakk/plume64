@@ -29,6 +29,7 @@ run tblfuzz1 tblfuzz.py 1 60
 run tblfuzz2 tblfuzz.py 2 60
 run tblbig tblbig.py
 run sbpage sbpage.py
+run sbknob sbknob.py
 run imgedit imgview.py /tmp/imgview.png --edit
 run imgdown imgview.py /tmp/imgdown.png --down
 run svtest ../imgtool/svtest.py

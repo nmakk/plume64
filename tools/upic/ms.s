@@ -577,6 +577,8 @@ sb_c:   .byte 0
 ; knob drag (26d sbar_drag) : the knob follows the mouse at once, the text jumps when the mouse rests 6 frames
 ; or at the release
 sb_drag:
+        lda #0
+        sta sb_far
         lda kn_y                        ; (the knob where it is : a click without a move does not jump - the
         sta sb_shown                    ; position from the knob is not exactly the view's, the view moved a little)
         lda #0
@@ -617,50 +619,28 @@ sb_drag:
         lda sb_todo
         beq @x
         jsr sb_goto
-@x:     ocall OV_STY, repaint           ; (the view from its first character : no broken rows)
-        uidirty UI_THUMB
+@x:     lda sb_far                      ; (26f-U : only after a far jump : the view from its first character)
+        beq :+
+        ocall OV_STY, repaint
+:       uidirty UI_THUMB
         rts
 sb_y:   .byte 0
 sb_shown: .byte 0
 sb_todo: .byte 0
 
-; the view to knob position sb_y
+; the view to knob position sb_y (26f-U : the same model as the knob, kn_calc : pixels of lines)
 sb_goto:
-        lda win_base
-        ora win_base+1
-        ora win_base+2
-        ora suf_len
-        ora suf_len+1
-        ora suf_len+2
-        bne @bytes
-        lda sb_y                        ; vt = y * vmax / (track - h)
-        sta r0
-        lda #0
-        sta r0+1
-        mvw r1, vmax
-        jsr mul16                       ; r0 = r0 * r1 (y < 194, vmax < 2500)
-        lda #SB_H-2
+        ocall OV_UI, kn_calc
+        bcc :+
+        rts
+:       lda #SB_H-2                     ; target = range * y / (194 - h)
         sec
         sbc kn_h
-        sta r1
-        lda #0
-        sta r1+1
-        lda r1
-        bne @d
+        bne :+
         rts
-@d:     ocall OV_UI, div16
-        lda r0                          ; whole lines (no strobing)
-        sta vt
-        lda r0+1
-        sta vt+1
-        jsr clamp_vt
-        jmp msp::cur_view
-@bytes: ld24 win_base                   ; g = total * y / (track - h)
-        lda doclen
-        ldy doclen+1
-        jsr add24w
-        ad24 suf_len
-        ldx #0                          ; scale the total below 65536
+:       sta sb_d
+        ld24 kn_v24                     ; (the range scaled below 65536)
+        ldx #0
 @sc:    lda a24+2
         beq @s0
         lsr a24+2
@@ -675,11 +655,8 @@ sb_goto:
         lda #0
         sta r1+1
         jsr mul24                       ; a24 = r0 * r1
-        lda #SB_H-2
-        sec
-        sbc kn_h
-        beq @x
-        jsr div24a                      ; a24 /= A
+        lda sb_d
+        jsr div24a
         ldx sb_sh
         beq @g
 @up:    asl a24
@@ -687,9 +664,76 @@ sb_goto:
         rol a24+2
         dex
         bne @up
-@g:     jsr gotopos
+@g:     st24 kn_p24                     ; the target top (pixels)
+        lda win_base                    ; the window holds all : the view there
+        ora win_base+1
+        ora win_base+2
+        ora suf_len
+        ora suf_len+1
+        ora suf_len+2
+        bne @part
+@in:    lda a24
+        sta vt
+        lda a24+1
+        sta vt+1
+        jsr clamp_vt
+        jmp msp::cur_view
+@part:  ld24 lines_before               ; in the window's range : target - before * 10
+        ocall OV_UI, k_x10
+        st24 kn_t24
+        ld24 kn_p24
+        cp24 kn_t24
+        bcc @far
+        sb24 kn_t24
+        lda a24+2
+        bne @far
+        lda a24
+        cmp vmax
+        lda a24+1
+        sbc vmax+1
+        bcc @in
+        lda a24
+        cmp vmax
+        bne @far
+        lda a24+1
+        cmp vmax+1
+        beq @in
+@far:   ld24 win_base                   ; far : the place by the same share of the bytes (y / (194 - h))
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        ldx #0
+@bs:    lda a24+2
+        beq @b0
+        lsr a24+2
+        ror a24+1
+        ror a24
+        inx
+        bne @bs
+@b0:    stx sb_sh
+        mvw r0, a24
+        lda sb_y
+        sta r1
+        lda #0
+        sta r1+1
+        jsr mul24
+        lda sb_d
+        jsr div24a
+        ldx sb_sh
+        beq @gp
+@bu:    asl a24
+        rol a24+1
+        rol a24+2
+        dex
+        bne @bu
+@gp:    jsr gotopos
+        lda #1
+        sta sb_far
         uidirty UI_STAT
-@x:     rts
+        rts
+sb_d:   .byte 0
+sb_far: .byte 0
 sb_sh:  .byte 0
 
 ; r0 = r0 * r1 (16 bits)
