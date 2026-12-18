@@ -1,5 +1,5 @@
 #!/bin/sh
-# PlumE 26e-U cartridge (Magic Desk) : the Upic engine starts (banks 1-7), the classic PlumE HU (CMDMODE) is in banks 8..
+# PlumE 26f-U cartridge (Magic Desk) : the Upic engine starts (banks 1-7), the classic PlumE HU (CMDMODE) is in banks 8..
 # (INIT copies it into REU bank 2 ; its overlay window is $1100, 26d : $0F00), its overlays, fonts, SD module, LED and printer modules in the usual 26d banks.
 # usage : mkcart.sh [extra ca65 options]  ->  ../../build/plume-upic-hu.crt
 set -e
@@ -48,6 +48,6 @@ for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); do
 for i in 0 1 2 3 4 5 6 7; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
 for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
 cat fsmall.bin fnormal.bin > $ROOT/build/ufonts.bin
-python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26E-U HU" md \
+python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $ROOT/build/plume-upic-hu.crt "PLUME-E 26F-U HU" md \
     20=$ROOT/build/ufonts.bin 21=$ROOT/build/cls/it0.bin 22=$ROOT/build/cls/it1.bin 59=$ROOT/build/font-normal.bin 60=$ROOT/build/font-small.bin 61=$ROOT/build/sd.bin 62=$ROOT/build/led.bin 63=$ROOT/build/pr.bin $EXTRA
 ls -l $ROOT/build/plume-upic-hu.crt
