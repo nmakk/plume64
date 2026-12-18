@@ -619,10 +619,7 @@ ptr_show2:
 @hi:
         stx g_psr                       ; screen row (fixed columns)
         ldx g_pr
-        lda ptr_k,x
-        sta g_pk
-        lda ptr_r,x
-        sta g_pq
+        jsr ptr_ld
         lda #0
         sta g_pc
 @col:   asl g_pq
@@ -756,6 +753,13 @@ ptr_hide:
 @x:     rts
 
 ; outline (k) and fill (r) bits, 8 pixels per row
+; a row of the pointer's shape (26f-U : its tables changed while the program works - calc.s cc_ptr)
+ptr_ld:
+pk_op:  lda ptr_k,x
+        sta g_pk
+pr_op:  lda ptr_r,x
+        sta g_pq
+        rts
 ptr_k:  .byte %10000000, %11000000, %10100000, %10010000, %10001000, %10000100, %10000010, %10001111, %10101000, %11010100, %10010100, %00001010, %00001100
 ptr_r:  .byte %00000000, %00000000, %01000000, %01100000, %01110000, %01111000, %01111100, %01110000, %01010000, %00001000, %00001000, %00000100, %00000000
 

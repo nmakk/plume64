@@ -1721,6 +1721,9 @@ fh_i:   inc fh_a+1
         inc fh_a+2
 :       rts
         .segment "CODEH"
+; the busy pointer (a little calculator : the outline black, its display red) : rows of 8 pixels, 13 rows
+busy_k: .byte %11111110, %10000010, %11111110, %10101010, %11111110, %10101010, %11111110, %10101010, %11111110, 0, 0, 0, 0
+busy_r: .byte %00000000, %01111100, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, %00000000, 0, 0, 0, 0
 cl_on:  .byte 0                         ; the cursor's cell is watched (tbl_rowin : its table worked out when it leaves it)
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0

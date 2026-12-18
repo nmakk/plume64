@@ -10,8 +10,27 @@ calc_cmd:
         jsr cc_bounds
         bcc cc_run
         rts
-; the table cc_t0 .. cc_t1 : every formula cell worked out again
-cc_run: lda #1
+; the table cc_t0 .. cc_t1 : every formula cell worked out again (the pointer a little calculator meanwhile)
+cc_run: lda #<busy_k
+        ldx #>busy_k
+        ldy #<busy_r
+        jsr cc_ptr
+        jsr cc_run1
+        lda #<ptr_k
+        ldx #>ptr_k
+        ldy #<ptr_r
+cc_ptr: pha                             ; the pointer's tables : A / X the outline, Y (+ X) the fill ; drawn again
+        jsr ptr_hide
+        pla
+        sei                             ; (the four bytes at once)
+        sta pk_op+1
+        stx pk_op+2
+        sty pr_op+1
+        stx pr_op+2
+        cli
+        jmp ptr_show
+cc_run1:
+        lda #1
         sta cc_r
 @row:   lda cc_r
         cmp cc_nr

@@ -56,5 +56,15 @@ for _ in range(3): key('DOWN')
 e.run_frames(40)
 t = txt(); cur = w('cursor')
 check('down out of a formula cell : the cursor leaves it', cur > t.index(b'End') - 1, (cur, t.index(b'End')))
+seen = set()
+orig = e.step
+def st():
+    seen.add(ram[L['pk_op'] + 1] | ram[L['pk_op'] + 2] << 8); orig()
+e.step = st
+p = txt().index(b'302') + 3
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT', 'LSHIFT'); key('RIGHT'); key('DEL'); key('3'); key('DOWN', 'LSHIFT'); e.run_frames(30)
+e.step = orig
+check('the busy pointer while it worked, the arrow after', L['busy_k'] in seen and (ram[L['pk_op'] + 1] | ram[L['pk_op'] + 2] << 8) == L['ptr_k'], [hex(x) for x in seen])
 print('failures:', fails)
 sys.exit(fails != 0)
