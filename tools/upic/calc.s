@@ -11,24 +11,32 @@ calc_cmd:
         bcc cc_run
         rts
 ; the table cc_t0 .. cc_t1 : every formula cell worked out again (the pointer a little calculator meanwhile)
-cc_run: lda #<busy_k
+cc_run: lda g_pon                       ; (shown before : again after)
+        sta cc_pw
+        jsr ptr_hide
+        lda #<busy_k
         ldx #>busy_k
         ldy #<busy_r
         jsr cc_ptr
+        jsr ptr_show2                   ; (the calculator : even when a key hid the pointer)
         jsr cc_run1
+        jsr ptr_hide
         lda #<ptr_k
         ldx #>ptr_k
         ldy #<ptr_r
-cc_ptr: pha                             ; the pointer's tables : A / X the outline, Y (+ X) the fill ; drawn again
-        jsr ptr_hide
-        pla
-        sei                             ; (the four bytes at once)
+        jsr cc_ptr
+        lda cc_pw
+        beq :+
+        jmp ptr_show2
+:       rts
+cc_ptr: sei                             ; the pointer's tables : A / X the outline, Y (+ X) the fill (four bytes at once)
         sta pk_op+1
         stx pk_op+2
         sty pr_op+1
         stx pr_op+2
         cli
-        jmp ptr_show
+        rts
+cc_pw:  .byte 0
 cc_run1:
         lda #1
         sta cc_r

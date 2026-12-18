@@ -66,5 +66,16 @@ ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'
 key('RIGHT', 'LSHIFT'); key('RIGHT'); key('DEL'); key('3'); key('DOWN', 'LSHIFT'); e.run_frames(30)
 e.step = orig
 check('the busy pointer while it worked, the arrow after', L['busy_k'] in seen and (ram[L['pk_op'] + 1] | ram[L['pk_op'] + 2] << 8) == L['ptr_k'], [hex(x) for x in seen])
+p = txt().index(b'303') + 3                         # a click out of a changed cell (the pointer shown) : no traces
+ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
+key('RIGHT', 'LSHIFT'); key('RIGHT'); key('DEL'); key('4')
+ram[L['m_x']] = 60; ram[L['m_x'] + 1] = 0; ram[L['m_y']] = 30; e.run_frames(5)     # (the mouse moved : shown)
+e.btn = 1; e.run_frames(6); e.btn = 0; e.run_frames(40)
+ram[L['m_x']] = 120; ram[L['m_y']] = 120; e.run_frames(10)                          # moved away
+check('the click : worked out', b'=316,50' in txt(), txt()[40:90])
+call(L['ptr_hide']); call(L['cur_hide'])
+a0 = e.indices().copy(); call(L['draw_view']); a1 = e.indices()
+d = (a0[24:232, 8:340] != a1[24:232, 8:340]).sum()
+check('no pointer traces on the text', d == 0, d)
 print('failures:', fails)
 sys.exit(fails != 0)
