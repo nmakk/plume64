@@ -162,7 +162,13 @@ cc_cell:
         bcc @m
         cmp #$C0
         bcs @m
+        cmp #' '                        ; (spaces at its start : not taken - gone when it is written)
+        bne :+
         ldx cb_n
+        bne :+
+        incw r0
+        jmp @k
+:       ldx cb_n
         cpx #CBN
         bcs :+
         sta CCB,x
@@ -179,9 +185,10 @@ cc_cell:
 @nx:    ldx cc_x
         inx
         cpx cc_t1
-        beq @l
-        bcc @l
-        rts
+        beq :+
+        bcs @rt
+:       jmp @l
+@rt:    rts
 ; the piece of column cc_wc in line cc_x : cc_ps (after its $BF), cc_pe (the next $BF / CR)
 cc_piece:
         ldx cc_x
@@ -1222,7 +1229,7 @@ ca_hasf:
 @m:     jsr tget                        ; the cell's first character
         cmp #'='
         beq @y
-        cmp #$20
+        cmp #$21                        ; (markers and spaces before it)
         bcc :+
         cmp #$C0
         bcc @b

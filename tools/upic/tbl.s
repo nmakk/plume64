@@ -2597,7 +2597,7 @@ cl_isf: ldx tr_x
         incw r0
         cmp #'='
         beq @y
-        cmp #$20
+        cmp #$21                        ; (markers and spaces before it)
         bcc @m
         cmp #$C0
         bcs @m
@@ -2673,7 +2673,7 @@ tbl_hclick:
         cmp #'='
         beq @op
         incw r0
-        cmp #$20
+        cmp #$21                        ; (markers and spaces before it)
         bcc @m
         cmp #$C0
         bcs @m
