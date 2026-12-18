@@ -10,7 +10,7 @@
         .import _text, _doclen, _font_width, _draw_glyph, _gch, _gx, _gstyle, _is_mark, _mark_state
         .import _img_bank, _reu_addr, _reu_c64, _reu_len, _reu_fetch
 .ifdef OV13
-        .export _pr_spec13, _pr_ink
+        .export _pr_spec13, _pr_pict
         .import _c_pc
 _rows   = _text + 3200 - 14 * 60         ; (rows in src/main.c : text + PMAX ; MAXDOC checked there)
         .importzp ptr1
@@ -29,10 +29,13 @@ _pr_spec:
 .endif
         sta sp_p
         stx sp_p+1
+.ifndef OV13
         lda pi_on
         beq :+
         jmp img
-:       lda sp_p
+:
+.endif
+        lda sp_p
         sta sp_q
         lda sp_p+1
         sta sp_q+1
@@ -76,13 +79,25 @@ img0:   lda #1                          ; its slot, its lines
         sec
         sbc #$20
         sta pi_slot
+.ifdef OV13                             ; (the colour print : src/prpic.s prints it : its alignment, its slot)
+        sta $0541
+        lda sp_c
+        sta $0540
+        lda #1
+        sta _pr_pict
+        lda sp_i                        ; the text after its code
+        clc
+        adc #5
+        jmp retp
+.else
         lda #1
         jsr addq
         jsr ldq
         sec
         sbc #$20
-        sta pi_left
         beq ret0
+        asl                             ; (twice as many strips as lines : square pixels)
+        sta pi_left
         lda #0                          ; its header (+$1F40) : state 2, w (+7), h (+8)
         sta sp_y
         sta sp_y+1
@@ -158,19 +173,8 @@ img:    lda pi_left                     ; done : its text (after the code)
         jmp retp
 @go:    lda #0
         sta sp_r
-.ifdef OV13
-        ldx pi_pass                     ; the pass : its ink, its levels
-        lda inks,x
-        sta _pr_ink
-        txa
-        asl
-        asl
-        asl
-        asl
-        sta sp_lt
-.endif
-@row:   lda pi_row                      ; y = row * 10 + r * 5 / 4
-        ldx #10
+@row:   lda pi_row                      ; y = row * 5 + r * 5 / 8
+        ldx #5
         jsr mul8
         sta sp_y
         stx sp_y+1
@@ -179,6 +183,7 @@ img:    lda pi_left                     ; done : its text (after the code)
         asl
         clc
         adc sp_r
+        lsr
         lsr
         lsr
         clc
@@ -244,9 +249,6 @@ img:    lda pi_left                     ; done : its text (after the code)
         lsr
         lsr
 :       and #15
-.ifdef OV13
-        ora sp_lt
-.endif
         tax
         lda lum,x
         sta sp_t
@@ -282,18 +284,10 @@ img:    lda pi_left                     ; done : its text (after the code)
         beq :+
         jmp @row
 :
-.ifdef OV13
-        ldx pi_pass                     ; the same strip again with the next ink ; after the last one : the next strip
-        inx
-        txa
-        and #3
-        sta pi_pass
-        bne @sm
-.endif
         inc pi_row
         dec pi_left
-@sm:
         lda #1
+.endif
 retp:   clc                             ; 1 + p + A
         adc sp_p
         tay
@@ -765,15 +759,7 @@ fetch:  sta _reu_len
         jmp _reu_fetch
 bits:   .byte $80, $40, $20, $10, $08, $04, $02, $01
 .ifdef OV13
-_pr_ink: .byte 0
-pi_pass: .byte 0
-sp_lt:  .byte 0
-inks:   .byte 4, 1, 2, 0                ; yellow, magenta, cyan, black
-lum:                                    ; a C64 colour's level for each ink (255 : none) ; most of its grey taken out, black only deepens ; one dither for all
-        .byte 255, 255, 50, 239, 226, 73, 223, 114, 41, 0, 98, 255, 255, 137, 242, 255   ; yellow
-        .byte 255, 255, 64, 228, 63, 229, 49, 245, 121, 150, 109, 255, 255, 249, 105, 255   ; magenta
-        .byte 255, 255, 220, 103, 205, 95, 77, 223, 223, 198, 238, 255, 255, 151, 128, 255   ; cyan
-        .byte 0, 255, 207, 229, 213, 217, 209, 235, 209, 188, 227, 80, 120, 243, 231, 159   ; black
+_pr_pict: .byte 0
 .else
 lum:    .byte 0, 255, 104, 175, 112, 144, 72, 208, 122, 88, 152, 80, 120, 200, 136, 168
 .endif

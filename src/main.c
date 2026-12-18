@@ -3913,7 +3913,7 @@ unsigned __fastcall__ pr_spec13(unsigned p);    /* (the same in OVERLAY13 : the 
 #if MAXDOC != 3200u
 #error "src/prspec.s knows the place of rows : MAXDOC"
 #endif
-extern unsigned char pr_ink;                    /* the ink of a picture's pass ; 0 : black, or not a picture */
+extern unsigned char pr_pict;                   /* it found a picture : pr_pic prints it */
 #endif
 static void print_graphics(void)
 {
@@ -4137,6 +4137,10 @@ static void print_doc(unsigned char mode)
    Ultimate REST API-ja allitja at a led-modulon at (src/led.s -D PR, 63. bank), a nyomtatas pedig tintaszint valt (ESC r n).
    A grafikus mod Epson FX-80 emulaciot hasznal (8 tu = egy szovegsor : nincs sorok kozti atfedes), a szoveges a Commodore MPS-t. */
 static unsigned char pr_col;                    /* a legutobbi nyomtatas szines volt (az Ultimate beallitasai at vannak allitva) */
+#ifdef CMDMODE
+void pic_(void);                                /* src/prpic.s (OVERLAY4) */
+void pr_pic(void) { ovl_load(4); pic_(); ovl_load(13); }       /* (resident : OVERLAY13 calls it) */
+#endif
 #pragma code-name (push, "OVERLAY13")
 #pragma rodata-name (push, "OVERLAY13")
 static const unsigned char pcol[8] = { 0, 255, 5, 2, 1, 6, 3, 4 };      /* CTRL+1..8 -> tinta : fekete, (feher : nincs), narancs, cian, magenta, zold, viola, sarga */
@@ -4217,8 +4221,13 @@ static void c_graphics(void)
         memset(cc, 0xFE, PRINT_CARDS * 8);
         gbase = (unsigned)strip;
         x = PRINT_LEFT + PA_OFF;
-        q = pr_spec13(p);                       /* 26f-U : a table line, a picture strip (four passes over each other : pr_ink) */
-        if (pr_ink) memset(cc, pr_ink, PRINT_CARDS * 8);
+        q = pr_spec13(p);                       /* 26f-U : a table line, a picture */
+        if (pr_pict) {
+            pr_pic();                           /* (text[] was its work area ; OVERLAY13 fresh : pr_pict 0) */
+            doc_read(text, print_g, doclen);
+            cur = 255;
+            n = q - 1;
+        } else {
         if (q) n = q - 1;
         else for (q = p; q < n; ++q) {
             c = text[q];
@@ -4265,7 +4274,8 @@ static void c_graphics(void)
             }
         }
         c_byte(CR);
-        if (!pr_ink) c_byte(10);                /* (black, the last pass : the paper moves) */
+        c_byte(10);
+        }
         if (n >= doclen) {
             if (!c_more()) break;
             p = 0;
