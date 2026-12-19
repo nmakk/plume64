@@ -1042,7 +1042,10 @@ kn_calc:
         lda vp
         ldy vp+1
         jsr add24w
-        st24 kn_p24
+        lda vp+1                        ; (vp is signed : below 0 while a glide goes on after the window's slide)
+        bpl :+
+        dec a24+2
+:       st24 kn_p24
 @rng:   ld24 kn_t24                     ; the range : height - the view
         lda #<RR
         ldy #>RR
