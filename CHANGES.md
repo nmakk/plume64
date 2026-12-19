@@ -4,22 +4,18 @@ This project is **PlumE** (*enhanced* Plume), and its edition for a C64 with a R
 
 The original Plume has since taken over two of the shared fixes (lost keystrokes, flicker-free line and status drawing). Nothing else of the original's later work (2.3 HU "Hide idle pointer", the `dist/*.prg` programs) is merged here.
 
-## 0f. After 26f-U (not released yet)
+## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
-### Formulas
+### Formulas and Word files (second build, 2026-12-19)
 - Numbers up to 3 600 000 000 000 (21 million before), worked out with 4 decimals and shown with 2. Too large shows `?`.
 - Whole results without `,00`: `1250000`, `42,50`. Numbers typed as `50 000`, `1.250.000` or `1,250,000.50` are understood (`50 000` counted as 50 before).
 - New: `AVERAGE`, `MIN`, `MAX`, `COUNT`, lists (`=SUM(B2;B4;D2:D5)`), `ABOVE`, `LEFT`, `RIGHT`, `BELOW` as in Word (`=SUM(ABOVE)`), and `%` (`=D6*27%`).
 - New: `ROUND(x;decimals)`, `INT`, `ABS`, `SIGN`, `MOD(x;y)`, `PRODUCT` and powers (`=2^10`, whole exponents from 0).
 - A formula that uses a cell with an error shows `?` too (it counted as 0 before). A result too wide for its column shows `#` (it was cut off before).
 - A formula may use results that stand after it: the table is worked out again until they agree.
-
-### RTF from Word
 - Fix: table formulas written or edited in Word were read together with their result (`=b2*c2100000`) and showed `?`. Now only the formula is read, without Word's format switches, and worked out when the document is opened.
 - Fix: the instruction of other Word fields (`HYPERLINK "..."`, `PAGE`) came into the text. Now only their visible text does.
 - Fix: `ő` and `ű` written by Word in a Central European font (`\fcharset238`) were read as `?` and `û`.
-
-## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
 ### Pictures
 - *Edit > Insert image...*: PNG (not interlaced), baseline JPEG, Koala and Art Studio, in a new paragraph at the cursor. Scaled into 160 x 100, dithered to the 16 colours. Text flows beside left and right pictures; centred ones stand alone.

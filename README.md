@@ -12,7 +12,7 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 
 - **Pictures** in the text: PNG, JPEG, Koala and Art Studio, with the text flowing beside them.
 - **Tables** of up to 10 columns, with row and column operations.
-- **Formulas** in table cells: `=B2*C2`, `=SUM(D2:D9)`.
+- **Formulas** in table cells: `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`.
 - **Pictures and tables in RTF**, in both directions: they are real pictures and tables in Word.
 - **Pictures and tables on paper**, in colour on the Ultimate's virtual printer.
 - **Mouse wheel** with acceleration, a more accurate scroll bar, and a fix for *Print > U: Eject page*, which could hang the machine.
