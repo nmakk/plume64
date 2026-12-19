@@ -13,7 +13,9 @@ K_SUFF  = 15
 SP_MAX  = 64                    ; (a longer token is taken as right)
 
 ; sp_w (sp_n bytes : sp_let codes, bit 7 a capital), sp_1st (<> 0 : starts a sentence) -> C = 1 : wrong
+ow_add: inc ow_set                      ; (spellown.s : what is not right yet goes into the list ; ow_new <> 0 : there was some)
 sp_tok: lda #0
+        sta ow_new
         sta sp_p0
         sta sp_aft
 @part:  ldx sp_p0                       ; the part sp_p0 .. sp_p1
@@ -38,7 +40,15 @@ sp_tok: lda #0
         bne @ok
         jsr sp_word
         bcc @ok
-        lda sp_1st                      ; not found : a capital inside a sentence is a name
+        lda ow_set
+        beq @nf
+        inc ow_set                      ; (2 : sp_hit sets the bits)
+        inc ow_new
+        ldy #K_WORD
+        jsr sp_look
+        dec ow_set
+        bne @ok
+@nf:    lda sp_1st                      ; not found : a capital inside a sentence is a name
         bne @bad
         lda sp_w
         bmi @good
@@ -52,7 +62,9 @@ sp_tok: lda #0
         lda #1
         sta sp_aft
         bne @part
-@good:  clc
+@good:  lda #0
+        sta ow_set
+        clc
         rts
 
 ; the part sp_p0 .. sp_p1 (2 letters or more) -> C = 0 : found
@@ -173,8 +185,6 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
         io_on
         lda #>sp_b
         sta $DF03
-        lda sp_bk
-        sta $DF06
         lda #0
         sta $DF08
         sta $DF0A
@@ -183,6 +193,8 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
         sty $DF04
         lda sp_h
         sta $DF05
+        lda sp_bk                       ; (again each time : a byte at a bank's end moved it on)
+        sta $DF06
         lda #1
         sta $DF07
         lda #$91
@@ -193,7 +205,7 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
         lda sp_b
         and sp_bit,x
         beq @no
-        tya
+@nb:    tya
         clc
         adc sp_by
         tay
@@ -207,7 +219,25 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
         io_off
         clc
         rts
-@no:    io_off
+@no:    lda ow_set                      ; Add word : the bit is set
+        cmp #2
+        bne @nf
+        lda sp_b
+        ora sp_bit,x
+        sta sp_b
+        lda #<sp_b
+        sta $DF02
+        sty $DF04
+        lda sp_h
+        sta $DF05
+        lda sp_bk
+        sta $DF06
+        lda #1
+        sta $DF07
+        lda #$90
+        sta $DF01
+        bne @nb
+@nf:    io_off
         sec
         rts
 ; ---------------- Edit > Spelling : on / off, the first time with the word list read into the REU ----------------
@@ -224,52 +254,81 @@ sp_toggle:
         bne @r
         lda #MSG_SPRE
         bne @m
-@r:     ocall OV_IX, led_stop           ; (a LED command half done on the UCI)
-        ocall OV_FILE, cc_on            ; (the pointer a little calculator meanwhile)
+@r:     jsr sp_busy
         jsr sp_load
-        php
-        ocall OV_FILE, cc_off
-        plp
+        jsr sp_idle
         bcc @l
         lda #MSG_SPNF
 @m:     ocall OV_DLG, dlg_show
         rts
 @l:     inc sp_ok
-@y:     lda #$FF                        ; (the whole view to look at)
+@y:     lda ow_ok                       ; the own words, once
+        bne @z
+        inc ow_ok
+        jsr sp_busy
+        jsr ow_load
+        jsr sp_idle
+@z:     lda #$FF                        ; (the whole view to look at)
         sta sp_on
+        rts
+
+sp_busy:
+        ocall OV_IX, led_stop           ; (a LED command half done on the UCI)
+        ocall OV_FILE, cc_on            ; (the pointer a little calculator meanwhile)
+        rts
+sp_idle:                                ; (C kept)
+        php
+        ocall OV_FILE, cc_off
+        plp
         rts
 
 ; the word list file, the first one found in sp_dirs -> the REU ; C = 1 : none, or not whole
 sp_load:
-        io_on
-        ldx UCI_CMD                     ; an Ultimate at all ?
-        io_off
-        cpx #$C9
-        beq :+
-        sec
-        rts
-:        lda #0
-        sta sp_i
-@f:     ldx sp_i                        ; OPEN_FILE (read) : folder + name (the working folder stays as it is)
-        lda sp_dirs,x
+        jsr sp_ult
+        bcs @x
+        ldx #sp_dirs-ow_name
+@f:     lda ow_name,x
         cmp #$FF
-        bne :+
-        sec
-        rts
-:        lda #2
-        sta sp_cb+1
+        beq @x                          ; (C = 1)
+        lda #1
+        jsr sp_open
+        stx sp_i
+        bcs @nx
+        ldx #sp_lrow-ow_lrow
+        jsr sp_reu
+        bcs @nx
+        lda ow_len+2                    ; all of it came ?
+        cmp #SP_BANKS
+        bne @nx
+        lda ow_len
+        ora ow_len+1
+        bne @nx
+        clc
+@x:     rts
+@nx:    ldx sp_i
+        bne @f
+
+; the file ow_name + X (a folder : and plume-hu.dic) opened, mode A ; C = 1 : an error ; X past the name
+sp_open:
+        sta sp_cb+2
         lda #1
         sta sp_cb
-        sta sp_cb+2
+        lda #2
+        sta sp_cb+1
+        txa
+        pha
         ldy #3
-@d:     lda sp_dirs,x
-        inx
+@d:     lda ow_name,x
+        beq @e
         sta sp_cb,y
+        inx
         iny
-        cmp #0
         bne @d
-        dey
-        stx sp_i
+@e:     inx
+        pla
+        beq @s
+        txa
+        pha
         ldx #0
 @n:     lda sp_name,x
         sta sp_cb,y
@@ -277,49 +336,74 @@ sp_load:
         inx
         cpx #sp_nend-sp_name
         bne @n
+        pla
+        tax
+@s:     sty sp_cl
+        stx sp_i
+        jsr sp_send
+        ldx sp_i
+        rts
+
+; LOAD_REU with the row ow_lrow + X, then CLOSE ; ow_len : the bytes that came ; C = 1 : an error
+sp_reu: ldy #0
+@c:     lda ow_lrow,x
+        sta sp_cb,y
+        inx
+        iny
+        cpy #10
+        bne @c
+        lda img_bank                    ; (C : below)
+        clc
+        adc sp_cb+4
+        sta sp_cb+4
         sty sp_cl
         jsr sp_send
-        bcs @f
-        ldx #9                          ; LOAD_REU
-@c:     lda sp_lrow,x
-        sta sp_cb,x
-        dex
-        bpl @c
-        lda img_bank
-        clc
-        adc #SP_BANK0+4
-        sta sp_cb+4
-        lda #10
-        sta sp_cl
-        jsr sp_send
         php
-        lda #3                          ; CLOSE_FILE
+        ldx #1                          ; "$110000 BYTES ..."
+@d:     lda sp_rx,x
+        cmp #'0'
+        bcs :+
+        lda #'0'                        ; (a space)
+:       cmp #'A'
+        bcc :+
+        sbc #7
+:       and #$0F
+        ldy #4
+:       asl ow_len
+        rol ow_len+1
+        rol ow_len+2
+        dey
+        bne :-
+        ora ow_len
+        sta ow_len
+        inx
+        cpx #7
+        bne @d
+        jsr sp_close
+        plp
+        rts
+sp_close:
+        lda #3
         sta sp_cb+1
         lda #2
         sta sp_cl
-        ldx #6                          ; (the answer "$110000 BYTES ..." : all of it came ; kept from the next one)
-@k:     lda sp_rx,x
-        sta sp_cb+2,x
-        dex
-        bpl @k
-        jsr sp_send
-        plp
-        bcs @nx
-        ldx #6
-@t:     lda sp_cb+2,x
-        cmp sp_all,x
-        bne @nx
-        dex
-        bpl @t
-        clc
-        rts
-@nx:    jmp @f
-sp_lrow: .byte 1, $21, 0, 0, 0, 0, 0, 0, SP_BANKS, 0
-sp_all: .byte "$110000"
-        .assert SP_BANKS = $11, error, "sp_all"
+        jmp sp_send
+ow_lrow: .byte 1, $21, 0, OW_HI, OW_BANK+4, 0, 0, OW_MAX, 0, 0
+sp_lrow: .byte 1, $21, 0, 0, SP_BANK0+4, 0, 0, 0, SP_BANKS, 0
 sp_name: .byte "plume-hu.dic"
 sp_nend:
+ow_name: .byte "/Flash/config/plume-words.txt", 0
 sp_dirs: .byte 0, "/Usb0/", 0, "/Usb1/", 0, "/Usb2/", 0, "/SD/", 0, "/Flash/", 0, $FF      ; (first : the Ultimate's working folder)
+
+; C = 1 : no Ultimate
+sp_ult: io_on
+        ldx UCI_CMD
+        io_off
+        cpx #$C9
+        clc
+        beq :+
+        sec
+:       rts
 
 ; the command sp_cb (sp_cl bytes) -> the first bytes of the answer : sp_rx, of the status : sp_rs ; C = 1 : an error
 sp_send:
@@ -428,7 +512,7 @@ sp_sn:  .byte 0
 sp_cl:  .byte 0
 sp_rx:  .res 8
 sp_rs:  .res 2
-sp_cb:  .res 40
+sp_cb:  .res 136                        ; (a word's letters may be 2 bytes each)
 sp_bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
 sp_n:   .byte 0
 sp_1st: .byte 0
@@ -443,6 +527,7 @@ sp_by:  .byte 0
 sp_m:   .byte 0
 sp_k:   .byte 0
 sp_b:   .byte 0
+        .assert <sp_b <> $FF, error, "sp_hit : $DF03 is set once"
 sp_h:   .res 5
 sp_s:   .res 5
 sp_w:   .res SP_MAX

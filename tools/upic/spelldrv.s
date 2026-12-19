@@ -55,8 +55,7 @@ sp_tick:
 :       stx sp_on
         cpx #2                          ; (the cursor may have left that word meanwhile : idle is past 16, nobody asks again)
         beq sq_watch
-@x:     lda #OV_ED                      ; the editor's overlay back : the next key does not wait for it
-        jmp ovl_use                     ; (returns to the main loop)
+@x:     bne sq_back                     ; (always)
 @ch:    ldx #2
 :       lda win_base,x
         sta sq_wb,x
@@ -65,12 +64,14 @@ sp_tick:
         lda #$FF
         sta sp_on
         bne @go
+sq_back: lda #OV_ED                     ; the editor's overlay back : the next key does not wait for it
+        jmp ovl_use                     ; (returns to the main loop)
 
 ; the word with the cursor was not marked : the cursor gone from it ? its line again
 sq_watch:
         ldx #sq_sk0-sq_v
         jsr sq_incur
-        bcs @x
+        bcs sq_back
         lda #0
         sta sq_sk
         mvw r0, sq_sk0
@@ -81,8 +82,6 @@ sq_watch:
         lda #15
         sta idle
         rts
-@x:     lda #OV_ED
-        jmp ovl_use
 ; C = 1 : start < cursor <= end, the pair at sq_v + X
 sq_incur:
         lda sq_v,x
@@ -270,7 +269,11 @@ sq_flush:
         tax
         lda sp_let,x
         bne @z
-@cu:    ldx #sq_ts-sq_v                 ; being typed : later
+@cu:    lda ow_st                       ; Edit > Add word
+        beq :+
+        jsr ow_tok
+        jmp @z
+:       ldx #sq_ts-sq_v                 ; being typed : later
         jsr sq_incur
         bcc @lk
         ldx #3
@@ -305,18 +308,11 @@ sq_first:
         dec r0+1
 :       dec r0
         jsr tget
-        cmp #13
+        ldx #sq_stn-sq_st-1
+:       cmp sq_st,x
         beq @y
-        cmp #TB_CELL
-        beq @y
-        cmp #'.'
-        beq @y
-        cmp #'!'
-        beq @y
-        cmp #'?'
-        beq @y
-        cmp #':'
-        beq @y
+        dex
+        bpl :-
         cmp #'0'
         bcc @nd
         cmp #'9'+1
@@ -428,6 +424,8 @@ sq_wave:
 @n:     inc sq_c0
         bne @c
 @e:     jmp ptr_unguard
+sq_st:  .byte 13, TB_CELL, ".!?:"         ; (a sentence starts after these)
+sq_stn:
 sq_red: .byte $22, $AA, $AA, $AA        ; (the themes' papers : white, black, blue, black)
 sq_wb:  .byte $FF, $FF, $FF
 sq_sk:  .byte 0
