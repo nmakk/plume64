@@ -26,7 +26,7 @@ def call(addr):
     sv = m.pc; m.pc = addr
     while m.pc != 0xFFF0: e.step()
     m.pc = sv; m.sp = sp
-NITEMS = [7, 13, 9, 8, 4, 4, 9, 5]       # File Edit Style Color Align Print Table ?
+NITEMS = [7, 14, 9, 8, 4, 4, 9, 5]       # File Edit Style Color Align Print Table ?
 def settle(n=40):
     for _ in range(n):
         e.run_frames(1, limit=8_000_000)

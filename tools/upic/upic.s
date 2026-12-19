@@ -7,7 +7,7 @@
         .import __BSS_RUN__, __BSS_SIZE__, __DFONTS_LOAD__
         .import __CODED_LOAD__, __CODED_RUN__, __CODED_SIZE__, __CODEF_LOAD__, __CODEF_RUN__, __CODEF_SIZE__
         .import __DOC0_LOAD__, __DOC0_SIZE__, __CODEB_LOAD__, __CODEB_RUN__, __CODEB_SIZE__
-        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__, __OV_FIX_LOAD__, __OV_FIX_SIZE__, __OV_CALC_LOAD__, __OV_CALC_SIZE__
+        .import __OV_ED_LOAD__, __OV_ED_SIZE__, __OV_UI_LOAD__, __OV_UI_SIZE__, __OV_DOC_LOAD__, __OV_DOC_SIZE__, __OV_MS_LOAD__, __OV_MS_SIZE__, __OV_STY_LOAD__, __OV_STY_SIZE__, __OV_MENU_LOAD__, __OV_MENU_SIZE__, __OV_DOC2_LOAD__, __OV_DOC2_SIZE__, __OV_DLG_LOAD__, __OV_DLG_SIZE__, __OV_FIND_LOAD__, __OV_FIND_SIZE__, __OV_FILE_LOAD__, __OV_FILE_SIZE__, __OV_UNDO_LOAD__, __OV_UNDO_SIZE__, __OV_IX_LOAD__, __OV_IX_SIZE__, __OV_IMG_LOAD__, __OV_IMG_SIZE__, __OV_TB2_LOAD__, __OV_TB2_SIZE__, __OV_FIX_LOAD__, __OV_FIX_SIZE__, __OV_CALC_LOAD__, __OV_CALC_SIZE__, __OV_SPL_SIZE__
         .ifdef CRT
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
@@ -68,6 +68,7 @@ go2:    ldx #0
         .include "tbl.s"
         .include "calc.s"
         .include "calcdrv.s"
+        .include "spell.s"
         .include "vars.inc"
 
         .segment "INIT"
@@ -259,6 +260,11 @@ classic:
         ldx #OVL_BANK0+4
         ldy #3
         jsr ov_cp
+        lda #16                         ; (16 -> bank 3 $5000, after the image tool)
+        sta is_n
+        lda #$50
+        sta is_d
+        jsr icopy
         lda has_cls
         bne :+
         jmp @x

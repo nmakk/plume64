@@ -415,6 +415,8 @@ MSG_BADIMG = 144
 MSG_CELL  = 153
 MSG_TIMG  = 162
 MSG_TSEL  = 171
+MSG_SPNF  = 180
+MSG_SPRE  = 189
 dg_tab: .word st_quit, st_lose, 0, 0
         .byte 1
         .word st_undo, st_nundo, 0, 0
@@ -455,6 +457,14 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_tbl, st_ts1, st_ts2, 0
         .byte 0
+        .word st_spl, st_sp1, st_sp2, 0
+        .byte 0
+        .word st_spl, st_sp3, 0, 0
+        .byte 0
+st_spl:   .byte "Spelling", 0
+st_sp1:   .byte "The word list cannot be read.", 0
+st_sp2:   .byte "Copy plume-hu.dic to USB or SD.", 0
+st_sp3:   .byte "Needs a 16 MB REU.", 0
 st_img:   .byte "Insert image", 0
 st_ni1:   .byte "Images need a 16 MB REU.", 0
 st_bi1:   .byte "The picture cannot be read.", 0

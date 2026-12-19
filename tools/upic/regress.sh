@@ -30,6 +30,8 @@ run tblcalc tblcalc.py
 run tblfunc tblfunc.py
 run tblfunc2 tblfunc.py 2
 run rtfread rtfread.py
+run spell spelltest.py
+run spellload spellload.py
 run tblauto tblauto.py
 run tblleave tblleave.py
 run tblfuzz1 tblfuzz.py 1 60

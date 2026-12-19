@@ -691,20 +691,20 @@ mn_mark:
         lda style                       ; Plain : no style
         and #7
         bne @nn
-        sec
+@yy:    sec
         rts
 @nn:    clc
         rts
 @s1:    tax
         lda style
         and mn_bit-1,x
-        bne @y
-        beq @n
+        bne @yy
+        beq @nn
 @s7:    cmp #7
-        bne @n
+        bne @nn
         lda d_small
-        bne @y
-        beq @n
+        bne @yy
+        beq @nn
 @c:     cmp #M_COLOR
         bne @a
         jsr has_selection
@@ -734,9 +734,14 @@ mn_mark:
 @e:     cmp #M_EDIT
         bne @h
         lda mn_i
+        cmp #13
+        beq @sp
         cmp #11
         bne @n
         lda overwrite
+        bne @y
+        beq @n
+@sp:    lda sp_on
         bne @y
         beq @n
 @h:     cmp #M_HELP
@@ -958,61 +963,86 @@ do_menu:
         lda mn_ch
         jmp (mn_j)
 mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_table, cm_help
-cm_table:                               ; 26f-U : the table commands (OV_TB2)
-        ocall OV_TB2, tbl_cmd
-        rts
 cm_print:
         ora #$50                        ; (straight to the command : the File menu's renumbering is not for it)
-        ocall OV_FILE, file_cmd
-        rts
+        bne cf_f
 cm_file:
         cmp #2                          ; New, Open ; the recent files : 8 + k ; the rest moved up by their count
-        bcc @f
+        bcc cf_f
         sec
         sbc #2
         cmp mn_rc
         bcs @r
         adc #8
-        bne @f
+        bne cf_f
 @r:     sec
         sbc mn_rc
         clc
         adc #2
-@f:     ocall OV_FILE, file_cmd
-        rts
+cf_f:   ldx #CM_FILE
+; command A in the overlay of row X
+cm_go:  pha
+        lda cm_tab,x
+        sta oc_n
+        ldy cm_tab+2,x
+        lda cm_tab+1,x
+        tax
+        pla
+        jmp ovl_call
+cm_table:                               ; 26f-U : the table commands (OV_TB2)
+        ldx #CM_TBL
+        bne cm_go
+cm_color:
+        ora #$40
+        ldx #CM_COL
+        bne cm_go
+cm_align:
+        ldx #CM_ALI
+        bne cm_go
+cm_style:                               ; (26f-U : the commands in OV_STY, the room here for the Table menu)
+        ldx #CM_STY
+        bne cm_go
+cm_help:                                ; (26f-U : in OV_UI)
+        ldx #CM_HLP
+        bne cm_go
 cm_edit:
+        ldx #CM_ED
         cmp #6
-        bcs @e6
-        ocall OV_ED, edit_cmd
-        rts
-@e6:    bne @e7
-        ocall OV_FIND, find_dialog
-        rts
-@e7:    cmp #7
-        bne @k
-        ocall OV_FIND, find_next
-        rts
-@k:     tax                             ; delete forward, line start / end, tab, overwrite, insert image : as keys
+        bcc cm_go
+        ldx #CM_FD
+        cmp #6
+        beq cm_go
+        ldx #CM_FN
+        cmp #7
+        beq cm_go
+        ldx #CM_SPL
+        cmp #13
+        beq cm_go
+        tax                             ; delete forward, line start / end, tab, overwrite, insert image : as keys
         lda ek_tab-8,x
         sta key
         lda #0
         sta key_m
-        ocall OV_ED, handle_pet
-        rts
+        ldx #CM_KEY
+        bne cm_go
 ek_tab: .byte $94, $13, $09, $FB, $F9
-cm_style:                               ; (26f-U : the commands in OV_STY, the room here for the Table menu)
-        ocall OV_STY, style_cmd
-        rts
-cm_color:
-        ora #$40
-        ocall OV_STY, apply_style_a
-        rts
-cm_align:
-        ocall OV_STY, set_align_a
-        rts
-cm_help:                                ; (26f-U : in OV_UI)
-        ocall OV_UI, help_cmd
-        rts
+.macro cmrow name, n, target
+name = * - cm_tab
+        .byte n
+        .word target
+.endmacro
+cm_tab:
+        cmrow CM_FILE, OV_FILE, file_cmd
+        cmrow CM_TBL, OV_TB2, tbl_cmd
+        cmrow CM_COL, OV_STY, apply_style_a
+        cmrow CM_ALI, OV_STY, set_align_a
+        cmrow CM_STY, OV_STY, style_cmd
+        cmrow CM_HLP, OV_UI, help_cmd
+        cmrow CM_ED, OV_ED, edit_cmd
+        cmrow CM_FD, OV_FIND, find_dialog
+        cmrow CM_FN, OV_FIND, find_next
+        cmrow CM_SPL, OV_SPL, sp_toggle
+        cmrow CM_KEY, OV_ED, handle_pet
 
 ; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
 mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_table, ml_help
@@ -1020,7 +1050,7 @@ MFBUF   = $CF00                         ; the File list with the recent files (O
 ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
           .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
           .byte "Delete forward", 0, "SHIFT+HOME", 0, "Line start / end", 0, "HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
-          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Insert image...", 0, 0, $FF
+          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Insert image...", 0, 0, "Spelling", 0, 0, $FF
 ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underline", 0, "F7", 0, "RVS on", 0, "CTRL+9", 0
           .byte "RVS off", 0, "CTRL+0", 0, "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, $FF
 ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
