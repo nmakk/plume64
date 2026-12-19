@@ -93,11 +93,10 @@ tl_walk:
         tax
         lda win_base+2
         sbc tl_p0+2
-        beq *+5
-        jmp @no
-        cpx #$1F
-        bcc *+5
-        jmp @no
+        beq @nf
+@far:   jmp @no
+@nf:    cpx #$1F
+        bcs @far
         ldx #2                          ; the table of this paragraph's line starts (once per paragraph,
 @ck:    lda tl_p0,x                     ; again after an edit : the journal length, or another font)
         cmp tl_cp,x
@@ -149,11 +148,13 @@ tl_walk:
         bcc @ok
         dex
         bmi @no
-@ok:    txa                             ; (0 : the paragraph start itself, only if the piece reaches it)
-        bne @set
-        lda r1
-        ora r1+1
-        bne @no
+@ok:    txa                             ; 0 : the paragraph start itself, even when the piece ends before it (within its
+        bne @set                        ; first line : a cut there gave other line breaks than the screen's) ; if the room
+        lda r1                          ; is not enough, later, when the view is higher - only at the very top the cut
+        beq @s0
+        jsr view_top                    ; (div10 ends with lda)
+        beq @no
+@s0:    ldx #0
 @set:   lda tl_p0
         clc
         adc tl_lo,x
