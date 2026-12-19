@@ -4832,7 +4832,7 @@ static unsigned char rtf_code(unsigned u)
     unsigned char i;
     if (u < 128) return u < 32 ? ' ' : (unsigned char)u;
     for (i = 0; i < sizeof ucode / 2; ++i) if (ucode[i] == u) return 128 + i;
-    if (u == 0xA0) return ' ';
+    if (u == 0xA0 || u == 0x202F) return ' ';   /* (no-break spaces : Word's thousands) */
     return '?';
 }
 
@@ -4973,9 +4973,9 @@ static const char r_kw[] = "b\0i\0ul\0ulnone\0plain\0ql\0pard\0qc\0qr\0qj\0cf\0c
 #endif
     "fonttbl\0stylesh\0info\0header\0footer\0object\0footnot\0listtab\0listove\0";
 #pragma code-name (push, "CODE")
+static void r_cnew(void) { rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; }
 static unsigned char r_col(void) { return rnum < rcn ? rctab[(unsigned char)rnum] : 0; }
 #pragma code-name (pop)
-static void r_cnew(void) { rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; }
 static void r_ign(void) { rcur |= 8; }
 static void r_word(void)
 {

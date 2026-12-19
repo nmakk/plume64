@@ -44,30 +44,30 @@ def check(name, ok, info=''):
 def fmt(v):
     s = '-' if v < 0 else ''; n = int(abs(v) * 100 + Fr(1, 2))
     if not n: return '0'
-    return s + format(n // 100, ',').replace(',', ' ') + (',%02d' % (n % 100) if n % 100 else '')
+    return s + str(n // 100) + (',%02d' % (n % 100) if n % 100 else '')
 def many(title, data, forms, w=38):
     """data : cells of column A ; forms : (formula, the result) in column B"""
     n = max(len(data), len(forms)); rows = [[data[i] if i < len(data) else '', forms[i][0] if i < len(forms) else ''] for i in range(n)]
     res = run(rows, [76 - w, w])
     for i, (f, want) in enumerate(forms): check(title + f, res(i + 1, 1) == want, (res(i + 1, 1), want))
 D = ['50 000', '1.250.000', '2,5', '-3', 'text', '', '1,250,000.50', '0.125', '12 db', '2 000 000 000', '1250 000']
-many('', D, [('=A1*2', '100 000'), ('=A2', '1 250 000'), ('=A3*A4', '-7,50'), ('=A7', '1 250 000,50'), ('=A8*1000', '125'), ('=A10*500', '1 000 000 000 000'),
-    ('=A10*A10', '?'), ('=A1*27%', '13 500'), ('=1000*5,5%', '55'), ('=200*0,125', '25'), ('=A11', '1 250'), ('=10/3*3', '10')])
-many('', D, [('=SUM(A1:A4)', '1 299 999,50'), ('=AVERAGE(A3:A6)', '-0,25'), ('=MIN(A1:A6)', '-3'), ('=max(a1:a6)', '1 250 000'), ('=COUNT(A1:A6)', '4'),
-    ('=SUM(A3;A4;10)', '9,50'), ('=SUM(A3,A4,A1:A1)', '49 999,50'), ('=COUNT(A5;A6;A1)', '1'), ('=MAX(A4*2;-7)', '-6'), ('=MIN(5;3;4)+1', '4'),
+many('', D, [('=A1*2', '100000'), ('=A2', '1250000'), ('=A3*A4', '-7,50'), ('=A7', '1250000,50'), ('=A8*1000', '125'), ('=A10*500', '1000000000000'),
+    ('=A10*A10', '?'), ('=A1*27%', '13500'), ('=1000*5,5%', '55'), ('=200*0,125', '25'), ('=A11', '1250'), ('=10/3*3', '10')])
+many('', D, [('=SUM(A1:A4)', '1299999,50'), ('=AVERAGE(A3:A6)', '-0,25'), ('=MIN(A1:A6)', '-3'), ('=max(a1:a6)', '1250000'), ('=COUNT(A1:A6)', '4'),
+    ('=SUM(A3;A4;10)', '9,50'), ('=SUM(A3,A4,A1:A1)', '49999,50'), ('=COUNT(A5;A6;A1)', '1'), ('=MAX(A4*2;-7)', '-6'), ('=MIN(5;3;4)+1', '4'),
     ('=AVERAGE(1;2)*SUM(2;SUM(3;MAX(1;4)))', '13,50')])
-many('', D, [('=SUM(LEFT)', '50 000'), ('=sum(left)+1', '1 250 001'), ('=AVERAGE(A5:A6)', '?'), ('=MIN(A5:A6)', '0'), ('=SUM(A1', '?'), ('=SUM()', '?'), ('=ABOVE', '?'),
+many('', D, [('=SUM(LEFT)', '50000'), ('=sum(left)+1', '1250001'), ('=AVERAGE(A5:A6)', '?'), ('=MIN(A5:A6)', '0'), ('=SUM(A1', '?'), ('=SUM()', '?'), ('=ABOVE', '?'),
     ('=FOO(A1)', '?'), ('=1/0', '?'), ('=SUM(A1:A2;)', '?'), ('=-(2+3)*-4', '20')])
 r = run([['Item', 'Price', 'Qty', 'Sum'], ['a', '50 000', '2', '=B2*C2'], ['b', '9 000', '2', '=B3*C3'], ['', '', '', ''], ['total', '', '', '=SUM(ABOVE)'],
          ['', '=SUM(BELOW)', '=SUM(RIGHT)', '=D5'], ['', '7', '=D7', '=C7']], [16, 20, 20, 20], again=True)
-check('=SUM(ABOVE) 118 000', r(5, 3) == '118 000', r(5, 3)); check('=SUM(BELOW) 7, =SUM(RIGHT) 118 000', (r(6, 1), r(6, 2)) == ('7', '118 000'), (r(6, 1), r(6, 2)))
+check('=SUM(ABOVE) 118000', r(5, 3) == '118000', r(5, 3)); check('=SUM(BELOW) 7, =SUM(RIGHT) 118000', (r(6, 1), r(6, 2)) == ('7', '118000'), (r(6, 1), r(6, 2)))
 check('a circle of two : ?', (r(7, 2), r(7, 3)) == ('?', '?'), (r(7, 2), r(7, 3)))
 r = run([['=B3*2', '=A1+1'], ['x', '=SUM(ABOVE)+A1'], ['', '=B4+1'], ['', '=SUM(B5:B6)'], ['', '3'], ['', '4']], [38, 38], again=True)
 check('results used before their formula', (r(1, 0), r(1, 1), r(2, 1), r(3, 1), r(4, 1)) == ('16', '17', '33', '8', '7'), [r(1, 0), r(1, 1), r(2, 1), r(3, 1), r(4, 1)])
 r = run([['=SUM(ABOVE)', '=A3'], ['=A4*1', '=SUM(LEFT)'], ['=1/0', '=A3+1'], ['=SUM(ABOVE)', '=B3*0']], [38, 38])
 check('circles through a direction, errors passed on', [r(i, c) for i in (1, 2, 3, 4) for c in (0, 1)] == ['0', '?', '?', '?', '?', '?', '?', '?'], [r(i, c) for i in (1, 2, 3, 4) for c in (0, 1)])
 r = run([['1 250 000', '=A1', '=A1*1000', '=A1+0,55', '=C1']], [16, 12, 12, 12, 24])
-check('narrow columns : thousands together, then #', r(1, 1) in ('1 250 000', '1250000') and r(1, 2) == '#' and r(1, 4) == '?', [r(1, c) for c in range(1, 5)])
+check('narrow columns : #', r(1, 1) == '1250000' and r(1, 2) == '#' and r(1, 4) == '?', [r(1, c) for c in range(1, 5)])
 rnd = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
 t4 = lambda x: Fr(int(abs(x) * 10000), 10000) * (1 if x >= 0 else -1)
 def expr(d):

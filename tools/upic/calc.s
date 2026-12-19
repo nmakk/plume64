@@ -1,7 +1,7 @@
 ; ======================================================================================
 ; 26f-U tables : the formulas (OV_CALC). A cell "=result =formula" : the formula is worked out again and its result
 ; written before it. Values : 56 bits, signed, 4 decimals (x 10000) : up to 3.6 million millions ; shown with 2 decimals
-; (none when whole), the thousands apart ("1 250 000,50"). An error, a circle, too large : "?" ; too wide for its column : "#".
+; (none when whole). An error, a circle, too large : "?" ; too wide for its column : "#".
 ; Formula : + - * / ( ) unary -, %, numbers, cell names A1 (column A..J, row 1..),
 ; SUM AVERAGE MIN MAX COUNT ( items ; items ) : an item = A1:B3, ABOVE, LEFT, RIGHT, BELOW or an expression.
 ; The cells row by row, left to right ; again while a formula looked at one after it (cc_fwd) and results change.
@@ -1208,7 +1208,7 @@ m_res:  ldx #VW-1                       ; (too large : the error)
         jsr v_neg
 :       jmp vs_pushv
 
-; ---------------- the result as text : RB ("-1 234,50" ; an error : "?") ----------------
+; ---------------- the result as text : RB ("-1234,50" ; an error : "?") ----------------
 cc_fmt: lda cc_err
         bne @q
         lda vs_p
@@ -1222,9 +1222,7 @@ cc_fmt: lda cc_err
         lda #0
         sta m_sg
         jsr m_abs
-        lda #$FF
-        sta fm_sp
-fm_2:   lda #0
+        lda #0
         sta rb_n
         jsr v_top1                      ; |VAL| + 0,005 (to 2 decimals)
         lda P
@@ -1272,17 +1270,7 @@ fm_2:   lda #0
         jsr fm_c
         tya
         beq @fr
-        and fm_sp                       ; (fm_sp = $FF : thousands apart)
-        beq @w
-@m3:    cmp #3
-        bcc :+
-        sbc #3
-        bcs @m3
-:       tax
-        bne @w1
-        lda #' '
-        jsr fm_c
-@w1:    jmp @w
+        jmp @w
 @fr:    lda fm_h                        ; the hundredths : two digits (none : whole)
         beq @x
         pha
@@ -1310,14 +1298,9 @@ fm_one: sta RB
         sta rb_n
         sta cc_err                      ; (not a number : cc_fit leaves it)
         rts
-; the result too wide for its column : the thousands together, else "#"
+; the result too wide for its column : "#"
 cc_fit: lda cc_err
         bne @x
-        jsr @ms
-        bcc @x
-        lda #0
-        sta fm_sp
-        jsr fm_2
         jsr @ms
         bcc @x
         lda #'#'
@@ -1507,7 +1490,6 @@ cn_cl:  .byte 0
 md_v:   .byte 0
 wd_s:   .byte 0
 wd_c:   .res 4
-fm_sp:  .byte 0
 fi_w:   .byte 0
 fi_s:   .byte 0
 fi_i:   .byte 0

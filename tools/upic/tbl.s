@@ -3056,19 +3056,13 @@ tf_wrapc:
         bne @nsp
         jsr tf_addw                     ; a space : on this line, a break after it
         incw tf_i
-        lda tf_j                        ; (26f-U : a formula cell "=result =formula" : the result alone on its line,
-        cmp #1                          ; the spaces of its thousands - a digit after them - no place to break)
+        mvw tf_lb, tf_i
+        lda tf_j                        ; (26f-U : a formula cell "=result =formula" : the result alone on its line)
+        cmp #1
         bne :+
         lda tf_eq
-        beq :+
-        jsr tf_get
-        cmp #'0'
-        bcc @end
-        cmp #'9'+1
-        bcs @end
-        bcc @ch
-:       mvw tf_lb, tf_i
-        jmp @ch
+        bne @end
+:       jmp @ch
 @nsp:   lda tf_i                        ; too wide (and not the line's first character) : break
         cmp tf_s
         bne :+

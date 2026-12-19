@@ -8,7 +8,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ### Formulas
 - Numbers up to 3 600 000 000 000 (21 million before), worked out with 4 decimals and shown with 2. Too large shows `?`.
-- Results with the thousands apart and without `,00`: `1 250 000`, `42,50`. Numbers typed as `50 000`, `1.250.000` or `1,250,000.50` are understood (`50 000` counted as 50 before).
+- Whole results without `,00`: `1250000`, `42,50`. Numbers typed as `50 000`, `1.250.000` or `1,250,000.50` are understood (`50 000` counted as 50 before).
 - New: `AVERAGE`, `MIN`, `MAX`, `COUNT`, lists (`=SUM(B2;B4;D2:D5)`), `ABOVE`, `LEFT`, `RIGHT`, `BELOW` as in Word (`=SUM(ABOVE)`), and `%` (`=D6*27%`).
 - A formula that uses a cell with an error shows `?` too (it counted as 0 before). A result too wide for its column shows `#` (it was cut off before).
 - A formula may use results that stand after it: the table is worked out again until they agree.

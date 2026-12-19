@@ -50,6 +50,7 @@ check('a field without a result', r'{\rtf1 x {\field{\*\fldinst PAGE}} y\par}', 
 check('styles, quotes, alignment as before', r'{\rtf1{\colortbl;\red255\green0\blue0;}\pard\qc {\b B}{\i I}{\ul U}\ldblquote q\rdblquote\emdash\endash\bullet\lquote\rquote\cf1 r\par}', [(b'B', 1), (b'I', 1), (b'U', 1), (b'\xb8q\xb7\xbc\xbb\xbd\xb9\xba', 1)])
 FT = r'{\rtf1\ansi\ansicpg1252{\fonttbl{\f0\fbidi \froman\fcharset0 Times;}{\f43\fbidi \froman\fcharset238\fprq2 Times CE;}{\f31528\fcharset238 X CE;}}'
 check('Word : o" u" in a Central European font', FT + r"{\f0 cip}{\f43 \'f5 \'fb \'d5 \'db}{\f0 \'fb}{\f31528 \'f5}\par}", [(b'cip\xb0 \xb2 \xb1 \xb3\x8d\xb0\r', 1)])
+check('thousands with any no-break space', row(r"{50\~000 1\'a0250 2\u160\'a0500 3\u8239?750\cell }"), [(b'\xbf50 000 1 250 2 500 3 750\r', 1)])
 check('headers, footers, info, fallback shapes left out', r'{\rtf1{\info{\author me}}{\headerr HH}{\footer FF}{\*\generator GG;}{\stylesheet{\s0 Normal;}}x{\shprslt SS}y\par}', [(b'xy\r', 1), (b'H', 0), (b'F', 0), (b'G', 0), (b'S', 0), (b'me', 0)])
 check('a picture : its pair in the text', r'{\rtf1 a{\*\shppict{\pict\pngblip 00ff}}{\nonshppict{\pict 11}}b\par}', [(b'a', 1), (b'b', 1)])
 ok = pics == ['beg', '0', '0', 'f', 'f', 'end']; print('%-58s %s %s' % ('  its data once, the fallback picture left out', 'OK' if ok else 'FAIL', pics)); fails += not ok

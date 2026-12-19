@@ -80,7 +80,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | `=D6*27%` | a percentage |
 | `=(B2+B3)/2-1,5` | `+ - * /`, brackets and numbers; comma or point |
 
-- The cell shows the **result**, rounded to two decimals, with the thousands apart: `1 250 000,50`. Numbers can be typed that way too, up to 3 600 000 000 000. Click the cell to see and edit its formula.
+- The cell shows the **result**, rounded to two decimals (`42,50`; whole numbers without decimals), up to 3600 billion. Click the cell to see and edit its formula.
 - The table is worked out when you leave a changed cell, on `RETURN`, when a document is opened, before printing, and with **Table > Recalculate**. The pointer is a small calculator meanwhile.
 - `?` means an error, for example two cells that refer to each other. `#` means that the result is too wide for its column.
 
