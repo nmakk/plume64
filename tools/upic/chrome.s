@@ -147,6 +147,10 @@ ui_thumbs:
         sta ui_dirty
 @c:     rts
 ; requested parts of the chrome (ui_dirty)
+u_refresh:
+        jsr ptr_hide
+        jsr ui_refresh
+        jmp ptr_show
 ui_refresh:
         lda ui_dirty
         and #UI_TITLE
@@ -171,9 +175,20 @@ ui_refresh:
         sta ui_dirty
         jsr font_restore
         pla
-        beq :+
-        ocall OV_FILE, calc_auto
-:       rts
+        beq @nc
+        jsr cur_hide
+        jsr tb_curt                     ; (the cursor out of the tables : once, its list emptied ; then its overlay not needed)
+        beq @in
+        lda ui_ca
+        beq @nc
+        lda #0
+        sta ui_ca
+        beq @ca
+@in:    lda #1
+        sta ui_ca
+@ca:    ocall OV_FILE, calc_auto
+@nc:    rts
+ui_ca:  .byte 1
 
 ; ---------------- the static frame ----------------
 draw_chrome:

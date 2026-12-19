@@ -241,7 +241,13 @@ pad_skip:
 
 ms_text:
         jsr pos_mouse
-        ocall OV_TBL, tbl_hclick        ; (26f-U : a formula cell's '#' : its formula shown ; elsewhere : closed)
+        jsr line_of
+        jsr tb_isc
+        beq @tb
+        lda tb_fr0                      ; (no table line, no open formula : its overlay not needed)
+        bmi @nt
+@tb:    ocall OV_TBL, tbl_hclick        ; (26f-U : a formula cell's '#' : its formula shown ; elsewhere : closed)
+@nt:
         lda click_hold                  ; double / triple click : the same place, soon after
         beq @one
         jsr ms_near
@@ -291,7 +297,16 @@ ms_text:
         beq @up
         jsr tick
         jsr pos_mouse
+        mvw ms_q, r0
+        mvw r0, anchor                  ; (only when it started in a table)
+        jsr line_of
+        jsr tb_isc
+        php
+        mvw r0, ms_q
+        plp
+        bne @ns
         ocall OV_TBL, tbl_sclamp        ; (26f-U : a selection in a cell : the place kept in it, the nearest)
+@ns:
         lda r0
         cmp cursor
         bne @mv
@@ -319,6 +334,7 @@ ms_text:
         sta click_hold
         rts
 ms_p:   .word 0
+ms_q:   .word 0
 pm_d:   .byte 0                 ; pos_mouse : the mouse above the text ($FF), below it (1), inside (0)
 ; agl = win_base + anchor
 set_agl:
@@ -357,6 +373,22 @@ set_selection:
 @a:     mvw anchor, sl_na
         mvw cursor, sl_nc
         jsr sel_range                   ; new extent, union with the old
+        lda dl_lo                       ; (none now : only the old one ; none before : only the new one)
+        cmp dl_hi
+        bne @ne
+        lda dl_lo+1
+        cmp dl_hi+1
+        beq @h
+@ne:    lda ss_lo
+        cmp ss_hi
+        bne @un
+        lda ss_lo+1
+        cmp ss_hi+1
+        bne @un
+        mvw ss_lo, dl_lo
+        mvw ss_hi, dl_hi
+        jmp @h
+@un:
         lda dl_lo
         cmp ss_lo
         lda dl_lo+1

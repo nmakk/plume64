@@ -37,7 +37,7 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         jsr tb_post2                    ; (26f-U : clicked into another table row : its formulas shown)
         lda #0
         sta idle
-        jmp @mb
+        beq @mb
 @nb:    sta m_last
 @mb:    lda m_whl
         beq @nw
@@ -72,9 +72,14 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         lda #OV_UI
         jsr ovl_gl
         jsr ui_thumbs
-        jsr gl_ed                       ; (the next key does not wait for it)
-        jmp @nu
-@rs:    jsr u_refresh
+        jmp @ed
+@rs:    lda k_held                      ; (a key held : the fields when it is released, the cursor goes faster)
+        bpl @nu
+        jsr cur_show                    ; (in the picture while the fields are drawn)
+        lda #OV_UI
+        jsr ovl_use
+        jsr u_refresh
+@ed:    jsr gl_ed                       ; (the next key does not wait for it)
 @nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
         ora led_go
         ora p_dirty

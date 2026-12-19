@@ -86,12 +86,12 @@ ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE
 ovl_gl: ldx gl_off
         beq @g
         dec gl_off
-        jmp ovl_use
+        bpl @u                          ; (always)
 @g:     pha
         jsr ss_go                       ; (the work before it ran into this frame)
         pla
         inc gl_on
-        jsr ovl_use
+@u:     jsr ovl_use
 gl_e:   lsr gl_on
         jmp cur_hide
 ; a step at the start of a new frame : all of its free time for the work after it
@@ -214,13 +214,11 @@ ss_go:  jsr gl_rdy
         .segment "CODEL"
 gl_vp:  .word 0
         .segment "CODE"
-u_refresh:
-        jsr ptr_hide
-        lda #OV_UI
-        jsr ovl_use
-        jsr ui_refresh
-        jmp ptr_show
-        ostub m_click, OV_MS, ms_click
+m_click:
+        jsr cur_show                    ; (the cursor stays in the picture while the overlay comes)
+        lda #OV_MS
+        jsr ovl_gl
+        jmp ms_click
         ostub e_wheel, OV_ED, wheel_view
         ostub e_restore, OV_ED, restore_key
 

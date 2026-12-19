@@ -49,4 +49,15 @@ for font in ('small', 'large'):
     frames(45); move(60, emu.TOPB + 5); e.btn = 1; frames(4)
     for x in range(60, 160, 6): move(x, emu.TOPB + 5); frames(1)
     e.btn = 0; frames(20); check('%s font : a drag selects' % font, len(sel()) > 8, sel())
+# what a click draws : the lines of the selection only, the first picture with it soon ; the cursor never long out of the picture
+cnt = [0, 0]
+def step(orig=type(e).step):
+    if m.pc == L['draw_vis']: cnt[0] += 1
+    if m.pc == L['ovl_use'] and m.a != ram[L['ovl_cur']]: cnt[1] += 1
+    orig(e)
+e.step = step; frames(60); Y9 = emu.TOPB + 125
+def one(x, y):
+    cnt[:] = [0, 0]; move(x, y); e.btn = 1; frames(3); e.btn = 0; frames(8); return list(cnt)
+r = [one(120, Y9), one(120, Y9), one(120, Y9)]; frames(45); r.append(one(60, Y9 + 40))
+check('clicks far down : lines drawn, overlays', all(a <= 3 and b <= 4 for a, b in r) and r[1][0] > 0, r)
 print('failures:', fails); sys.exit(fails > 0)
