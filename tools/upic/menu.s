@@ -1015,12 +1015,9 @@ cm_edit:
         ldx #CM_FN
         cmp #7
         beq cm_go
-        ldx #CM_SPL
+        ldx #CM_SPL                     ; (Spelling, Add word)
         cmp #13
-        beq cm_go
-        ldx #CM_SPA
-        cmp #14
-        beq cm_go
+        bcs cm_go
         tax                             ; delete forward, line start / end, tab, overwrite, insert image : as keys
         lda ek_tab-8,x
         sta key
@@ -1044,8 +1041,7 @@ cm_tab:
         cmrow CM_ED, OV_ED, edit_cmd
         cmrow CM_FD, OV_FIND, find_dialog
         cmrow CM_FN, OV_FIND, find_next
-        cmrow CM_SPL, OV_SPL, sp_toggle
-        cmrow CM_SPA, OV_SPL, sp_add
+        cmrow CM_SPL, OV_FILE, spl_cmd
         cmrow CM_KEY, OV_ED, handle_pet
 
 ; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------

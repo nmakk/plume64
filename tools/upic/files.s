@@ -90,6 +90,14 @@ file_cmd:
         ldy cursor+1
         jsr add24w
         st24 ug
+        lda p_first                     ; (the settings the classic saves with item 97)
+        sta pos_t
+        lda sp_on
+        cmp #1
+        lda p_ph
+        bcc :+
+        ora #$80
+:       sta pos_t+1
         ldx #mb_put-mb_rows             ; record and text -> the mailbox ; the RAM under I/O -> bank 1 $D000
         jsr fc_dma
         jsr cur_hide
@@ -155,12 +163,16 @@ file_cmd:
         bcc @pn
         cmp #61
         bcs @pn
-        lda pos_t+1
+        lda pos_t+1                     ; (bit 7 : Spelling was on)
+        and #$7F
         beq @pn
         cmp #65
         bcs @pn
         sta p_ph
-        lda pos_t
+        lda pos_t+1
+        bpl :+
+        inc sp_rst
+:       lda pos_t
         sta p_first
         ocall OV_UI, pos_drv
 @pn:    lda #1                          ; the record -> the variables
@@ -235,7 +247,36 @@ file_cmd:
 @o2:    jsr cursor_moved
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
-        jmp cur_show
+        jsr cur_show
+        lda sp_rst                      ; at start : Spelling on as it was left
+        beq spl_x
+        dec sp_rst
+        lda #1                          ; (cannot be : saved as off, the message comes once)
+        sta sp_was
+        bne spl_t
+; Edit > Spelling (A = 13), Add word (14) : on or off now ? kept in plumeu.cfg
+spl_cmd:
+        ldx sp_on
+        stx sp_was
+        cmp #14
+        beq spl_a
+spl_t:  ocall OV_SPL, sp_toggle
+        jmp spl_c
+spl_a:  ocall OV_SPL, sp_add
+spl_c:  ldx sp_on
+        beq @off
+        lda sp_was
+        bne spl_x
+        beq @sv
+@off:   lda sp_was
+        beq spl_x
+@sv:    lda has_cls
+        beq spl_x
+        lda #13
+        jmp file_cmd
+spl_x:  rts
+sp_was: .byte 0
+sp_rst: .byte 0
 
         .ifdef CRT
 ; 26f-U : the image tool (tools/imgtool, REU bank 3 $2000) decodes the slots the classic marked ; only with the image store
@@ -714,7 +755,7 @@ fc_dma:
 @x:     rts
 mb_rows:
 mb_put: .byte $90
-        .word p_first, $02F0, 2         ; (the picture position : the classic saves it with item 97)
+        .word pos_t, $02F0, 2           ; (the picture position, Spelling on : the classic saves them with item 97)
         .byte $90
         .word CRB, $0000, CR_LEN
         .byte $90
