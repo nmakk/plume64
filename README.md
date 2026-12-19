@@ -6,6 +6,8 @@
 
 ![PlumE REU](docs/images/plumereu-hero.png)
 
+> **Do you have a C64 Ultimate?** There is a separate edition made only for it: **[PlumE 26f-U](https://github.com/nmakk/plume64/tree/upic)**, with pictures, tables with formulas, a Hungarian spell checker, colour printing and smooth scrolling at 64 MHz. [Download it here](https://github.com/nmakk/plume64/releases/tag/v26fU). Its menus are in English and its keyboard layout is Hungarian.
+
 **FOR THE DETAILED USER GUIDE, PLEASE FOLLOW THIS LINK: [docs/USER-GUIDE.md](docs/USER-GUIDE.md)**
 
 ## Features
