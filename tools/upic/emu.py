@@ -35,8 +35,8 @@ class Mem:
     def __getitem__(self, a):
         try:
             if a < 0xD000 or a >= 0xE000:
-                if self.e.cart and 0x7FFF < a < 0xA000 and self.ram[1] & 3 == 3 and self.io[0xE00] < 0x80:
-                    b = self.e.cart.get(self.io[0xE00])                 # (the CRT build : cartridge ROML, Magic Desk bank)
+                if self.e.cart and 0x7FFF < a < 0xA000 and self.ram[1] & 3 == 3 and self.e.cart_on:
+                    b = self.e.cart.get(self.e.cart_bank)               # (the CRT build : cartridge ROML)
                     if b is not None: return b[a - 0x8000]
                 return self.ram[a]                                      # (the fast way : plain RAM)
         except TypeError:
@@ -51,7 +51,7 @@ class Mem:
 
 class Emu:
     def __init__(self):
-        self.cart = None
+        self.cart = None; self.cart_on = True; self.cart_bank = 0; self.mb = os.environ.get('UEMU_CART') == 'mb'     # (Megabyter or Magic Desk)
         self.mem = Mem(self)
         self.mpu = MPU(memory=self.mem)
         if not os.environ.get('UEMU_CLEAN'):        # RAM after a reset keeps the last run's values : junk, as on the machine
@@ -73,6 +73,10 @@ class Emu:
             o = open(ovf, 'rb').read()
             if 'ov_cp' in lbl:                                          # the CRT build copies them from the cartridge
                 self.cart = {23 + k // 0x2000: o[k:k + 0x2000].ljust(0x2000, b'\0') for k in range(0, len(o), 0x2000)}
+                df = os.path.join(HERE, '../../build/spell/plume-hu.dic')
+                if self.mb and os.path.exists(df):                      # the word list inside
+                    w = open(df, 'rb').read(); self.cart[32] = b'PLUMEDIC'.ljust(0x2000, b'\xff')
+                    self.cart.update({64 + k // 0x2000: w[k:k + 0x2000] for k in range(0, len(w), 0x2000)})
             else:                                                       # else straight into the REU (ovl_bank / ovl_reu)
                 for n in range(len(o) // 0x1000):
                     a = (0x8000 + n * 0x1000) if n < 8 else (0x38000 + (n - 8) * 0x1000) if n < 16 else 0x35000
@@ -107,6 +111,10 @@ class Emu:
         r = a & 0xFFF
         self.mem.io[r] = v
         if a == 0xDC00: self.dc00 = v
+        if 0xDE00 <= a < 0xDF00:                # the cartridge : Megabyter : bank at $DE00, mode at $DE02 ; Magic Desk : any address
+            if not self.mb: self.cart_bank = v & 63; self.cart_on = v < 0x80
+            elif a & 2: self.cart_on = not v & 2
+            else: self.cart_bank = v
         if a == 0xDF01 and v & 0x80:
             if v & 0x10: self.reu_go()
             else: self.reu_armed = True
@@ -116,11 +124,13 @@ class Emu:
         cmd = g(1); c64 = g(2) | g(3) << 8; ra = g(4) | g(5) << 8 | g(6) << 16; n = g(7) | g(8) << 8 or 65536
         fix = g(0xA) & 0x80
         io_vis = (self.mem.ram[1] & 3) != 0 and (self.mem.ram[1] & 4)
-        if cmd & 3 == 0 and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.mem.io[0xE00] == 20:
+        if cmd & 3 == 0 and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.cart_on and self.cart_bank == 20:
             # the CRT start-up copies the fonts from cartridge bank 20 ($8000 : small, then normal) : the real fonts here
             rom = self.fonts_rom
             self.reu[ra:ra + n] = rom[c64 - 0x8000:c64 - 0x8000 + n].ljust(n, b'\0')
             return
+        if cmd & 3 == 0 and self.cart and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.cart_on and self.cart_bank in self.cart:
+            self.reu[ra:ra + n] = self.cart[self.cart_bank][c64 - 0x8000:c64 - 0x8000 + n]; return
         if not fix and c64 + n <= 0x10000 and (ra & 0xFFFF) + n <= 0x10000 and (not io_vis or c64 + n <= 0xD000 or c64 >= 0xE000):
             if cmd & 3 == 0: self.reu[ra:ra + n] = self.mem.ram[c64:c64 + n]          # (plain RAM : a slice)
             elif cmd & 3 == 1: self.mem.ram[c64:c64 + n] = self.reu[ra:ra + n]

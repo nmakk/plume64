@@ -11,7 +11,8 @@
         .setcpu "6502"
 
 MD_BANK    = $DE00
-MD_OFF     = $80
+MD_MODE    = $DE02        ; Megabyter (type 86) : mode 2 = coupee ; Magic Desk : $DE00 aussi (bit 7 = coupee)
+MD_OFF     = $82
 FIRST_BANK = 1
 LOAD       = $0801
 ENTRY      = $080D        ; apres la ligne BASIC "SYS 2061" de cc65
@@ -71,7 +72,7 @@ loader:
         cmp #PRG_PAGES
         bne @page
         lda #MD_OFF             ; la cartouche disparait
-        sta MD_BANK
+        sta MD_MODE
         lda #$37
         sta $01
         ldx #$FF

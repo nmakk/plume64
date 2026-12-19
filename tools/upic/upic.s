@@ -466,6 +466,8 @@ init:
         pha                             ; from the ROM), then the small one -> FONT (they no longer take room in the load area)
         lda #$37
         sta $01
+        lda #0                  ; (on : the Megabyter ; a Magic Desk takes it as a bank, the right one follows)
+        sta $DE02
         lda #FONT_BANK
         sta $DE00
         ldy #0
@@ -481,8 +483,8 @@ init:
         iny
         cpy #30
         bne @fb
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         pla
         sta $01
         .else                           ; (the test build : the emulator puts both document fonts into REU bank 0 $1000 / $1800)
@@ -595,6 +597,7 @@ init:
         bpl @dn
         .ifdef CRT
         jsr ini::classic
+        jsr dic_cp
         .endif
         jsr mk_tables
         jsr genrend
@@ -648,6 +651,81 @@ init:
         jsr set_theme
         jmp go2
         .ifdef CRT
+; the word list in the cartridge (a Megabyter CRT : DIC_BANK0.., DIC_MARK says so) -> the image store, as sp_load puts it ; sp_ok set in
+; the spelling overlay's REU image. A Magic Desk CRT has none : Edit > Spelling reads the file.
+DIC_MARK  = 32
+DIC_BANK0 = 64
+dic_cp: lda img_bank
+        beq @x
+        lda $01
+        pha
+        lda #$37
+        sta $01
+        lda #0
+        sta $DE02
+        lda #DIC_MARK
+        sta $DE00
+        ldx #7
+@s:     lda $8000,x
+        cmp dic_s,x
+        bne @o
+        dex
+        bpl @s
+        lda #DIC_BANK0
+        sta dic_b
+@b:     lda dic_b
+        sta $DE00
+        sec
+        sbc #DIC_BANK0
+        pha
+        asl a                           ; 8 cartridge banks a REU bank
+        asl a
+        asl a
+        asl a
+        asl a
+        sta dic_d+3
+        pla
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #SP_BANK0+4
+        adc img_bank
+        sta dic_d+4
+        ldy #0
+        jsr @dma
+        inc dic_b
+        lda dic_b
+        cmp #DIC_BANK0+SP_BANKS*8
+        bne @b
+        ldy #10                         ; sp_ok = 1
+        jsr @dma
+@o:     lda #$82
+        sta $DE02
+        pla
+        sta $01
+@x:     rts
+@dma:   ldx #0
+@r:     lda dic_d,y
+        sta $DF02,x
+        iny
+        inx
+        cpx #9
+        bne @r
+        lda #$90
+        sta $DF01
+        rts
+dic_s:  .byte "PLUMEDIC"
+dic_d:  .word $8000, 0
+        .byte 0
+        .word $2000
+        .byte 0, 0, 0
+        .word dic_1, $5000+sp_ok-$C000  ; (ovl_bank / ovl_reu of OV_SPL)
+        .byte 3
+        .word 1
+        .byte 0, 0
+dic_1:  .byte 1
+dic_b:  .byte 0
 ov_cp:  sta is_n                        ; A pages from cartridge bank X -> REU bank Y $8000..
         stx is_b
         sty is_r

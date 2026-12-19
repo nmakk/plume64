@@ -2,12 +2,16 @@
 ; time through $0400. Runs at $0500 (INIT time) : the cartridge ROM is seen with $01 = $37. C = 1 : found and copied.
 inst:   lda #$37
         sta $01
+        lda #0                  ; (on : a Megabyter ; a Magic Desk takes it as a bank)
+        sta $DE02
         lda #CLS_BANK0
         sta $DE00
         ldx #4
 @sg:    lda $8004,x             ; the classic starts with the BASIC line "SYS 2061"
         cmp is_sig,x
-        bne is_no
+        beq :+
+        jmp is_no
+:
         dex
         bpl @sg
         lda #CLS_PAGES
@@ -23,6 +27,8 @@ inst:   lda #$37
 ; is_n pages from cartridge bank is_b $8000 on -> REU bank is_r, page is_d on, + is_o (26f-U : the image tool too)
 icopy:  lda #$37
         sta $01
+        lda #0
+        sta $DE02
         lda #$80
         sta @cp+2
 @pg:    lda is_b
@@ -61,8 +67,8 @@ icopy:  lda #$37
         sec
         bcs is_x
 is_no:    clc
-is_x:     lda #$80                ; the cartridge off
-        sta $DE00
+is_x:     lda #$82                ; the cartridge off (Magic Desk : bit 7 ; Megabyter : mode 2)
+        sta $DE02
         lda #$35
         sta $01
         rts

@@ -103,8 +103,8 @@ file_cmd:
         sta $D019
         lda #$8F                        ; the classic at 64 MHz too
         sta $D031
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         lda #$35
         sta $01
         lda #$7F                        ; both CIAs : no interrupt, timers stopped (a running CIA2 timer gave an NMI storm)

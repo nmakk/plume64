@@ -145,6 +145,8 @@ sdcopy: php
         pha
         lda #$37
         sta $01
+        lda #0                  ; (on : the Megabyter ; a Magic Desk takes it as a bank, the right one follows)
+        sta $DE02
         lda #61                 ; SD_BANK
         sta $DE00
         ldx #0
@@ -158,8 +160,8 @@ sdcopy: php
         sta $CA00,x
         inx
         bne @c
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         pla
         sta $01
         plp

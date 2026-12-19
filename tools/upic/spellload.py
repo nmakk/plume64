@@ -4,6 +4,7 @@ import sys, os, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import emu
 from emu import K
+os.environ.pop('UEMU_CART', None)                       # (first a cartridge without the list : the file)
 fails = 0
 def check(n, ok, info=''):
     global fails; fails += not ok; print('%-60s %s %s' % (n, 'OK' if ok else 'FAIL', '' if ok else info))
@@ -63,4 +64,7 @@ u.e.press([K['STOP']]); u.e.run_frames(4); u.e.press([K['RIGHT']]); u.e.run_fram
 if len(sys.argv) > 1: u.e.snapshot(sys.argv[1].replace('.png', '2.png'))
 u = U({'plume-hu.dic': DATA}, there=False); u.menu(); check('no Ultimate : a message, no command', u.dlg() and not u.log and not u.v('sp_on'))
 u = U({'plume-hu.dic': DATA}); u.e.mem.ram[emu.lbl['img_bank']] = 0; u.menu(); check('REU under 16 MB : a message, nothing written', u.dlg() and not u.log)
+if 'ov_cp' in emu.lbl and os.path.exists(os.path.join(HERE, '../../build/spell/plume-hu.dic')):      # the CRT with the list inside
+    os.environ['UEMU_CART'] = 'mb'; D = open(os.path.join(HERE, '../../build/spell/plume-hu.dic'), 'rb').read(); u = U({}, there=False); b = (u.v('img_bank') + 4 + 14) << 16
+    check('the list inside the cartridge : in the REU after the start', u.e.reu[b:b + SIZE] == D and not u.e.cart_on); u.menu(); check('on at once, no file asked for', u.v('sp_on') > 0 and not u.log and not u.dlg())
 print('failures:', fails); sys.exit(fails > 0)

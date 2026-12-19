@@ -167,6 +167,8 @@ ld:     pha
         pha
         lda #$37
         sta $01
+        lda #0                  ; (on : the Megabyter ; a Magic Desk takes it as a bank, the right one follows)
+        sta $DE02
 ld_bank: lda #62
         sta $DE00
         ldx #0
@@ -183,14 +185,15 @@ ld_bank: lda #62
         inx
         cpx #$A0
         bne @d
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         pla
         sta $01
         plp
         pla
         jmp $0400
 ld_end:
+        .assert ld_end <= $03BA, error
         .reloc
 
 ; void __fastcall__ font_load(unsigned char small) : la police (font_width + font_bits, 1422 octets) est
@@ -211,17 +214,17 @@ _font_load:
         jmp $0334
 fnt_img:
         .org $0334
-fnt:    sta OVL_TMP
+fnt:    tax                     ; (la banque)
         php
         sei
         lda $01
         pha
         lda #$37
         sta $01
-        lda OVL_TMP
-        sta $DE00
-        lda #$00
-        sta $FB
+        lda #0                  ; (on : the Megabyter ; a Magic Desk takes it as a bank, the right one follows)
+        sta $DE02
+        stx $DE00
+        sta $FB                 ; (0)
         lda #$80
         sta $FC
         lda #<_font_width
@@ -243,13 +246,14 @@ fnt:    sta OVL_TMP
         iny
         cpy #142
         bne @q
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         pla
         sta $01
         plp
         rts
 fnt_end:
+        .assert fnt_end <= OVL_TMP, error
         .reloc
 
 ; Overlays du programme : l'overlay n (1...) est dans la banque OVL_BANK0 + n de la
@@ -286,17 +290,17 @@ _ovl_load:
 @ret:   rts
 ovl_img:
         .org $0334
-ovl:    sta OVL_TMP
+ovl:    tax                     ; (la banque)
         php
         sei
         lda $01
         pha
         lda #$37
         sta $01
-        lda OVL_TMP
-        sta $DE00
-        lda #$00
-        sta $FB
+        lda #0                  ; (on : the Megabyter ; a Magic Desk takes it as a bank, the right one follows)
+        sta $DE02
+        stx $DE00
+        sta $FB                 ; (0)
         lda #$80
         sta $FC
         lda #<__OVERLAYSTART__
@@ -313,13 +317,14 @@ ovl:    sta OVL_TMP
         inc $FE
         dex
         bne @p
-        lda #$80
-        sta $DE00
+        lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
+        sta $DE02
         pla
         sta $01
         plp
         rts
 ovl_end:
+        .assert ovl_end <= OVL_TMP, error
         .reloc
 
 ; --- parancs-mod (-DCMDMODE) : a Upic-motor inditja a klasszikus kepet a $0100-as stubon at (tools/upictest/stub_inc.s) ---
