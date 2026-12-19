@@ -6,6 +6,9 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Smoother scrolling (fourth build, 2026-12-19)
+- Scrolling with the cursor keys no longer halts for a few frames every few lines: the view keeps moving while the program loads its parts. Documents with pictures or tables gain less.
+
 ### Spell checker and fixes (third build, 2026-12-19)
 - New: *Edit > Spelling*, a Hungarian spell checker: a red wave under the words that are not in the list. The list is inside the cartridge file (now 1.5 MB, type Megabyter); it needs a 16 MB REU. The program remembers whether it is on.
 - New: *Edit > Add word* puts the word at the cursor into your own list, `/Flash/config/plume-words.txt`.
