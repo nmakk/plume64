@@ -1385,8 +1385,6 @@ main_ov:
         sta ix_go
         sta led_go
         lda #$FF
-        sta led_th
-        sta led_kb
         ocall OV_ED, layout_all
         ocall OV_DOC, pull_tail         ; the window fills from the suffix
         lda #0                          ; the cursor : the first position (after an alignment code)

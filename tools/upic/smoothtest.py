@@ -33,7 +33,7 @@ def run(spell):
     st = dict(last=None, slow=0, ovl=0, sp=0)
     def step(orig=type(e).step):
         if m.pc == L['ovl_use'] and m.a != ram[L['ovl_cur']]: st['ovl'] += 1
-        if m.pc == L.get('sp_tick') and ram[L['ovl_cur']] == 16: st['sp'] += 1
+        if m.pc == L.get('sp_tick') and ram[L['ovl_cur']] == 16 and pos: st['sp'] += 1     # (pos empty : the key is not down yet)
         if m.pc == L['loop']:
             f = ram[0xF5]
             if st['last'] is not None: st['slow'] += max(0, ((f - st['last']) & 255) - 1)

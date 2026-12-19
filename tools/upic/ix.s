@@ -4,6 +4,9 @@
 ; lines before the window come from the nearest checkpoint ; when the index reaches the end, the total is shown.
 ; ======================================================================================
         .segment "OV_IX"
+led_th: .byte $FF               ; the case LEDs : the theme they show ($FF : none yet)
+led_kb: .byte $FF               ;   the keyboard light : 1 on (unsaved changes), $FF : not set yet
+led_wh: .byte 0                 ;   the wheel sensitivity set
 .scope ixr                              ; (a copy of the document reader)
         .include "dread.inc"
 .endscope

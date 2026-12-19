@@ -116,7 +116,41 @@ ms_release:
 @w:     jsr tick
         lda m_btn
         bne @w
+        sta m_last                      ; (seen up : the next press counts even if this pass takes long)
         rts
+; C = 1 : the pointer at most 4 pixels from the last click
+ms_near:
+        lda m_y
+        sec
+        sbc click_y
+        jsr @in
+        bcc @x
+        lda m_x
+        sec
+        sbc click_x
+        tax
+        lda m_x+1
+        sbc click_x+1
+        beq @lo
+        cmp #$FF
+        bne @no
+        cpx #$80                        ; (to the left : -1..-128)
+        bcc @x
+        bcs @t
+@lo:    cpx #$80
+        bcs @no
+@t:     txa
+@in:    clc                             ; -4..4 -> 0..8
+        adc #4
+        cmp #9
+        bcs @no
+        sec
+        rts
+@no:    clc
+@x:     rts
+CLICK   = 30                            ; frames to the next click
+click_x: .word 0
+click_y: .byte 0
 ms_t:   .byte 0
 
 ; ---------------- the text ----------------
@@ -210,26 +244,26 @@ ms_text:
         ocall OV_TBL, tbl_hclick        ; (26f-U : a formula cell's '#' : its formula shown ; elsewhere : closed)
         lda click_hold                  ; double / triple click : the same place, soon after
         beq @one
-        lda r0
-        cmp click_p
-        bne @one
-        lda r0+1
-        cmp click_p+1
-        bne @one
+        jsr ms_near
+        bcc @one
         lda click_n
         cmp #3
         bcs @one
         inc click_n
+        mvw r0, click_p                 ; (the first click's place : the hand or the view may have moved a little)
         jmp @n
 @one:   lda #1
         sta click_n
+        mvw click_x, m_x
+        lda m_y
+        sta click_y
 @n:     mvw click_p, r0
         lda click_n
         cmp #2
         bcc @single
         jsr select_unit
         jsr ms_release
-        lda #20
+        lda #CLICK
         sta click_hold
         rts
 @single:
@@ -248,6 +282,11 @@ ms_text:
 @cm:    jsr cursor_moved
         mvw anchor, ms_p                ; the drag anchor
         jsr set_agl
+@wt:    lda m_btn                       ; (a drag starts when the pointer has left the place : a click with a shaky hand is a click)
+        beq @up
+        jsr tick
+        jsr ms_near
+        bcs @wt
 @drag:  lda m_btn
         beq @up
         jsr tick
@@ -266,7 +305,8 @@ ms_text:
         bcc @drag
         jsr d_maybe_slide_c
         jmp @drag
-@up:    lda anchor                      ; nothing selected : no anchor
+@up:    sta m_last                      ; (0 : as in ms_release)
+        lda anchor                      ; nothing selected : no anchor
         cmp cursor
         bne @h
         lda anchor+1
@@ -275,7 +315,7 @@ ms_text:
         lda #$FF
         sta anchor
         sta anchor+1
-@h:     lda #20
+@h:     lda #CLICK
         sta click_hold
         rts
 ms_p:   .word 0

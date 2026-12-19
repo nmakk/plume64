@@ -51,6 +51,7 @@ run imgdown imgview.py /tmp/imgdown.png --down
 run svtest ../imgtool/svtest.py
 run ittest ../imgtool/ittest.py
 run glide glidetest.py
+run click clicktest.py
 run smooth smoothtest.py
 run smoothtbl smoothtest.py table
 run smoothimg smoothtest.py image
