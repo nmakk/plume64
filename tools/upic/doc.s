@@ -85,33 +85,19 @@ dc_n:   .res 2
 SCRN    = 160
 SCR     = MAXDOC-SCRN
 tl_walk:
-        lda win_base                    ; the paragraph start must be real (para_start looks back 8 KB)
-        sec
-        sbc tl_p0
+        lda #0
+        sta tl_f
+        lda win_base                    ; (over 64 KB after the paragraph's start : no table)
+        cmp tl_p0
         lda win_base+1
         sbc tl_p0+1
-        tax
         lda win_base+2
         sbc tl_p0+2
-        beq @nf
-@far:   jmp @no
-@nf:    cpx #$1F
-        bcs @far
-        ldx #2                          ; the table of this paragraph's line starts (once per paragraph,
-@ck:    lda tl_p0,x                     ; again after an edit : the journal length, or another font)
-        cmp tl_cp,x
-        bne @bld
-        lda jr_len,x
-        cmp tl_cj,x
-        bne @bld
-        dex
-        bpl @ck
-        lda d_small
-        cmp tl_cf
-        bne @bld
-        lda tl_n
-        bne @look
-@bld:   jsr tl_build
+        bne @far
+        lda tl_n                        ; the table of this paragraph's line starts (para_l : 0 for another paragraph, or
+        bne @look                       ; after an edit)
+@bld:   inc tl_f
+        jsr tl_build
 @look:  lda bk_s0                       ; T - p0 (16 bits)
         sec
         sbc tl_p0
@@ -120,9 +106,15 @@ tl_walk:
         sbc tl_p0+1
         sta r1+1
         bcs @tp
-        ldx #0                          ; T before the paragraph (the piece longer than it) : its start, a true
-        beq @set                        ; line start (a start from the table would lie past win_base)
-@tp:    lda win_base                    ; win_base - p0
+        lda #0                          ; T before the paragraph (the piece longer than it) : its start, a true line start
+        sta r1
+        sta r1+1
+@tp:    lda r1                          ; before the table's first one : another table
+        cmp tl_lo
+        lda r1+1
+        sbc tl_hi
+        bcc @reb
+        lda win_base                    ; win_base - p0
         sec
         sbc tl_p0
         sta r3
@@ -139,8 +131,11 @@ tl_walk:
         bcs @got
         inx
         bne @f
-@last:  dex                             ; (none >= T in the table : its last start)
-        bmi @no
+@last:
+@reb:   lda tl_f                        ; (T not in the table's range : once more, up to this win_base)
+        beq @bld
+@far:   clc
+        rts
 @got:   lda tl_lo,x                     ; >= win_base : the one before
         cmp r3
         lda tl_hi,x
@@ -151,6 +146,7 @@ tl_walk:
 @ok:    txa                             ; 0 : the paragraph start itself, even when the piece ends before it (within its
         bne @set                        ; first line : a cut there gave other line breaks than the screen's) ; if the room
         lda r1                          ; is not enough, later, when the view is higher - only at the very top the cut
+        cmp tl_lo
         beq @s0
         jsr view_top                    ; (div10 ends with lda)
         beq @no
@@ -170,16 +166,11 @@ tl_walk:
 @no:    clc
         rts
 
-; the line starts of the paragraph at tl_p0 up to win_base (at most TLN) -> tl_lo / tl_hi (offsets), tl_n
+; the line starts of the paragraph at tl_p0 up to win_base (the last TLN/2 .. TLN) -> tl_lo / tl_hi (offsets), tl_n
 TLN     = 128
 tl_build:
-        lda d_small
-        sta tl_cf
         ldx #2
-@c:     lda jr_len,x
-        sta tl_cj,x
-        lda tl_p0,x
-        sta tl_cp,x
+@c:     lda tl_p0,x
         sta tl_q,x
         sta a24,x
         dex
@@ -200,8 +191,17 @@ tl_build:
         inc tl_n
         lda tl_n
         cmp #TLN
-        bcc *+5
-        jmp @x
+        bcc @nf
+        ldx #0                          ; full : the older half goes (the last lines before win_base are wanted)
+@sh:    lda tl_lo+TLN/2,x
+        sta tl_lo,x
+        lda tl_hi+TLN/2,x
+        sta tl_hi,x
+        inx
+        cpx #TLN/2
+        bne @sh
+        stx tl_n
+@nf:
         lda tl_q                        ; q >= win_base : done
         cmp win_base
         lda tl_q+1
@@ -252,30 +252,8 @@ tl_build:
         inc tl_q+2
         jmp @l
 @x:     rts
-tl_p0:  .res 3
+tl_f:   .byte 0
 tl_q:   .res 3
-; a24 = a24 / A (A > 0)
-dv248:  sta dv_d
-        lda #0
-        sta dv_r
-        ldx #24
-@l:     asl a24
-        rol a24+1
-        rol a24+2
-        rol dv_r
-        lda dv_r
-        bcs @s
-        cmp dv_d
-        bcc @n
-@s:     sbc dv_d
-        sta dv_r
-        inc a24
-@n:     dex
-        bne @l
-        rts
-dv_d:   .byte 0
-dv_r:   .byte 0
-dv_t:   .word 0
 ; the text changed since the index looked : its checkpoints from the window start go (before the window moves)
 ix_chk: lda ix_gen
         cmp ix_seen
@@ -293,6 +271,9 @@ tl_cp:  .byte $FF, $FF, $FF            ; the paragraph of the table
 tl_n:   .byte 0
 tl_cj:  .res 3
 tl_cf:  .byte 0
+tl_cg:  .byte 0
+tl_e:   .res 3
+tl_p0   = tl_cp
 tl_lo:  .res TLN
 tl_hi:  .res TLN
 tl_st:  .byte 0
@@ -307,7 +288,7 @@ wa_calc:
         ora win_base+2
         beq @x
         ld24 win_base
-        jsr para_start
+        jsr para_l
         cp24 win_base
         bcs @x                          ; the window starts the paragraph
         ldw r0, FBUF
@@ -348,6 +329,72 @@ para_start:
         rts
 @zero:  z24 a24
 @x:     rts
+; the same, back to 64 KB, remembered in tl_cp : no CR from there to tl_e while the text stays the same (a long paragraph is not
+; looked through again at every slide) ; nothing in 64 KB : a place 63 KB back
+para_l: st24 ps_p
+        st24 ps_q
+        ldx #2                          ; the same text (the journal's length, the changes) and font ?
+@s:     lda jr_len,x
+        cmp tl_cj,x
+        bne @new
+        lda tl_e,x
+        sta ps_lim,x
+        dex
+        bpl @s
+        lda ix_gen
+        cmp tl_cg
+        bne @new
+        lda d_small
+        cmp tl_cf
+        bne @new
+        lda ps_p
+        cmp tl_cp
+        lda ps_p+1
+        sbc tl_cp+1
+        lda ps_p+2
+        sbc tl_cp+2
+        bcc @new
+        jsr ps_scan                     ; from tl_e on (nothing when before it)
+        bcs @f
+        ld24 ps_p
+        cp24 ps_lim
+        bcc @c
+        jsr @e
+@c:     ldx #2
+@g:     lda tl_cp,x
+        sta a24,x
+        dex
+        bpl @g
+        rts
+@new:   ld24 ps_p
+        lda #0
+        jsr pstart
+        lda a24+2
+        cmp #$FF
+        bne @f
+        ld24 ps_lim
+        lda #0
+        ldy #4
+        jsr add24w
+@f:     lda #0
+        sta tl_n
+        lda ix_gen
+        sta tl_cg
+        lda d_small
+        sta tl_cf
+        ldx #2
+@p:     lda a24,x
+        sta tl_cp,x
+        lda jr_len,x
+        sta tl_cj,x
+        dex
+        bpl @p
+@e:     ldx #2
+@q:     lda ps_p,x
+        sta tl_e,x
+        dex
+        bpl @q
+        rts
 ; start of the paragraph containing a24 back to 64 KB (A = 1 : all the way) -> a24, $FFFFFF if none (26d pstart)
 pstart:
         sta ps_f
@@ -840,7 +887,7 @@ slide_back:
         lda #1
         ldy #0
         jsr sub24w
-        jsr para_start
+        jsr para_l                      ; (and tl_p0)
         st24 bk_s0
         ld24 win_base                   ; len = win_base - s0 (<= FILL)
         ldx #(bk_s0-V24)
@@ -861,12 +908,6 @@ slide_back:
         beq *+5
         jmp @x
         inc bk_lp
-        lda bk_s0                       ; (the paragraph start, for the true line starts)
-        sta tl_p0
-        lda bk_s0+1
-        sta tl_p0+1
-        lda bk_s0+2
-        sta tl_p0+2
         ldw bk_lim, BKLIM+1
         jsr view_top                    ; room = FILL - lstart[top + VISIBLE + 2] (the cut stays below the screen)
         clc
@@ -1118,54 +1159,8 @@ fm_step: lda dm_fast                    ; the bar : done / still to do
 relocate:
         st24 rel_b
         jsr ix_chk
-        lda bpl_est                     ; (zero at start : 40, as 26d)
-        bne @b0
-        lda #40
-        sta bpl_est
-@b0:    lda nlines                      ; bytes a line : a smoothed mean of the windows seen (26d bpl_est)
-        beq @nb
-        ld24 win_base
-        z24 a24
-        mvw a24, doclen
-        lda nlines
-        jsr dv248
-        lda bpl_est                     ; (7 bpl + doclen / nlines) / 8
-        sta dv_t
-        lda #0
-        sta dv_t+1
-        ldx #3
-@x8:    asl dv_t
-        rol dv_t+1
-        dex
-        bne @x8
-        lda dv_t
-        sec
-        sbc bpl_est
-        sta dv_t
-        lda dv_t+1
-        sbc #0
-        sta dv_t+1
-        lda dv_t
-        clc
-        adc a24
-        sta dv_t
-        lda dv_t+1
-        adc a24+1
-        sta dv_t+1
-        ldx #3
-@d8:    lsr dv_t+1
-        ror dv_t
-        dex
-        bne @d8
-        lda dv_t+1
-        beq @b1
-        lda #255
-        sta dv_t
-@b1:    lda dv_t
-        bne @b2
-        lda #1
-@b2:    sta bpl_est
-@nb:    ld24 win_base                   ; the window to the prefix
+        ocall OV_SPL, rl_est
+        ld24 win_base                   ; the window to the prefix
         ldw r0, TEXT
         mvw r2, doclen
         lda #$90
@@ -1253,9 +1248,7 @@ relocate:
 @ne:    lda #0
         sta lines_exact
         ld24 rel_b                      ; an estimate : B / bpl_est (26d)
-        lda bpl_est
-        jsr dv248
-        st24 lines_before
+        ocall OV_SPL, rl_lb
 @la:    lda #1                          ; the line index : the exact number when it gets there
         sta ix_go
         jsr anchor_fix

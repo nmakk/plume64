@@ -56,6 +56,9 @@ run longpara1 longpara.py 1
 run longpara2 longpara.py 2
 run longpara3 longpara.py 3
 run longpara4 longpara.py 4
+run longbig1 longpara.py 1 big
+run longbig2 longpara.py 2 big
+run longbig3 longpara.py 3 big
 run wheel wheeltest.py
 run paste30k pastetest.py 30000
 if [ "${1:-}" != quick ]; then

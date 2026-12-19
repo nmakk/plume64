@@ -1,12 +1,13 @@
-"""longpara.py [seed] : one paragraph far longer than the window : select all, copy, paste, delete, undo, redo, typing at both ends ; after
+"""longpara.py [seed] [big] : one paragraph far longer than the window : select all, copy, paste, delete, undo, redo, typing at both ends ; after
 every step the whole text is compared with a model, the picture with a fresh one (26f-U as released : a paste moved all the memory)."""
 import sys, os, random
 HERE = os.environ.get('UDIR') or os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import emu
 from emu import K
+BIG = 'big' in sys.argv                                   # (9 .. 40 KB in one paragraph, and scrolled far)
 seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1; rnd = random.Random(seed); fails = 0
 W = b'alma szilva korte vagy es ez egy dio almma tegnap asztal olvasott'.split()
-model = b' '.join(rnd.choice(W) for _ in range(rnd.choice([250, 340, 380, 420]))) + b' '
+model = b' '.join(rnd.choice(W) for _ in range(rnd.choice([1700, 2200, 3600] if BIG else [250, 340, 380, 420]))) + b' '
 if seed % 3 == 0: model = b'Elso bekezdes.\r' + model + b'\rUtolso.'
 fn = '/tmp/longpara%d.bin' % os.getpid()
 with open(fn, 'wb') as f: f.write(model)
@@ -40,8 +41,13 @@ def check(name, cur=None):
     print('%-34s %6d bytes, window %5d, cursor %5d %s' % (name, len(g), g3('win_base'), gc, 'OK' if ok else 'FAIL expected %d bytes, cursor %s ; rows drawn wrong %s' % (len(model), cur, rows)), flush=True)
     if g != model: sys.exit(1)
 check('start'); key('CTRL', 'a'); check('select all', len(model)); key('LSHIFT', 'F1'); clip = model; key('RIGHT'); check('to the end', len(model)); hist = []
-for i in range(min(3, 7900 // len(model) - 2)):              # (up to 8 KB in all : para_start looks back so far)
+for i in range(1 if BIG else min(3, 7900 // len(model) - 2)):
     hist.append(model); model += clip; key('LSHIFT', 'F3'); check('paste at the end', len(model))
+if BIG:
+    for r in range(6):
+        u = r in (0, 1, 2, 5)
+        for _ in range(rnd.randint(40, 90)): e.press([K['LSHIFT'], K['DOWN']] if u else [K['DOWN']], 2, 1)
+        rest(); check('far up' if u else 'down')
 for i in range(rnd.randint(3, 40)): e.press([K['LSHIFT'], K['DOWN']], 2, 3)
 rest(); check('up'); p = g3('win_base') + w('cursor'); hist.append(model)
 model = model[:p] + clip + model[p:]; key('LSHIFT', 'F3'); check('paste in the middle', p + len(clip)); p += len(clip)
