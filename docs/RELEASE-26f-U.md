@@ -5,12 +5,20 @@ PlumE 26f-U adds **pictures, tables with formulas and colour printing of both** 
 ## Install
 
 1. Download `plume-26fU.crt` and `plume-26fU.cfg` below and copy both to the same folder on the SD card or USB drive.
-2. Enable the REU and set it to **16 MB** (pictures need it).
+2. Enable the REU and set it to **16 MB** (pictures and the spell checker need it).
 3. Run the `.crt` from the Ultimate's file browser. With older firmware load the `.cfg` first.
 
 The `.cfg` sets 64 MHz, Badline Timing off and **Turbo Control = C64U Turbo Registers**. Without that setting the picture wobbles. The menus are in English, the keyboard layout is Hungarian (`C=`+`Space`: C64 layout).
 
-> **Updated on 19 December 2026**, the version is still 26f-U. If you downloaded the first build (18 December), please take the `.crt` again: it misread table formulas from Word files. The `.cfg` is unchanged.
+> **Updated again on 19 December 2026** (third build); the version is still 26f-U. Please take the `.crt` again: in the earlier builds, pasting a large text into a long paragraph could freeze the machine. The `.cfg` is unchanged.
+
+The `.crt` is now 1.5 MB, because the Hungarian word list is inside it. It is a large cartridge type (Megabyter) and was tried with C64 Ultimate firmware 1.2.1; **if it does not start, update the firmware**.
+
+## New in the third build
+
+- **Hungarian spell checker:** *Edit > Spelling* puts a red wave under the words it does not know. Nothing else has to be installed, and the program remembers whether it is on.
+- **Your own words:** *Edit > Add word* adds the word at the cursor. They are kept in `/Flash/config/plume-words.txt`, a text file you can edit.
+- **Fixed:** the freeze when pasting a large text into a long paragraph, and wrong lines after scrolling up in a very long paragraph.
 
 ## New in the second build
 
@@ -40,5 +48,7 @@ The `.cfg` sets 64 MHz, Badline Timing off and **Turbo Control = C64U Turbo Regi
 - Quick save (`F1`) does not hold the data of newly inserted pictures: use *Save* after inserting one.
 - A page with a photo takes over a minute to print. Text beside a picture is printed below it.
 - Progressive JPEG and interlaced PNG files are not read.
+
+The word list is made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0) with the Hunspell dictionary hu_HU (MPL 2.0), and is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see [NOTICE](https://github.com/nmakk/plume64/blob/v26fU/NOTICE).
 
 How everything works, with all keys and limits: [README](https://github.com/nmakk/plume64/blob/v26fU/README.md). A sample document: [`showcase-26fU.plm`](https://github.com/nmakk/plume64/blob/v26fU/docs/showcase-26fU.plm).

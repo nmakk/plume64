@@ -6,4 +6,9 @@ Third-party components:
 - fonts/unscii-8.hex: unscii by viznut, public domain (http://viznut.fi/unscii/).
 - The cc65 runtime library linked into the program is distributed under the
   zlib license (https://github.com/cc65/cc65).
+- The Hungarian word list inside dist/plume-26fU.crt (cartridge banks 64-199) is a separate work under the Creative Commons
+  Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/). It is made from FrequencyWords by
+  Hermit Dave (https://github.com/hermitdave/FrequencyWords, from OpenSubtitles data, CC BY-SA 4.0); changed: only the word
+  forms accepted by the Hunspell dictionary hu_HU are kept, with names, stems and endings added, stored as a Bloom filter
+  (tools/spell). Hunspell hu_HU: Magyar Ispell, Laszlo Nemeth and Ferenc Godo, MPL 2.0 (or LGPL 3+).
 - The small font of PlumE REU (tools/mkfont_small.py) is original work for this project, MIT License.

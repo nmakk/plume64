@@ -6,6 +6,12 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Spell checker and fixes (third build, 2026-12-19)
+- New: *Edit > Spelling*, a Hungarian spell checker: a red wave under the words that are not in the list. The list is inside the cartridge file (now 1.5 MB, type Megabyter); it needs a 16 MB REU. The program remembers whether it is on.
+- New: *Edit > Add word* puts the word at the cursor into your own list, `/Flash/config/plume-words.txt`.
+- Fix: pasting a large text into a long paragraph could freeze the machine.
+- Fix: scrolling up in a very long paragraph could leave wrong lines on the screen.
+
 ### Formulas and Word files (second build, 2026-12-19)
 - Numbers up to 3 600 000 000 000 (21 million before), worked out with 4 decimals and shown with 2. Too large shows `?`.
 - Whole results without `,00`: `1250000`, `42,50`. Numbers typed as `50 000`, `1.250.000` or `1,250,000.50` are understood (`50 000` counted as 50 before).

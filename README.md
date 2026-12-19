@@ -15,13 +15,14 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Formulas** in table cells: `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`.
 - **Pictures and tables in RTF**, in both directions: they are real pictures and tables in Word.
 - **Pictures and tables on paper**, in colour on the Ultimate's virtual printer.
+- **Hungarian spell checker**: a red wave under the words it does not know, and your own words can be added. The word list is inside the cartridge file.
 - **Mouse wheel** with acceleration, a more accurate scroll bar, and a fix for *Print > U: Eject page*, which could hang the machine.
 
 The full list is in [CHANGES.md](CHANGES.md).
 
 ## Quick start
 
-You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU enabled**. Set the REU to **16 MB**: pictures need it.
+You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU enabled**. Set the REU to **16 MB**: pictures and the spell checker need it. The cartridge file is a large one (1.5 MB, type Megabyter) and needs a firmware that supports it; it was tried with firmware 1.2.1.
 
 1. Copy [`plume-26fU.crt`](dist/plume-26fU.crt) and [`plume-26fU.cfg`](dist/plume-26fU.cfg) to the same folder on the SD card or USB drive. Both are also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26fU).
 2. Run the `.crt` from the Ultimate's file browser. Newer firmware loads the `.cfg` with it; with older firmware load the `.cfg` first.
@@ -120,6 +121,16 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 - `?` means an error: a mistake in the formula, a division by 0, a number that is too large, or cells that refer to each other. `#` means that the result is too wide for its column.
 - Word's `IF`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `DEFINED` and comparisons are not supported: they show `?`.
 
+### Spelling (Hungarian)
+
+**Edit > Spelling** switches the checker on and off; the program remembers it. Words that are not in the list get a **red wave**. The check runs while you are not typing or scrolling.
+
+- The word at the cursor is left alone until the cursor leaves it.
+- Names (a capital letter inside a sentence), abbreviations in capitals, words with digits, web addresses and formulas are not marked.
+- **Edit > Add word** adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
+- Your words are in `/Flash/config/plume-words.txt`, a text file with one word a line. You can edit it with PlumE; a word you delete is forgotten at the next start.
+- It is a word list, not a grammar checker: rare but correct words can be marked, and a wrong word that happens to be another word is not.
+
 ### Files: which format to use
 
 | Format | Keeps | Use it for |
@@ -180,6 +191,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 |---|---|---|
 | Document size | about 5.5 MB | about 1.5 MB |
 | Pictures | up to 95 | none |
+| Spell checker | yes | none |
 | Undo journal | 2 MB | 2 MB |
 
 The picture store takes 4 MB, so the largest document is smaller than in 26e-U (9.5 MB).
@@ -192,7 +204,7 @@ Known problems:
 
 ## Building
 
-You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt`: the Upic editor, the picture decoder and the classic PlumE, which does files and printing. `tools/upic/regress.sh` runs the emulator tests (they need `py65` and `numpy`). Design notes: [Upic](docs/UPIC-DESIGN.md), [pictures](docs/IMAGES-DESIGN.md), [tables](docs/TABLES-DESIGN.md).
+You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt` (without the word list) and, if `build/spell/plume-hu.dic` exists, `build/plume-upic-hu-dic.crt` (with it, the released one; [how the list is made](tools/spell/README.md)): the Upic editor, the picture decoder and the classic PlumE, which does files and printing. `tools/upic/regress.sh` runs the emulator tests (they need `py65` and `numpy`). Design notes: [Upic](docs/UPIC-DESIGN.md), [pictures](docs/IMAGES-DESIGN.md), [tables](docs/TABLES-DESIGN.md).
 
 ## Credits and licence
 
@@ -200,5 +212,6 @@ You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `bu
 - **PlumE REU and the Upic edition**: Norbert Makk.
 - **Hungarian edition and keyboard**: mkckOner.
 - **unscii font**: viznut (public domain).
+- **Hungarian word list**: made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (OpenSubtitles data, CC BY-SA 4.0), filtered with the Hunspell dictionary hu_HU (Magyar Ispell) by László Németh and Ferenc Godó (MPL 2.0).
 
-[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.
+[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. The word list inside the cartridge file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.
