@@ -37,7 +37,7 @@ g_pg:   .res 1
 ; document (26d names)
 dirty:  .res 1
 win_style: .res 1
-d_small: .res 1                 ; document font : 1 small
+d_small: .res 1                 ; document font : bit 0 small, bit 1 fixed width (font_load's A)
 theme:  .res 1
 selc:   .res 1                  ; selection background
 ; layout

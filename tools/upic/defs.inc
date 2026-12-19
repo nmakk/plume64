@@ -66,7 +66,7 @@ OVL     = $C000                 ; overlay window (4 KB)
 CODEB   = $B800                 ; second resident code area (freed pages $B8-$BF)
 REU_OVL = $80                   ; REU bank 0 : overlay n at $8000 + n * $1000
 TRIG    = $FF00                 ; REU : writing here starts a deferred transfer (the byte is written back)
-REU_FONT = $1000                ; REU bank 0 : small font $1000, normal font $1800
+REU_FONT = $1000                ; REU bank 0 : small font $1000, normal font $1800 ; with a fixed width : $2000, $2800
 CODED   = $D952                 ; main-only code under I/O ($01 = $34)
 CODEF   = $FA00                 ; resident code at the top
 

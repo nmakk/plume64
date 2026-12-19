@@ -1181,9 +1181,12 @@ th_o:   .byte 0
 th_t:   .byte 0
 ; ---------------- Style -> Small font (26d set_small) ----------------
 font_toggle:
+        lda #1
+font_togg:                              ; A = 2 : Fixed width (26d font_fix : every letter as wide as the W ; the fonts are ready in the REU)
+        eor d_small
+        pha
         jsr ft_mark
-        lda d_small
-        eor #1
+        pla
         sta d_small
         jsr font_load
         ldx #4                          ; other line breaks : the line index again (26d font_fix)
@@ -1310,8 +1313,10 @@ style_cmd:                              ; (26f-U : from menu.s cm_style)
         bne @s7
         jmp theme_next
 @s7:    cmp #7
-        bne @x
+        beq font_toggle_j
+        lda #2
+        jmp font_togg
+font_toggle_j:
         jmp font_toggle
-@x:     rts
 sc_bits: .byte 0, 1, 2, 4
         .segment "CODE"

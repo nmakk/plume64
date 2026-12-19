@@ -47,7 +47,9 @@ i=0
 for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); done
 for i in 0 1 2 3 4 5 6 7 8; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
 for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
-cat fsmall.bin fnormal.bin > $ROOT/build/ufonts.bin
+python3 - <<PY                                   # the four document fonts, 2 KB each (small, normal, the same with a fixed width)
+with open("$ROOT/build/ufonts.bin", "wb") as f: f.write(b"".join(open(n + ".bin", "rb").read().ljust(2048, b"\0") for n in ("fsmall", "fnormal", "fsmallw", "fnormalw")))
+PY
 crt() { out=$1; shift; ty=$1; shift; python3 -I $ROOT/tools/mkcrt.py $ROOT/build/crt-upic.bin upic.prg $out "PLUME-E 26F-U HU" $ty \
     20=$ROOT/build/ufonts.bin 21=$ROOT/build/cls/it0.bin 22=$ROOT/build/cls/it1.bin 59=$ROOT/build/font-normal.bin 60=$ROOT/build/font-small.bin 61=$ROOT/build/sd.bin 62=$ROOT/build/led.bin 63=$ROOT/build/pr.bin $EXTRA "$@"; }
 crt $ROOT/build/plume-upic-hu.crt md

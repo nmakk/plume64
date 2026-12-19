@@ -136,8 +136,9 @@ ui_thumbs:
         lda ui_dirty
         and #$FF-UI_THUMB
         sta ui_dirty
-@s:     lda d_small                     ; and the line number (drawn only if it changed) : only when the
-        beq @c                          ; status font is already in (no font loads in a glide : they cost frames)
+@s:     ldx d_small                     ; and the line number (drawn only if it changed) : only when the
+        dex
+        bne @c                          ; status font is already in (no font loads in a glide : they cost frames)
         lda ui_dirty
         and #UI_STAT
         beq @c

@@ -700,9 +700,9 @@ mn_mark:
         and mn_bit-1,x
         bne @yy
         beq @nn
-@s7:    cmp #7
-        bne @nn
-        lda d_small
+@s7:    sbc #6                          ; (C = 1 : 7, 8 -> 1, 2 : Small font, Fixed width)
+        bcc @nn
+        and d_small
         bne @yy
         beq @nn
 @c:     cmp #M_COLOR

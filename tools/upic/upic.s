@@ -482,7 +482,7 @@ init:
         lda fdmc,y
         sta $DF01
         iny
-        cpy #30
+        cpy #20
         bne @fb
         lda #$82                ; (off : Magic Desk bit 7, Megabyter mode 2 at $DE02)
         sta $DE02
@@ -772,11 +772,7 @@ ovt:    .word __OV_ED_LOAD__
 FONT_BANK = 20
 fdmc:   .word $8000, REU_FONT           ; (9 bytes for $DF02.., then the command)
         .byte 0
-        .word FLEN
-        .byte 0, 0, $90
-        .word $8000+FLEN, REU_FONT+$800
-        .byte 0
-        .word FLEN
+        .word $2000                     ; (all four : small, normal, both with a fixed width, 2 KB each)
         .byte 0, 0, $90
         .word FONT, REU_FONT
         .byte 0

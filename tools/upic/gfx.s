@@ -378,8 +378,9 @@ glyph:  lda g_ch
         lda g_hi                        ; bold : smear one pixel right
         lsr
         sta g_t
-        lda g_fsm
-        beq @bn
+        lda g_fsm                       ; (bit 0)
+        lsr
+        bcc @bn
         lda g_hi                        ; small font : keep the 1-pixel gaps
         asl
         eor #$FF
@@ -546,7 +547,7 @@ use_dfont:
         ora f_tmp
         sta g_fsm
         rts
-; fonts from the REU (bank 0) : A = 1 small, 0 normal (r0..r2, t0 kept)
+; fonts from the REU (bank 0) : A = d_small : 1 small, 0 normal, +2 fixed width (r0..r2, t0 kept)
 font_small_in:
         lda #1
 font_load:
@@ -567,11 +568,13 @@ font_load:
         sta r1
         lda #>FONT
         sta r0+1
-        lda #>REU_FONT
-        cpy #0
-        bne @n
-        lda #>(REU_FONT+$800)
-@n:     sta r1+1
+        tya                             ; 0 normal $18, 1 small $10, 2, 3 with a fixed width $28, $20
+        eor #1
+        asl
+        asl
+        asl
+        adc #>REU_FONT
+        sta r1+1
         ldw r2, FLEN
         lda #$91
         jsr dma

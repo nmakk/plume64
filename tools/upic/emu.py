@@ -66,7 +66,11 @@ class Emu:
         fn = open(os.path.join(HERE, 'fnormal.bin'), 'rb').read()
         self.reu[0x1000:0x1000 + len(fs)] = fs
         self.reu[0x1800:0x1800 + len(fn)] = fn
-        self.fonts_rom = fs + fn                                        # (the CRT build : cartridge bank 20, see reu_go)
+        for a, n in ((0x2000, 'fsmallw.bin'), (0x2800, 'fnormalw.bin')):                # (fixed width)
+            with open(os.path.join(HERE, n), 'rb') as f: b = f.read()
+            self.reu[a:a + len(b)] = b
+        self.fonts_rom = b''.join(bytes(self.reu[x:x + 0x800]) for x in (0x1000, 0x1800, 0x2000, 0x2800))      # (the CRT build : cartridge
+                                                                        # bank 20 as mkcart.sh makes it, see reu_go)
         self.cart = None                                                # the CRT build : the overlays in banks 23.. (upic.ovl)
         ovf = PRG + '.ovl'
         if os.path.exists(ovf):
@@ -125,7 +129,7 @@ class Emu:
         fix = g(0xA) & 0x80
         io_vis = (self.mem.ram[1] & 3) != 0 and (self.mem.ram[1] & 4)
         if cmd & 3 == 0 and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.cart_on and self.cart_bank == 20:
-            # the CRT start-up copies the fonts from cartridge bank 20 ($8000 : small, then normal) : the real fonts here
+            # the CRT start-up copies the fonts from cartridge bank 20 ($8000 : small, normal, both with a fixed width, 2 KB each) : the real fonts here
             rom = self.fonts_rom
             self.reu[ra:ra + n] = rom[c64 - 0x8000:c64 - 0x8000 + n].ljust(n, b'\0')
             return

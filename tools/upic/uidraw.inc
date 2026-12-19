@@ -202,8 +202,9 @@ bv_lo:  beq @b
 ; ---------------- user-interface text ----------------
 ; the user interface uses the small font : with the normal document font, it is swapped in for the drawing
 use_ufont:
-        lda d_small
-        bne @d
+        ldx d_small                     ; (the plain small one is in already)
+        dex
+        beq @d
         lda f_tmp
         bne @d
         lda #1
