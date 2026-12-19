@@ -69,22 +69,56 @@ The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` swit
 
 ### Formulas
 
-Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a spreadsheet.
+Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a spreadsheet. Capital and small letters are the same. Formulas can be combined: `=ROUND(SUM(ABOVE)*27%;0)`.
 
-| Type | Result |
+**Operators**, the strongest first:
+
+| Operator | Meaning | Example | Result |
+|---|---|---|---|
+| `( )` | brackets | `=(2+3)*4` | 20 |
+| `^` | power; the exponent is a whole number from 0 to 255 | `=2^10` | 1024 |
+| `%` | percent | `=200*27%` | 54 |
+| `-` | negative number | `=-3+5` | 2 |
+| `*` `/` | multiply, divide | `=10/4` | 2,50 |
+| `+` `-` | add, subtract | `=7-2,5` | 4,50 |
+
+**Functions for many cells.** They take one or more items, separated by `;`. Empty cells and text are left out.
+
+| Function | Meaning | Example | Result |
+|---|---|---|---|
+| `SUM` | sum | `=SUM(2;3;4)` | 9 |
+| `AVERAGE` | average | `=AVERAGE(2;3;4)` | 3 |
+| `MIN` | the smallest | `=MIN(2;3;4)` | 2 |
+| `MAX` | the largest | `=MAX(2;3;4)` | 4 |
+| `COUNT` | how many numbers | `=COUNT(2;3;4)` | 3 |
+| `PRODUCT` | all multiplied together | `=PRODUCT(2;3;4)` | 24 |
+
+**Functions for one number:**
+
+| Function | Meaning | Example | Result |
+|---|---|---|---|
+| `ROUND(x;n)` | rounded to `n` decimals | `=ROUND(1234,567;0)` | 1235 |
+| | `n` below 0: to tens, hundreds, thousands | `=ROUND(1249;-2)` | 1200 |
+| `INT(x)` | the whole part | `=INT(7,99)` | 7 |
+| `ABS(x)` | without its sign | `=ABS(-3)` | 3 |
+| `SIGN(x)` | 1, 0 or -1 by the sign | `=SIGN(-3)` | -1 |
+| `MOD(x;y)` | the remainder of x / y | `=MOD(17;5)` | 2 |
+
+**Cells:**
+
+| Type | Meaning |
 |---|---|
-| `=B2*C2` | a product of two cells |
-| `=SUM(D2:D9)`, `=SUM(B2;B4;D2:D5)` | the sum of a range, or of a list |
-| `=SUM(ABOVE)` | the cells above, as in Word; also `LEFT`, `RIGHT`, `BELOW` |
-| `=AVERAGE(...)`, `MIN`, `MAX`, `COUNT`, `PRODUCT` | the same way; only cells with a number count |
-| `=ROUND(D6;0)` | rounded to so many decimals; `-3` rounds to thousands |
-| `=INT(D6)`, `ABS`, `SIGN`, `MOD(B2;3)`, `=2^10` | whole part, absolute value, sign, remainder, power (whole exponents) |
-| `=D6*27%` | a percentage |
-| `=(B2+B3)/2-1,5` | `+ - * /`, brackets and numbers; comma or point |
+| `B2` | one cell |
+| `B2:D5` | a range |
+| `B2;B4;D2:D5` | a list, in the functions for many cells |
+| `ABOVE` `BELOW` `LEFT` `RIGHT` | every cell in that direction, as in Word: `=SUM(ABOVE)`, `=PRODUCT(LEFT)` |
 
-- The cell shows the **result**, rounded to two decimals (`42,50`; whole numbers without decimals), up to 3600 billion. Click the cell to see and edit its formula.
+**Numbers** can be typed as `1250,5` or `1250.5`, and in a cell also as `1 250`, `1.250.000` or `50 000 Ft`. In a cell a point before exactly three digits separates thousands, so write decimals with a comma. Between numbers in a list use `;`, because `2,5` is one number.
+
+- The cell shows the **result**, rounded to two decimals (`42,50`; whole numbers without decimals), up to 3600 billion. Inside, four decimals are kept, so a long chain of powers (compound interest) is not exact to the cent. Click the cell to see and edit its formula.
 - The table is worked out when you leave a changed cell, on `RETURN`, when a document is opened, before printing, and with **Table > Recalculate**. The pointer is a small calculator meanwhile.
-- `?` means an error, for example two cells that refer to each other. `#` means that the result is too wide for its column.
+- `?` means an error: a mistake in the formula, a division by 0, a number that is too large, or cells that refer to each other. `#` means that the result is too wide for its column.
+- Word's `IF`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `DEFINED` and comparisons are not supported: they show `?`.
 
 ### Files: which format to use
 
