@@ -6,6 +6,9 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Mouse pointer (sixth build, 2026-12-19)
+- Fix: the mouse pointer moved up and down with the text for a moment while the wheel was turned. It now stays in its place.
+
 ### Fixed width, clicks, fixes (fifth build, 2026-12-19)
 - New: *Style > Fixed width*, as in 26d: every letter is as wide as a *W* and centred in its cell, with the small and the large font. Display only; the text is unchanged.
 - Double click (word) and triple click (sentence) are easier: the mouse may move up to 4 pixels, and a quick second click is no longer lost.
