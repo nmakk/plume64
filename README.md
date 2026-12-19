@@ -8,17 +8,18 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 
 > **Beta.** Testers are welcome: please report problems in the [issues](https://github.com/nmakk/plume64/issues). Keep a copy of important documents.
 
-## What is new in 26f-U
+## What it can do
 
-- **Pictures** in the text: PNG, JPEG, Koala and Art Studio, with the text flowing beside them.
-- **Tables** of up to 10 columns, with row and column operations.
-- **Formulas** in table cells: `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`.
-- **Pictures and tables in RTF**, in both directions: they are real pictures and tables in Word.
-- **Pictures and tables on paper**, in colour on the Ultimate's virtual printer.
-- **Hungarian spell checker**: a red wave under the words it does not know, and your own words can be added. The word list is inside the cartridge file.
-- **Mouse wheel** with acceleration, a more accurate scroll bar, and a fix for *Print > U: Eject page*, which could hang the machine.
+- **Writing:** proportional letters in two sizes or fixed width, bold, italic, underline, eight text colours, reverse video, four alignments, four colour themes, find and replace, undo and redo.
+- **Pictures:** PNG, JPEG, Koala and Art Studio files, fitted into 160 x 100 pixels in the 16 C64 colours, with the text flowing beside them.
+- **Tables:** up to 10 columns; rows and columns can be inserted and deleted, and the cells wrap their text and grow.
+- **Formulas:** `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`, with `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT`, `ROUND`, `INT`, `ABS`, `SIGN`, `MOD`, percentages and powers, up to 3600 billion.
+- **Hungarian spell checker:** a red wave under the words it does not know; you can add your own words. The word list is inside the cartridge file.
+- **Files:** RTF, plain text and its own PLM format. Pictures, tables and formulas are saved for Word and read back.
+- **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer.
+- **Mouse and scrolling:** smooth scrolling, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
 
-The full list is in [CHANGES.md](CHANGES.md).
+The history of the changes is in [CHANGES.md](CHANGES.md).
 
 ## Quick start
 
@@ -26,7 +27,7 @@ You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU ena
 
 1. Copy [`plume-26fU.crt`](dist/plume-26fU.crt) and [`plume-26fU.cfg`](dist/plume-26fU.cfg) to the same folder on the SD card or USB drive. Both are also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26fU).
 2. Run the `.crt` from the Ultimate's file browser. Newer firmware loads the `.cfg` with it; with older firmware load the `.cfg` first.
-3. To see the new features, open [`docs/showcase-26fU.plm`](docs/showcase-26fU.plm), the document in the picture above.
+3. To see what it can do, open [`docs/showcase-26fU.plm`](docs/showcase-26fU.plm), the document in the picture above.
 
 The `.cfg` makes three settings under *U64 Specific Settings*. You can also make them by hand:
 

@@ -6,6 +6,9 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Scroll bar (seventh build, 2026-12-19)
+- Fix: with quick clicks under the scroll bar's knob, the knob jumped to the end of the document and back.
+
 ### Mouse pointer (sixth build, 2026-12-19)
 - Fix: the mouse pointer moved up and down with the text for a moment while the wheel was turned. It now stays in its place.
 
