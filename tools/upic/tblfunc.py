@@ -11,10 +11,10 @@ def table(rows, T): return border(T) + b''.join(content(r) + border(T) for r in 
 fails = 0; worst = 0
 def run(rows, T, again=False):
     global worst
-    with open('/tmp/tblfunc_doc.bin', 'wb') as f: f.write(b'Above.\r' + table(rows, T) + b'Below.\r')
-    emu.DOC0 = '/tmp/tblfunc_doc.bin'
+    with open('/tmp/tblfunc_doc%d.bin' % os.getpid(), 'wb') as f: f.write(b'Above.\r' + table(rows, T) + b'Below.\r')
+    emu.DOC0 = '/tmp/tblfunc_doc%d.bin' % os.getpid()
     e = emu.Emu(); L = emu.lbl; ram = e.mem.ram; m = e.mpu
-    e.run_frames(60); e.run_until('loop'); sp = m.sp
+    e.run_frames(60); e.run_until('loop'); sp = m.sp; os.remove(emu.DOC0)
     TX = emu.const('TEXT'); txt = lambda: bytes(ram[TX:TX + (ram[L['doclen']] | ram[L['doclen'] + 1] << 8)])
     def calc():
         for addr, a in ((L['ovl_use'], L['OV_FILE'] if 'OV_FILE' in L else 9), (L['calc_all'], None)):
@@ -58,6 +58,12 @@ many('', D, [('=SUM(A1:A4)', '1299999,50'), ('=AVERAGE(A3:A6)', '-0,25'), ('=MIN
     ('=AVERAGE(1;2)*SUM(2;SUM(3;MAX(1;4)))', '13,50')])
 many('', D, [('=SUM(LEFT)', '50000'), ('=sum(left)+1', '1250001'), ('=AVERAGE(A5:A6)', '?'), ('=MIN(A5:A6)', '0'), ('=SUM(A1', '?'), ('=SUM()', '?'), ('=ABOVE', '?'),
     ('=FOO(A1)', '?'), ('=1/0', '?'), ('=SUM(A1:A2;)', '?'), ('=-(2+3)*-4', '20')])
+many('', D, [('=ROUND(1234,567;0)', '1235'), ('=ROUND(-2,5;0)', '-3'), ('=ROUND(1,2345;3)*1000', '1235'), ('=ROUND(1,2344;3)*1000', '1234'), ('=ROUND(1249;-2)', '1200'),
+    ('=ROUND(A2/3;0)', '416667'), ('=ROUND(1,2345;9)*10000', '12345'), ('=ROUND(0,04;1)', '0'), ('=INT(7,99)', '7'), ('=INT(-7,99)+INT(A1)', '49993'), ('=ABS(A4)+ABS(3)', '6')])
+many('', D, [('=PRODUCT(A3:A6)', '-7,50'), ('=PRODUCT(2;3;A3:A4)', '-45'), ('=PRODUCT(A5:A6)', '0'), ('=product(left)', '-3'), ('=MOD(17;5)', '2'), ('=MOD(-7,5;2)', '-1,50'),
+    ('=MOD(5;0)', '?'), ('=SIGN(-3)+SIGN(0)*10+SIGN(A1)*100', '99'), ('=2^10', '1024'), ('=-2^2', '-4'), ('=10^12', '1000000000000')])
+many('', D, [('=1,1^2', '1,21'), ('=5^0', '1'), ('=2^-1', '?'), ('=4^0,5', '?'), ('=10^13', '?'), ('=2*3^2+1', '19'), ('=(1+1)^3%', '0,08'), ('=ROUND(5)', '?'), ('=INT(1;2)', '?'),
+    ('=ROUND(SUM(A3;PRODUCT(2;INT(1,9)));0)', '5'), ('=ROUND(A2*27%;0)', '337500')])
 r = run([['Item', 'Price', 'Qty', 'Sum'], ['a', '50 000', '2', '=B2*C2'], ['b', '9 000', '2', '=B3*C3'], ['', '', '', ''], ['total', '', '', '=SUM(ABOVE)'],
          ['', '=SUM(BELOW)', '=SUM(RIGHT)', '=D5'], ['', '7', '=D7', '=C7']], [16, 20, 20, 20], again=True)
 check('=SUM(ABOVE) 118000', r(5, 3) == '118000', r(5, 3)); check('=SUM(BELOW) 7, =SUM(RIGHT) 118000', (r(6, 1), r(6, 2)) == ('7', '118000'), (r(6, 1), r(6, 2)))

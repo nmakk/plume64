@@ -76,7 +76,9 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | `=B2*C2` | a product of two cells |
 | `=SUM(D2:D9)`, `=SUM(B2;B4;D2:D5)` | the sum of a range, or of a list |
 | `=SUM(ABOVE)` | the cells above, as in Word; also `LEFT`, `RIGHT`, `BELOW` |
-| `=AVERAGE(...)`, `MIN`, `MAX`, `COUNT` | the same way; only cells with a number count |
+| `=AVERAGE(...)`, `MIN`, `MAX`, `COUNT`, `PRODUCT` | the same way; only cells with a number count |
+| `=ROUND(D6;0)` | rounded to so many decimals; `-3` rounds to thousands |
+| `=INT(D6)`, `ABS`, `SIGN`, `MOD(B2;3)`, `=2^10` | whole part, absolute value, sign, remainder, power (whole exponents) |
 | `=D6*27%` | a percentage |
 | `=(B2+B3)/2-1,5` | `+ - * /`, brackets and numbers; comma or point |
 

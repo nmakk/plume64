@@ -3,12 +3,17 @@
 ; written before it. Values : 56 bits, signed, 4 decimals (x 10000) : up to 3.6 million millions ; shown with 2 decimals
 ; (none when whole). An error, a circle, too large : "?" ; too wide for its column : "#".
 ; Formula : + - * / ( ) unary -, %, numbers, cell names A1 (column A..J, row 1..),
-; SUM AVERAGE MIN MAX COUNT ( items ; items ) : an item = A1:B3, ABOVE, LEFT, RIGHT, BELOW or an expression.
+; ABS INT SIGN ( x ), ROUND MOD ( x ; y ), ^ (a whole number),
+; SUM AVERAGE MIN MAX COUNT PRODUCT ( items ; items ) : an item = A1:B3, ABOVE, LEFT, RIGHT, BELOW or an expression.
 ; The cells row by row, left to right ; again while a formula looked at one after it (cc_fwd) and results change.
 ; What starts it (the view moved, a cell left, a document opened) : calcdrv.s (OV_FILE).
 ; ======================================================================================
         .segment "OV_CALC"
 CBN     = 120
+CFO     = 30                            ; CFB in NB2
+CCB     = NEWBUF                        ; (the relayout's buffer, free while a formula is worked out ; 192 bytes)
+RB      = CCB+CBN+1                     ; 26
+NUMB    = RB+26                         ; 18
 VW      = 7                             ; bytes of a value
 ; the table at line A
 calc_tab:
@@ -320,7 +325,13 @@ ce_term:
 ce_fact:
         jsr ce_prim
 @l:     jsr ce_sk
-        cmp #'%'
+        cmp #'^'
+        bne :+
+        inc fb_p
+        jsr ce_prim
+        jsr vs_pow
+        jmp @l
+:       cmp #'%'
         bne @x
         inc fb_p
         jsr vs_pop
@@ -361,13 +372,20 @@ ce_close:
 ce_f1:  jmp ce_fail
 ; ---------------- a function : word A, Y after it ----------------
 ce_fun: cmp #5                          ; (a direction alone)
-        bcs ce_f1
-        sta ag_op
+        bcc :+
+        cmp #9
+        bcc ce_f1
+:       sta ag_op
         sty fb_p
         jsr ce_sk
         cmp #'('
         bne ce_f1
         inc fb_p
+        lda ag_op
+        cmp #10
+        bcc @j4
+        jmp ce_fn
+@j4:
         jsr v_zero                      ; the sum (or the least, the most) on VS, how many
         sta ag_n
         sta ag_n+1
@@ -430,6 +448,167 @@ ce_fun: cmp #5                          ; (a direction alone)
         jsr ag_cnt
         jmp vs_pushv
 @r:     rts
+; ABS INT SIGN ( x ), ROUND ( x ; decimals ), MOD ( x ; y ) : word A
+ce_fn:  pha
+        jsr ce_expr
+        pla
+        pha
+        cmp #13
+        bcc @o
+        jsr ce_sk
+        cmp #';'
+        beq :+
+        cmp #','
+        beq @j3
+        jmp v_big2
+@j3:
+:       inc fb_p
+        jsr ce_expr
+@o:     jsr ce_close
+        pla
+        cmp #11
+        beq @int
+        bcs @n1
+        jsr vs_pop                      ; ABS
+        jsr v_abs
+        jmp vs_pushv
+@n1:    cmp #13
+        beq @rou
+        bcs @mod
+        jsr vs_pop                      ; SIGN : P = 1 when not 0
+        jsr v_abs
+        ldx #0
+        jsr v_tst
+        beq :+
+        lda #1
+:       jsr v_byte
+        jmp @sg
+@int:   lda #1                          ; INT : x - the rest of x / 1
+        jsr v_byte
+        jsr v_md
+        jsr vs_pop
+        jmp @cut
+@mod:   jsr vs_pop                      ; MOD : the rest, x's sign
+        jsr v_abs
+        ldx #0
+        jsr v_tst
+        bne @j2
+        jmp v_big2
+@j2:
+        jsr v_md
+        jsr vs_pop
+        jsr v_top
+        jsr m_dv
+        ldx #VW-1
+:       lda R,x
+        sta VAL,x
+        dex
+        bpl :-
+        bmi @sg
+@rou:   jsr vs_neg                      ; ROUND : the unit 10 ^ (4 - decimals)
+        lda #4
+        jsr v_byte
+        jsr vs_pushv
+        jsr vs_add
+        jsr vs_int
+        bcc :+
+        ldx #0                          ; (more than 4 decimals : as it is)
+:       stx ag_n
+        jsr v_zero
+        inc VAL
+:       lda ag_n
+        beq :+
+        lda #0
+        jsr v_mad
+        dec ag_n
+        jmp :-
+:       jsr v_md
+        ldx #VW-1                       ; |x| + a half of it, then cut
+        clc
+:       lda VAL,x
+        ror
+        sta VT,x
+        dex
+        bpl :-
+        jsr vs_pop
+        jsr v_abs
+        jsr v_addt
+        lda m_sg
+        pha
+        jsr v_top
+        pla
+        sta m_sg
+        jmp @c1
+@cut:   jsr v_top
+@c1:    jsr m_dv
+        ldx #0
+        ldy #VW
+        sec
+:       lda VAL,x
+        sbc R,x
+        sta VAL,x
+        inx
+        dey
+        bne :-
+@sg:    lda m_sg
+        beq :+
+        jsr v_neg
+:       jmp vs_pushv
+v_big2: jmp ce_fail
+v_md:   ldx #VW-1                       ; MD = VAL
+:       lda VAL,x
+        sta MD,x
+        dex
+        bpl :-
+        rts
+v_byte: pha                             ; VAL = A
+        jsr v_zero
+        pla
+        sta VAL
+        jmp v_4
+; the top popped, a whole number at most 255 -> X (C = 1 : negative)
+vs_int: jsr vs_pop
+        jsr v_top
+        jsr m_d100
+        bne v_big2
+        jsr m_d100
+        bne v_big2
+        ldx #P+1-VAL
+        jsr v_tst
+        bne v_big2
+        ldx P
+        lda m_sg
+        cmp #1
+        rts
+; second ^ top (a whole number, not negative)
+vs_pow: jsr vs_int
+        bcs v_big2
+        stx ag_e
+        lda #1
+        jsr v_byte
+        ldx #VW-1                       ; (the base in VP, 1 in its place)
+        stx cm_y
+        ldx vs_p
+:       dex
+        ldy cm_y
+        lda VS,x
+        sta VP,y
+        lda VAL,y
+        sta VS,x
+        dec cm_y
+        bpl :-
+@l:     lda ag_e
+        beq @x
+        ldx #VW-1
+:       lda VP,x
+        sta VAL,x
+        dex
+        bpl :-
+        jsr vs_pushv
+        jsr vs_mul
+        dec ag_e
+        jmp @l
+@x:     rts
 ag_cnt: jsr v_zero                      ; VAL = how many
         lda ag_n
         sta VAL
@@ -472,12 +651,17 @@ ag_add: inc ag_n
         jmp vs_add
 :       cmp #4
         beq @x
+        tay
         ldx ag_n                        ; (the first one : taken)
         dex
         bne @cp
         lda ag_n+1
         beq @tk
-@cp:    ldx vs_p                        ; VAL < the value ?
+@cp:    cpy #9
+        bne @mm
+        jsr vs_pushv                    ; PRODUCT
+        jmp vs_mul
+@mm:    ldx vs_p                        ; VAL < the value ?
         ldy #0
         sec
         php
@@ -500,7 +684,7 @@ ag_add: inc ag_n
 @tk:    jsr vs_drop
         jmp vs_pushv
 @x:     rts
-; the word at Y of the text cn_g reads : C = 1 : A = 0..4 a function, 5..8 a direction, Y after it
+; the word at Y of the text cn_g reads : C = 1 : A = 0..4, 9..14 a function, 5..8 a direction, Y after it
 wd_find:
         sty wd_s
         ldx #0
@@ -517,7 +701,7 @@ wd_find:
         iny
         bne @l
 @e:     stx wd_c+3
-        ldx #8*4
+        ldx #14*4
 @t:     lda wd_c
         cmp wd_t,x
         bne @n
@@ -544,6 +728,7 @@ wd_find:
         clc
         rts
 wd_t:   .byte "sum", 3, "ave", 7, "min", 3, "max", 3, "cou", 5, "abo", 5, "lef", 4, "rig", 5, "bel", 5
+        .byte "pro", 7, "abs", 3, "int", 3, "sig", 4, "rou", 5, "mod", 3
 isdig:  cmp #'0'                        ; C = 1 : A is a digit
         bcc :+
         cmp #'9'+1
@@ -716,6 +901,8 @@ rd_ref: jsr wd_find
         rts
 @w:     cmp #5
         bcc @no
+        cmp #9
+        bcs @no
         tax
         lda dr_c
         sta qr_c0
@@ -900,12 +1087,21 @@ cn_3:   stx cn_t
         ldy cn_i
         rts
 
-; ---------------- values : VAL, the stack VS (16) ----------------
+; ---------------- values : VAL, the stack VS (12) ----------------
 v_zero: lda #0
         ldx #VW-1
 :       sta VAL,x
         dex
         bpl :-
+        rts
+; Z = 1 : the value at VAL + X is 0
+v_tst:  ldy #VW
+        lda #0
+:       ora VAL,x
+        inx
+        dey
+        bne :-
+        tax
         rts
 v_x2:   asl VAL
         ldx #1
@@ -928,15 +1124,7 @@ v_mad:  pha
         bpl :-
         jsr v_x2
         jsr v_x2
-        clc                             ; x 5
-        ldx #0
-        ldy #VW
-:       lda VAL,x
-        adc VT,x
-        sta VAL,x
-        inx
-        dey
-        bne :-
+        jsr v_addt                      ; x 5
         jsr v_x2
         pla
         ldy vm_y
@@ -952,6 +1140,16 @@ v_mad:  pha
         jmp :-
 :       rts
 v_big:  jmp ce_fail
+v_addt: clc                             ; VAL = VAL + VT
+        ldx #0
+        ldy #VW
+:       lda VAL,x
+        adc VT,x
+        sta VAL,x
+        inx
+        dey
+        bne :-
+        rts
 v_neg:  sec
         ldx #0
         ldy #VW
@@ -964,7 +1162,7 @@ v_neg:  sec
         rts
 vs_pushv:
         ldx vs_p
-        cpx #16*VW
+        cpx #12*VW
         bcs v_big
         ldy #0
 :       lda VAL,y
@@ -1012,13 +1210,13 @@ vs_add: jsr vs_pop
         inx
         dey
         bne :-
-        bvs v_big
+        bvc @j1
+        jmp v_big
+@j1:
         jmp vs_pushv
 ; second = second * top / 10000
 vs_mul: jsr vs_pop                      ; b
-        lda #0
-        sta m_sg
-        jsr m_abs
+        jsr v_abs
         ldx #VW-1
 :       lda VAL,x
         sta MB,x
@@ -1047,18 +1245,13 @@ m_d8:   sta md_v
         dex
         bpl @b
         sta R
+        tax                             ; (Z = 1 : none)
         rts
 ; second = second * 10000 / top
 vs_div: jsr vs_pop
-        lda #0
-        sta m_sg
-        jsr m_abs
-        ldx #VW-1
-        lda #0
-:       ora VAL,x
-        dex
-        bpl :-
-        tax
+        jsr v_abs
+        ldx #VAL-VAL
+        jsr v_tst
         beq v_big1
         ldx #VW-1
 :       lda VAL,x                       ; (the divisor)
@@ -1092,10 +1285,11 @@ m_abs:  lda VAL+VW-1
         eor #1
         sta m_sg
 :       rts
-; |VAL| -> P, the sign in m_sg
-v_top:  lda #0
+v_abs:  lda #0
         sta m_sg
-        jsr m_abs
+        jmp m_abs
+; |VAL| -> P, the sign in m_sg
+v_top:  jsr v_abs
 v_top1: ldx #VW-1
 :       lda VAL,x
         sta P,x
@@ -1116,12 +1310,8 @@ m_mul:  ldx #2*VW-1
         sta MX,x
         dex
         bpl :-
-@l:     ldx #VW-1                       ; (until MB is 0)
-        lda #0
-:       ora MB,x
-        dex
-        bpl :-
-        tax
+@l:     ldx #MB-VAL                     ; (until MB is 0)
+        jsr v_tst
         beq @x
         ldx #VW-1
         clc
@@ -1185,12 +1375,8 @@ m_dv:   lda #0
         bne @l
         rts
 ; the result : the low bytes of P, the sign ; on VS
-m_res:  ldx #VW-1                       ; (too large : the error)
-        lda #0
-:       ora P+VW,x
-        dex
-        bpl :-
-        tax
+m_res:  ldx #P+VW-VAL                   ; (too large : the error)
+        jsr v_tst
         beq @j3
         jmp v_big1
 @j3:
@@ -1219,9 +1405,7 @@ cc_fmt: lda cc_err
         jmp fm_one
 @j1:
 @ok:    jsr vs_pop
-        lda #0
-        sta m_sg
-        jsr m_abs
+        jsr v_abs
         lda #0
         sta rb_n
         jsr v_top1                      ; |VAL| + 0,005 (to 2 decimals)
@@ -1247,12 +1431,8 @@ cc_fmt: lda cc_err
         ldy fm_n
         sta NUMB,y
         inc fm_n
-        ldx #VW-1
-        lda #0
-:       ora P,x
-        dex
-        bpl :-
-        tax
+        ldx #P-VAL
+        jsr v_tst
         bne @d
         ldy fm_n
         lda m_sg
@@ -1348,42 +1528,41 @@ cc_fit: lda cc_err
         cmp fi_w
 @ov:    rts
 
-; NB2 : "=" RB " =" CFB (the result on the first line, the formula under it) ; C = 1 if it is not CCB
-cc_new: ldx #0
+; "=" RB " =" put before CFB (NB2 + nb2_s : the cell's new text) ; C = 1 if it is not CCB
+cc_new: lda #CFO-3
+        sec
+        sbc rb_n
+        sta nb2_s
+        tax
         lda #'='
-        sta NB2
-        inx
+        sta NB2,x
+        sta CFB-1
+        lda #' '
+        sta CFB-2
         ldy #0
-:       cpy rb_n
-        bcs :+
+:       inx
         lda RB,y
         sta NB2,x
-        inx
         iny
+        cpy rb_n
         bne :-
-:       lda #' '
-        sta NB2,x
-        inx
-        lda #'='
-        sta NB2,x
-        inx
+        lda fb_n
+        clc
+        adc #CFO
+        sec
+        sbc nb2_s
+        sta nb2_n
+        cmp cb_n                        ; the same as before : nothing
+        bne @y
+        ldx nb2_s
         ldy #0
-:       cpy fb_n
-        bcs :+
-        lda CFB,y
-        sta NB2,x
+:       lda NB2,x
+        cmp CCB,y
+        bne @y
         inx
         iny
+        cpy nb2_n
         bne :-
-:       stx nb2_n
-        cpx cb_n                        ; the same as before : nothing
-        bne @y
-        dex
-:       lda NB2,x
-        cmp CCB,x
-        bne @y
-        dex
-        bpl :-
         clc
         rts
 @y:     sec
@@ -1421,7 +1600,13 @@ cc_put: lda #2                          ; (one undo block)
         inc rp_a+1
 :       lda nb2_n
         sta rp_n
-        ldw rp_src, NB2
+        lda #<NB2
+        clc
+        adc nb2_s
+        sta rp_src
+        lda #>NB2
+        adc #0
+        sta rp_src+1
 @r:     jsr replace
         ldx cc_x
         cpx cc_l0
@@ -1477,6 +1662,7 @@ cb_pre: .byte 0
 cf_end: .byte 0
 rb_n:   .byte 0
 nb2_n:  .byte 0
+nb2_s:  .byte 0
 vs_p:   .byte 0
 m_sg:   .byte 0
 fm_h:   .byte 0
@@ -1488,6 +1674,7 @@ cn_has: .byte 0
 cn_th:  .byte 0
 cn_cl:  .byte 0
 md_v:   .byte 0
+ag_e:   .byte 0
 wd_s:   .byte 0
 wd_c:   .res 4
 fi_w:   .byte 0
@@ -1502,10 +1689,8 @@ MX:     .res 2*VW
 P:      .res 2*VW
 R:      .res VW+1                       ; (after P : m_dv shifts both)
 RT:     .res VW
-RB:     .res 26
-NUMB:   .res 18
-VS:     .res 16*VW
-CCB:     .res CBN+1
-CFB:     .res CBN+1
-NB2:    .res CBN+30
+VP:     .res VW
+VS:     .res 12*VW
+NB2:    .res CFO
+CFB:     .res CBN+1                     ; (after NB2)
         .segment "CODE"
