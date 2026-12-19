@@ -48,6 +48,8 @@ loop:   jsr wait_frame
         cmp lp_vp+1
         beq @nt
 @th:    uidirty UI_THUMB
+        lda #0                          ; (the view moves : no background work, the glide is sacred)
+        sta idle
 @nt:    inc idle
         lda ui_dirty
         beq @nu
@@ -64,27 +66,24 @@ loop:   jsr wait_frame
         jsr ovl_use
         jsr ui_thumbs
         jmp @nu
-@rs:    lda idle                        ; a frame without a key (a burst of keys goes first)
-        cmp #1
-        bcc @nu
-        jsr u_refresh
+@rs:    jsr u_refresh
 @nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
         ora led_go
         ora p_dirty
         beq @ni
-        lda idle
-        cmp #3
+        lda idle                        ; (the spelling before it ; not between two repeats of a key)
+        cmp #17
         bcc @ni
         lda #OV_IX
         jsr ovl_use
         jsr ix_tick
-@ni:    lda sp_on                       ; spelling : lines to look at ; 2 : once after a key
-        cmp #2
+@ni:    lda sp_on                       ; spelling : keys and view at rest for 16 frames (after an edit : 2) ; sp_tick
+        cmp #2                          ; holds idle there until it is done
         bcc @ns
-        bne @sg
-        cmp idle
+        lda idle
+        cmp #16
         bne @ns
-@sg:    lda #OV_SPL
+        lda #OV_SPL
         jsr ovl_use
         jsr sp_tick
 @ns:    jsr cur_blink
@@ -888,6 +887,8 @@ replace:
         sta led_go
         uidirty UI_TITLE
 @dd:    inc ix_gen                      ; (the line index : a change, to be looked at)
+        lda #14                         ; (spelling : the changed line soon)
+        sta idle
         lda #1
         sta ix_go
         mvw jl_a, rp_a                  ; the journal

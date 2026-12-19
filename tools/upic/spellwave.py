@@ -68,7 +68,7 @@ def call(addr):
 def settle():
     for _ in range(400):
         e.run_frames(1)
-        if ram[L['sp_on']] <= 2 and w('vp') == w('vt') and ram[L['kq_h']] == ram[L['kq_t']] and ram[L['ui_dirty']] == 0: break
+        if (ram[L['sp_on']] < 2 or ram[L['sp_on']] == 2 and ram[L['idle']] > 16) and w('vp') == w('vt') and ram[L['kq_h']] == ram[L['kq_t']] and ram[L['ui_dirty']] == 0: break
     else: check('it comes to rest', False)
     e.run_frames(3); e.run_until('loop')
 def pic():                                              # the text area without the cursor and the pointer
@@ -102,7 +102,7 @@ def expected():                                         # {start: end} of the wr
 LET = splib.AL + splib.AL.upper(); marks = {mkdoc.mark(s) for s in list(range(8)) + [0x80 | c << 3 | 0x40 | b for c in range(8) for b in (0, 1)] + [0x80, 0x81]}
 def mkdoc_mark(x): return x in marks
 def fresh(name):                                        # everything looked at again : the same waves and the same picture
-    settle(); p1 = pic(); ram[L['sp_on']] = 0; call(L['cur_hide']); call(L['draw_view']); off = pic(); waves.clear(); ram[L['sp_on']] = 0xFF; settle(); p2 = pic(); ex = expected(); check(name + ' : a text', len(text()) > 50)
+    settle(); p1 = pic(); ram[L['sp_on']] = 0; call(L['cur_hide']); call(L['draw_view']); off = pic(); waves.clear(); ram[L['sp_on']] = 0xFF; ram[L['idle']] = 14; settle(); p2 = pic(); ex = expected(); check(name + ' : a text', len(text()) > 50)
     check(name + ' : the waves', waves == ex, (sorted(set(waves.items()) ^ set(ex.items())), [text()[a:z] for a, z in set(waves.items()) ^ set(ex.items())]))
     r0 = w('cursor'); c = max(i for i in range(ram[L['nlines']]) if (ram[0xD820 + i] | ram[0xD886 + i] << 8) <= r0) * 10 - w('vp')
     dd = p1 != p2 if LONG else (p1 == 2) != (p2 == 2)                         # (a wave the cursor walked into stays : its line not compared ; the red
@@ -112,7 +112,7 @@ def fresh(name):                                        # everything looked at a
     check(name + ' : the picture', not dd.any(), (int(dd.sum()), 'rows', rows[:6], 'cursor line at', c, 'vp', w('vp'), 'cols', [int(x) for x in dd.any(axis=0).nonzero()[0]][::20]))
     d = p2 != off; check(name + ' : only red added', set(p2[d].tolist()) <= {2} and (d.any() or not ex), set(p2[d].tolist()))
     return len(ex)
-ram[L['sp_on']] = 0xFF
+ram[L['sp_on']] = 0xFF; ram[L['idle']] = 14
 n = fresh('start'); print('   %d waves in the view' % n)
 if len(args) > 2: e.snapshot(args[2]); print('failures:', fails); sys.exit(fails > 0)
 def key(*k): e.press([K[x] for x in k], 2, 3)

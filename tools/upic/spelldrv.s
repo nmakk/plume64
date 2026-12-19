@@ -45,13 +45,18 @@ sp_tick:
         eor #$FF
         sta sp_on
         dec sp_on
+        lda #15                         ; (again in the next frame)
+        sta idle
         jmp sq_line
 @end:   ldx #1
         lda sq_sk
         beq :+
         inx
 :       stx sp_on
-@x:     rts
+        cpx #2                          ; (the cursor may have left that word meanwhile : idle is past 16, nobody asks again)
+        beq sq_watch
+@x:     lda #OV_ED                      ; the editor's overlay back : the next key does not wait for it
+        jmp ovl_use                     ; (returns to the main loop)
 @ch:    ldx #2
 :       lda win_base,x
         sta sq_wb,x
@@ -73,7 +78,11 @@ sq_watch:
         txa
         eor #$FF
         sta sp_on
-@x:     rts
+        lda #15
+        sta idle
+        rts
+@x:     lda #OV_ED
+        jmp ovl_use
 ; C = 1 : start < cursor <= end, the pair at sq_v + X
 sq_incur:
         lda sq_v,x

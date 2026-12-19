@@ -1071,7 +1071,7 @@ tb_reld:                                ; (A / Y bytes before ugp)
 :       lda tb_dl
         ldy tb_dl+1
         jsr sub24w
-:       ocall OV_DOC, para_start
+:       ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         rts
 
@@ -1748,6 +1748,7 @@ tb_ccol: .byte 0
 cl_on:  .byte 0                         ; the cursor's cell is watched (tbl_rowin : its table worked out when it leaves it)
 tb_fr0: .byte $FF                       ; the cell opened : its row's first line ($FF : none), last line, column
 tb_fr1: .byte 0
+        .segment "CODEV"
 tb_fcol: .byte 0
         .segment "CODE"
 tb_scol: .byte $FF
