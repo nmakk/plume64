@@ -149,7 +149,6 @@ Known problems:
 
 - *Fixed width* in the *Style* menu is not implemented yet.
 - Word continues the next paragraph beside a short picture paragraph, where PlumE starts it below the picture.
-- A formula edited in Word may come back as a plain result.
 - Opening a file whose quick save holds very big deletions may show *Document full*; confirm it and the file opens.
 
 ## Building

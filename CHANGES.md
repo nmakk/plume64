@@ -4,6 +4,12 @@ This project is **PlumE** (*enhanced* Plume), and its edition for a C64 with a R
 
 The original Plume has since taken over two of the shared fixes (lost keystrokes, flicker-free line and status drawing). Nothing else of the original's later work (2.3 HU "Hide idle pointer", the `dist/*.prg` programs) is merged here.
 
+## 0f. After 26f-U (not released yet)
+
+- Fix: table formulas written or edited in Word were read together with their result (`=b2*c2100000`) and showed `?`. Now only the formula is read, without Word's format switches, and worked out when the document is opened.
+- Fix: the instruction of other Word fields (`HYPERLINK "..."`, `PAGE`) came into the text. Now only their visible text does.
+- Fix: `ő` and `ű` written by Word in a Central European font (`\fcharset238`) were read as `?` and `û`.
+
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
 ### Pictures

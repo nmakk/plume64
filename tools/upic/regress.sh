@@ -1,11 +1,10 @@
 #!/bin/sh
 # PlumE 26e-U : the whole emulator test suite in parallel, one summary line per test.
 # usage : regress.sh [quick]      (quick : without the long REU tests)
-# needs the scratchpad venv with py65 : PY=... or the default below
+# needs a venv with py65 : PY=... or the default below
 set -u
 cd "$(dirname "$0")"
-S=/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad
-[ -x $S/pypyenv/bin/python ] && DEFPY=$S/pypyenv/bin/python || DEFPY=$S/emu/bin/python     # PyPy when there (2-3x faster)
+DEFPY=../../build/pypyenv/bin/python      # pypy3.11 -m venv build/pypyenv ; pip install py65 numpy pillow
 PY=${PY:-$DEFPY}
 OUT=${TMPDIR:-/tmp}/upic-regress
 rm -rf "$OUT"; mkdir -p "$OUT"
@@ -28,6 +27,7 @@ run tbledit tbledit.py
 run tblsel  tblsel.py
 run tblload tblload.py
 run tblcalc tblcalc.py
+run rtfread rtfread.py
 run tblauto tblauto.py
 run tblleave tblleave.py
 run tblfuzz1 tblfuzz.py 1 60

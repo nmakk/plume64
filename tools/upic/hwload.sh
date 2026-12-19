@@ -4,8 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 ULT=${ULT:-192.168.0.158}
-S=/private/tmp/claude-501/-Users-norbert-Projects-plume64/eb747d47-711e-4c47-882b-442ef5f400df/scratchpad
-[ -x $S/pypyenv/bin/python ] && DEFPY=$S/pypyenv/bin/python || DEFPY=$S/emu/bin/python     # PyPy when there (2-3x faster)
+DEFPY=../../build/pypyenv/bin/python      # (see regress.sh)
 PY=${PY:-$DEFPY}
 CRT=../../build/plume-upic-hu.crt
 if [ "${1:-}" != nobuild ]; then

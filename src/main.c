@@ -4865,6 +4865,11 @@ static void r_emit(unsigned char c)
    ($BE, $20 + n, $20 + the widths in 76 units, proportional to \cellx), each row one content line ($BF piece $BF ..)
    then a border line ; the Upic rewraps a row when it is edited. */
 static unsigned char rtn, rtc, rto, rtin, rtb, rtp;
+static dpos tls[24];                            /* (tbl_rtf's line starts ; while an RTF is read : its Central European fonts) */
+#define RCE ((unsigned *)tls)
+static unsigned rfn;                            /* the last \f */
+static unsigned char rce;                       /* how many in RCE */
+static unsigned char rfld, rfd;                 /* \fldinst : 2 its start, 3 a formula, 7 its switches, 4 ignored, 1 a formula ended (its result follows) ; its depth */
 static void t_bord(void)                        /* (equal widths : 76 / n, the last the rest) */
 {
     unsigned char i, n = rtn ? rtn : 1;
@@ -4901,6 +4906,11 @@ static void r_put(unsigned char c)
     if (rskip) { --rskip; return; }
     if (rcur & 8) return;
 #ifdef CMDMODE
+    if (rfld > 1) {                             /* a field's instruction : a table formula kept up to its switches, others not */
+        if (rfld == 2 && c != ' ') rfld = c == '=' && rtin ? 3 : 4;
+        if (c == '\\') rfld |= 4;
+        if (rfld != 3) return;
+    }
     if (rtin && !rto) t_open();                 /* (a table cell's text : its row first) */
     if (rto && c == CR) c = ' ';                /* (a paragraph in a cell : a space) */
     if (rtb == 2 && !rtin) rtb = 0;
@@ -4927,9 +4937,6 @@ static void r_style(unsigned char bit)
     if (rhas && !rnum) rcur &= ~bit; else rcur |= bit;
 }
 
-/* Destinations ignorees (debut de leur mot, 7 lettres au plus). */
-static const char r_skip[] = "fonttbl colortb stylesh info pict header footer object footnot listtab listove ";
-
 static void r_tab(void)
 {
     unsigned char i;
@@ -4953,30 +4960,47 @@ static void r_pic(void)
 #endif
 
 static const char r_kw[] = "b\0i\0ul\0ulnone\0plain\0ql\0pard\0qc\0qr\0qj\0cf\0cb\0highlig\0red\0green\0blue\0par\0line\0tab\0u\0uc\0ansicpg\0"
-    "endash\0emdash\0bullet\0lquote\0rquote\0ldblquo\0rdblquo\0trowd\0cellx\0cell\0row\0intbl\0fldinst\0";
-static const unsigned r_kwu[7] = { 0x2013, 0x2014, 0x2022, 0x2018, 0x2019, 0x201C, 0x201D };
+    "rdblquo\0ldblquo\0lquote\0rquote\0endash\0emdash\0bullet\0trowd\0cellx\0cell\0row\0intbl\0fldinst\0fldrslt\0f\0fcharse\0"
+    /* the destinations left out (7 letters at most) */
+#ifdef CMDMODE
+    "pict\0nonshpp\0shprslt\0colortb\0"
+#define RKD 38
+#define RKC 41
+#else
+    "colortb\0pict\0"
+#define RKD 38
+#define RKC 38
+#endif
+    "fonttbl\0stylesh\0info\0header\0footer\0object\0footnot\0listtab\0listove\0";
+#pragma code-name (push, "CODE")
+static unsigned char r_col(void) { return rnum < rcn ? rctab[(unsigned char)rnum] : 0; }
+#pragma code-name (pop)
+static void r_cnew(void) { rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; }
+static void r_ign(void) { rcur |= 8; }
 static void r_word(void)
 {
-    const char *k = r_skip, *e;
-    char *w = (char *)rword;
-    unsigned char i;
-    w[rlen] = 0;
-    if (rfirst) {                               /* premier mot du groupe : destination a ignorer ? */
-        rfirst = 0;
+    const char *k;
+    unsigned char i, f = rfirst;
+    rword[rlen] = 0;
+    if (rword[4] == 'e' && rword[5] == 'r') rword[6] = 0;       /* headerl, footerr .. : header, footer */
+    rfirst = 0;
+    for (k = r_kw, i = 0; *k; k += strlen(k) + 1, ++i) if (!strcmp((char *)rword, k)) break;
+    if (i >= RKD) {                             /* a destination to leave out (the first word of its group) */
+        if (!f || !*k) return;
 #ifdef CMDMODE
-        if (!strcmp(w, "pict")) { r_pic(); rcur |= 8; return; }
-        if (!strcmp(w, "nonshpp") || !strcmp(w, "shprslt")) { rnop = rdepth; rcur |= 8; return; }
+        if (i == RKD) r_pic();
+        if (i > RKD && i < RKD + 3) rnop = rdepth;
 #endif
-        for (; *k; k = e + 1) {
-            e = strchr(k, ' ');
-            if (!strncmp(w, k, (unsigned)(e - k))) { rcur |= 8; if (*k == 'c') { rctbl = rdepth; rcn = 0; rseen = 0; rrgb[0] = rrgb[1] = rrgb[2] = 0; } return; }
-        }
+        if (i == RKC) { rctbl = rdepth; rcn = 0; r_cnew(); }
+        r_ign();
+        return;
     }
-    for (k = r_kw, i = 0; *k; k += strlen(k) + 1, ++i) if (!strcmp(w, k)) break;
+    if (i >= 22 && i < 29) { r_put(i + (183 - 22)); return; }     /* ucode[55..61], in this order */
+                                                                    /* (ranges here, not in the switch : the overlay is full) */
+    if (i >= 13 && i < 16) { rrgb[(unsigned char)(i - 13)] = (unsigned char)rnum; rseen = 1; return; }
+    if (i >= 7 && i < 10) { ral = i - 6; return; }
+    if (i < 3) { r_style(1 << i); return; }                     /* BOLD, ITALIC, UNDERLINE */
     switch (i) {
-    case 0: r_style(BOLD); break;
-    case 1: r_style(ITALIC); break;
-    case 2: r_style(UNDERLINE); break;
     case 3: rcur &= ~UNDERLINE; break;
     case 4: rcur &= 8; rcol = rhl = 0; break;
     case 5: ral = 0; break;
@@ -4985,27 +5009,27 @@ static void r_word(void)
         rtin = 0;
 #endif
         break;
-    case 7: ral = 1; break;
-    case 8: ral = 2; break;
-    case 9: ral = 3; break;
-    case 10: rcol = rnum < rcn ? rctab[rnum] : 0; break;
-    case 11: case 12: rhl = rnum < rcn ? rctab[rnum] : 0; break;
-    case 13: rrgb[0] = (unsigned char)rnum; rseen = 1; break;
-    case 14: rrgb[1] = (unsigned char)rnum; rseen = 1; break;
-    case 15: rrgb[2] = (unsigned char)rnum; rseen = 1; break;
+    case 10: rcol = r_col(); break;
+    case 11: case 12: rhl = r_col(); break;
     case 16: case 17: r_put(CR); break;
     case 18: r_tab(); break;
     case 19: r_uni(rneg ? 0 - rnum : rnum); rskip = ruc; break;
     case 20: ruc = (unsigned char)rnum; break;
     case 21: rcp = rnum; break;
-    case 22: case 23: case 24: case 25: case 26: case 27: case 28: r_uni(r_kwu[i - 22]); break;
 #ifdef CMDMODE
     case 29: rtn = 0; break;                                    /* \trowd : a row's cells follow (\cellx) */
     case 30: if (rtn < 10) ++rtn; break;
     case 31: t_cell(0); break;
     case 32: t_cell(1); break;
     case 33: rtin = 1; break;
-    case 34: rcur &= ~8; break;                                 /* \*\fldinst : a Word formula -> its text ("=f r") */
+    case 34: rcur &= ~8; rfld = 2; rfd = rdepth; break;    /* \*\fldinst : a table formula -> its text */
+    case 35: i = rfld; rfld = 0; if (i == 1) r_ign(); break;    /* \fldrslt : a formula's result is left out (worked out at opening) */
+    case 36:                                                    /* \f : $10 in rcur = a Central European font (Word's \'f5 in it : o") */
+        rfn = rnum;
+        rcur &= ~0x10;
+        for (i = 0; i < rce; ++i) if (RCE[i] == rnum) rcur |= 0x10;
+        break;
+    case 37: if (rnum == 238 && rce < 48) RCE[rce++] = rfn; break;      /* \fcharset238 in the font table */
 #endif
     }
 }
@@ -5024,8 +5048,7 @@ static void r_ctab(void)
         }
     }
     if (rcn < sizeof rctab) rctab[rcn++] = best;
-    rseen = 0;
-    rrgb[0] = rrgb[1] = rrgb[2] = 0;
+    r_cnew();
 }
 
 static unsigned char r_hex(unsigned char c)
@@ -5069,6 +5092,7 @@ static void r_byte(unsigned char c)
 #ifdef CMDMODE
             if (rdepth < rpic) { r_picend(rimg); rpic = 0; }
             if (rdepth < rnop) rnop = 0;
+            if (rfld > 1 && rdepth < rfd) rfld &= 1;
 #endif
             } rfirst = 0; }
         else if (c == ';' && rctbl) r_ctab();
@@ -5106,7 +5130,7 @@ static void r_byte(unsigned char c)
         rhex |= r_hex(c);
         rnum = rhex;                              /* pas de ?: (cc65 tronque a 8 bits) */
         if (rhex >= 0x80 && rhex < 0xA0) rnum = cp1252_hi[rhex & 31];
-        if (rcp == 1250) {                        /* Windows-1250 : csak a magyar ő Ő ű Ű kulonbozik a 1252-tol */
+        if (rcp == 1250 || (rcur & 0x10)) {                        /* Windows-1250 : csak a magyar ő Ő ű Ű kulonbozik a 1252-tol */
             c = rhex & 0xDF;
             if (c == 0xD5) rnum = 0x150 | ((rhex >> 5) & 1);
             else if (c == 0xDB) rnum = 0x170 | ((rhex >> 5) & 1);
@@ -5210,7 +5234,7 @@ static void load_rtf_a(void)
     pg_begin(S_LOADING, (dpos)blk_old << 8);
     rcur = remit = rdepth = rfirst = rst = rskip = rfull = rhex = rneg = rcol = rhl = rctbl = rcn = rseen = ral = 0;
 #ifdef CMDMODE
-    rpic = rnop = 0;
+    rpic = rnop = rfld = rce = 0;
     rtn = rto = rtin = rtb = rtp = 0;
     img_clear();                                /* a new document : the image slots from the first */
 #endif
@@ -6592,7 +6616,6 @@ static unsigned char *tw(unsigned char *o, const char *s)
 }
 static unsigned char *to_, tq, tr_n, tr_b[16];   /* tq : a cell : 0 its start, 1 a formula cell's result (kept in tr_b),
                                                    2 text, 4 after its space, 5 the formula (a field : Word's formula) */
-static dpos tls[24];
 static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at g (after its (i+1)th $BF) -> to_, read in
                                                   32-byte parts : any length */
 {
