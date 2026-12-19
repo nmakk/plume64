@@ -53,6 +53,7 @@ run ittest ../imgtool/ittest.py
 run glide glidetest.py
 run click clicktest.py
 run fixed fixedtest.py
+run ptr ptrtest.py
 run smooth smoothtest.py
 run smoothtbl smoothtest.py table
 run smoothimg smoothtest.py image

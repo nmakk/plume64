@@ -755,7 +755,7 @@ scroll_step:
         cmp #RR
         bcc @step
 @jmp:   mvw vp, vt
-        jsr set_r0
+        jsr r0_ptr
         jmp draw_view
 @step:  sta ss_d                        ; following the cursor / an arrow (d <= 16) : SS_MIN rows every frame, even ;
         cmp #17                         ; further (knob, page, wheel) : the eased glide of before (26e-U b7cda36)
@@ -815,7 +815,7 @@ scroll_step:
         adc #>RR
         sta r4+1
         jsr draw_yrange
-        jmp set_r0
+        jmp r0_ptr
 @up:    lda vp                          ; up : rows [vp-step, vp)
         sta r4
         lda vp+1
@@ -830,7 +830,7 @@ scroll_step:
         sta vp+1
         sta r3+1
         jsr draw_yrange
-        jmp set_r0
+        jmp r0_ptr
 SS_MIN  = 1                     ; rows a frame when following the cursor
 ss_dn:  .byte 0
 ss_ld:  .byte 0

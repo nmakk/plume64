@@ -168,6 +168,7 @@ pen2:   cmp f2_fg
         rts
 f2_fg:  .byte $FF
 f2_bg:  .byte $FF
+        .segment "CODEV"
 f2_t:   .byte 0
         .segment "FRAG1"
 ; g_ch, g_x, g_b, rows g_ra..g_rb (glyph rows only : 1..8), document font ; g_x += width
@@ -584,6 +585,11 @@ font_load:
         .segment "CODE"
 ; ---------------- software pointer (Amiga 2.0 style : black outline, red fill) ----------------
 PTRH    = 13
+PTR_LD  = 28                            ; the same with a text line drawn under it
+PTR_LN  = 6                             ; raster lines for taking it away, the view's move and drawing it again
+; the view moved : the ring's first row, and at once the pointer (drawn in the same rows) back to its place on the screen
+r0_ptr: jsr ptr_hide
+        jsr set_r0
 ; the pointer at the mouse position again (no frame without it)
 ptr_refresh:
         jsr ptr_hide
@@ -723,7 +729,7 @@ ptr_guard:
         beq @h
         bcs @x
 @h:     inc g_pg
-        jmp ptr_hide
+        jmp ptr_hd
 @x:     rts
 ptr_unguard:
         lda g_pg
@@ -733,9 +739,17 @@ ptr_unguard:
         jmp ptr_show
 @x:     rts
         .segment "CODE"
+ptr_hd: ldy #PTR_LD
+        bne ptr_h
 ptr_hide:
-        lda g_pon
+        ldy #PTR_LN
+ptr_h:  lda g_pon
         beq @x
+        sty g_pq
+        jsr lines_left                  ; (no picture between this and the pointer's return : the next frame when there is little time)
+        cmp g_pq
+        bcs @l
+        jsr wait_frame
 @l:     ldx g_pn
         beq @d
         dex

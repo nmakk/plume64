@@ -649,7 +649,15 @@ init:
         lda #0
         sta theme
         sta lbase
-        jsr set_theme
+        ldx theme                       ; (set_theme is in OV_STY)
+        lda th_paper,x
+        sta paper
+        lda th_ink,x
+        sta ink
+        lda th_sel,x
+        sta selc
+        lda th_act,x
+        sta act
         jmp go2
         .ifdef CRT
 ; the word list in the cartridge (a Megabyter CRT : DIC_BANK0.., DIC_MARK says so) -> the image store, as sp_load puts it ; sp_ok set in

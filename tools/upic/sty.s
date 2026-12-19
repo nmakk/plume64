@@ -1175,6 +1175,17 @@ theme_next:
         cpy #RING0+RR
         bne @b1
         rts
+set_theme:
+        ldx theme
+        lda th_paper,x
+        sta paper
+        lda th_ink,x
+        sta ink
+        lda th_sel,x
+        sta selc
+        lda th_act,x
+        sta act
+        rts
 th_map: .res 16
 th_old: .res 11
 th_o:   .byte 0

@@ -1176,17 +1176,6 @@ gm_sp:  .byte 0
 
 ; ---------------- colours ----------------
 ; theme : paper, ink, selection ; inkc : CTRL+1..8 colours per theme (26d)
-set_theme:
-        ldx theme
-        lda th_paper,x
-        sta paper
-        lda th_ink,x
-        sta ink
-        lda th_sel,x
-        sta selc
-        lda th_act,x
-        sta act
-        rts
 th_paper: .byte C_WHITE, C_BLACK, C_BLUE, C_BLACK
 th_ink:   .byte C_BLACK, C_LGRN, C_LBLU, C_YEL
 th_sel:   .byte C_LGRY, C_DGRY, C_LBLU, C_DGRY

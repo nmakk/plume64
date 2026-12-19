@@ -1020,7 +1020,9 @@ memmove:
         bne @p
 @bx:    rts
 mm_d:   .word 0
+        .segment "CODEV"
 mm_s:   .word 0
+        .segment "CODE"
 mm_n:   .word 0
 
         .segment "OV_ED"
