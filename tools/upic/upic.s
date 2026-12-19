@@ -69,6 +69,7 @@ go2:    ldx #0
         .include "calc.s"
         .include "calcdrv.s"
         .include "spell.s"
+        .include "spelldrv.s"
         .include "vars.inc"
 
         .segment "INIT"

@@ -216,7 +216,8 @@ sp_toggle:
         beq @on
         lda #0
         sta sp_on
-        rts
+        jsr cur_hide                    ; (the waves away)
+        jmp draw_view
 @on:    lda sp_ok
         bne @y
         lda img_bank
@@ -224,13 +225,17 @@ sp_toggle:
         lda #MSG_SPRE
         bne @m
 @r:     ocall OV_IX, led_stop           ; (a LED command half done on the UCI)
+        ocall OV_FILE, cc_on            ; (the pointer a little calculator meanwhile)
         jsr sp_load
+        php
+        ocall OV_FILE, cc_off
+        plp
         bcc @l
         lda #MSG_SPNF
 @m:     ocall OV_DLG, dlg_show
         rts
 @l:     inc sp_ok
-@y:     lda #1
+@y:     lda #$FF                        ; (the whole view to look at)
         sta sp_on
         rts
 

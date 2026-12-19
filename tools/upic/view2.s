@@ -149,29 +149,28 @@ draw_yrange:
 draw_line:
         lda dl_L
         jsr slot_row
-        tax
-        clc
-        adc dl_ra
-        sta g_y0
-        txa
-        clc
-        adc dl_rb
-        sta g_y1
-        jsr ptr_guard
-        jsr draw_line0
-        jsr img_hook                    ; (26f-U : the image rows)
-        jmp ptr_unguard
-draw_line0:
-        lda dl_L
-        jsr slot_row
         sta g_b
         clc
         adc dl_ra
+        sta g_y0
         sta dl_y0
         lda g_b
         clc
         adc dl_rb
+        sta g_y1
         sta dl_y1
+        lda sp_on                       ; (spelling : to look at again from this line on)
+        beq @so
+        lda dl_L
+        eor #$FF
+        cmp sp_on
+        bcc @so
+        sta sp_on
+@so:    jsr ptr_guard
+        jsr draw_line0
+        jsr img_hook                    ; (26f-U : the image rows)
+        jmp ptr_unguard
+draw_line0:
         lda dl_ra
         sta g_ra
         lda dl_rb
@@ -426,9 +425,8 @@ draw_line0:
         cmp #<(2*(FIXC-5))
         bcs @slow
 @fok:
-        ldx dl_bgc
-        bmi @fp
-        lda dl_bgc                      ; a background (selection, RVS) : the whole line height first
+        lda dl_bgc
+        bmi @fp                         ; a background (selection, RVS) : the whole line height first
         jsr dl_bgfill
         ldx dl_bgc
         bpl @fb

@@ -78,7 +78,16 @@ loop:   jsr wait_frame
         lda #OV_IX
         jsr ovl_use
         jsr ix_tick
-@ni:    jsr cur_blink
+@ni:    lda sp_on                       ; spelling : lines to look at ; 2 : once after a key
+        cmp #2
+        bcc @ns
+        bne @sg
+        cmp idle
+        bne @ns
+@sg:    lda #OV_SPL
+        jsr ovl_use
+        jsr sp_tick
+@ns:    jsr cur_blink
         jsr cur_show
         jsr ptr_refresh
         jmp loop

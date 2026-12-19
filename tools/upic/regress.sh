@@ -32,6 +32,11 @@ run tblfunc2 tblfunc.py 2
 run rtfread rtfread.py
 run spell spelltest.py
 run spellload spellload.py
+run spellwave spellwave.py
+run spellwave2 spellwave.py 2
+run scroll1 spellwave.py long 1
+run scroll2 spellwave.py long 2
+run scroll3 spellwave.py long 3
 run tblauto tblauto.py
 run tblleave tblleave.py
 run tblfuzz1 tblfuzz.py 1 60

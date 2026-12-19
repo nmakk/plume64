@@ -13,17 +13,10 @@ calc_cmd:
 :       jsr ca_run
         jmp cursor_moved
 ; the table ca_t0 .. ca_t1 worked out (the pointer a little calculator meanwhile)
-ca_run: lda g_pon                       ; (shown before : again after)
-        sta cc_pw
-        jsr ptr_hide
-        lda #<busy_k
-        ldx #>busy_k
-        ldy #<busy_r
-        jsr cc_ptr
-        jsr ptr_show2                   ; (the calculator : even when a key hid the pointer)
+ca_run: jsr cc_on
         lda ca_t0
         ocall OV_CALC, calc_tab
-        jsr ptr_hide
+cc_off: jsr ptr_hide
         lda #<ptr_k
         ldx #>ptr_k
         ldy #<ptr_r
@@ -32,6 +25,14 @@ ca_run: lda g_pon                       ; (shown before : again after)
         beq :+
         jmp ptr_show2
 :       rts
+cc_on:  lda g_pon                       ; (shown before : again after)
+        sta cc_pw
+        jsr ptr_hide
+        lda #<busy_k
+        ldx #>busy_k
+        ldy #<busy_r
+        jsr cc_ptr
+        jmp ptr_show2                   ; (the calculator : even when a key hid the pointer)
 cc_ptr: sei                             ; the pointer's tables : A / X the outline, Y (+ X) the fill (four bytes at once)
         sta pk_op+1
         stx pk_op+2

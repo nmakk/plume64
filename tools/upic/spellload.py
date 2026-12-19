@@ -54,11 +54,11 @@ if len(sys.argv) > 1: u.e.snapshot(sys.argv[1])
 u.e.press([K['RET']]); u.e.run_frames(20); check('the message closed', not u.dlg())
 u = U({'/Usb0/plume-hu.dic': DATA[:700000], '/SD/plume-hu.dic': DATA}); r0 = bytes(u.e.reu); u.menu()
 b = (u.v('img_bank') + 4 + 14) << 16
-check('a cut-off file passed over, the whole one read', u.v('sp_on') == 1 and u.e.reu[b:b + SIZE] == DATA)
+check('a cut-off file passed over, the whole one read', u.v('sp_on') > 0 and u.e.reu[b:b + SIZE] == DATA)
 lo, hi = (u.v('img_bank') + 4) << 16, (u.v('img_bank') + 4 + 0x40) << 16
 check('the rest of the image store as before', u.e.reu[lo:b] == r0[lo:b] and u.e.reu[b + SIZE:hi] == r0[b + SIZE:hi])
 check('each file closed', [c[1] for c in u.log].count(3) == 2 and u.open is None); n = len(u.log)
-u.menu(); check('off', u.v('sp_on') == 0); u.menu(); check('on again, not read twice', u.v('sp_on') == 1 and len(u.log) == n)
+u.menu(); check('off', u.v('sp_on') == 0); u.menu(); check('on again, not read twice', u.v('sp_on') > 0 and len(u.log) == n)
 u.e.press([K['STOP']]); u.e.run_frames(4); u.e.press([K['RIGHT']]); u.e.run_frames(6)
 if len(sys.argv) > 1: u.e.snapshot(sys.argv[1].replace('.png', '2.png'))
 u = U({'plume-hu.dic': DATA}, there=False); u.menu(); check('no Ultimate : a message, no command', u.dlg() and not u.log and not u.v('sp_on'))
