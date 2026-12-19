@@ -482,7 +482,7 @@ pa_block:
         jmp @cl
 @dn:    ld24 ugp                        ; a window round the end of the paste
         jsr back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         lda #0
         sta jr_off
@@ -579,7 +579,7 @@ select_all_:
         rts
 @g:     st24 cl_hi
         jsr back400                     ; the end of the document into the window
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         ld24 win_base                   ; (a paragraph longer than the window : up to its end)
         lda doclen
@@ -703,7 +703,7 @@ bdel:   jsr sel_g
         mvw doclen, ua
         ld24 cl_lo                      ; a full window round it again
         jsr back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         jmp @e
 @j:     lda cl_hi+2                     ; through the journal, in pieces of up to $F000

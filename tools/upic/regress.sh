@@ -49,6 +49,13 @@ run imgdown imgview.py /tmp/imgdown.png --down
 run svtest ../imgtool/svtest.py
 run ittest ../imgtool/ittest.py
 run glide glidetest.py
+run smooth smoothtest.py
+run smoothtbl smoothtest.py table
+run smoothimg smoothtest.py image
+run longpara1 longpara.py 1
+run longpara2 longpara.py 2
+run longpara3 longpara.py 3
+run longpara4 longpara.py 4
 run wheel wheeltest.py
 run paste30k pastetest.py 30000
 if [ "${1:-}" != quick ]; then

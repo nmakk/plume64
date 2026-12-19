@@ -636,7 +636,7 @@ set_align_a:
 @cr:    ld24 AGC
 
         jsr back400s
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
 @ci:    ld24 AGC
         sb24 win_base
@@ -1206,7 +1206,7 @@ repaint:
         jsr ft_mark
 ft_rest:
         ld24 fms                        ; the window rebuilt from its paragraph (a far jump : relocate lays it out)
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_tight
         ocall OV_DOC, relocate
         jsr set_vmax
         ld24 fms                        ; its line at the top of the view

@@ -556,7 +556,7 @@ fc_keep:
 @s:     lda #<400
         ldy #>400
         jsr sub24w
-@ps:    ocall OV_DOC, para_start
+@ps:    ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         ld24 ug                         ; cursor = g - win_base (within the window)
         sb24 win_base

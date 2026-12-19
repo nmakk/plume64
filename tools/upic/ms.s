@@ -832,7 +832,7 @@ gotopos:
         jsr sub24w
         jmp @ps
 @z:     z24 a24
-@ps:    ocall OV_DOC, para_start
+@ps:    ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         jsr set_vmax
 @in:    ld24 gp_g                       ; L = line_of(g - win_base) ; cursor = lstart[L] ; top = L

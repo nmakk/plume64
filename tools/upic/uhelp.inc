@@ -16,7 +16,7 @@ u_win:  st24 ugp
         bcs @in
 @rel:   ld24 ugp
         jsr back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
 @in:    ld24 ugp                        ; ua = g - win_base
         sb24 win_base
@@ -151,7 +151,7 @@ u_put0:
         bcs @in
         ld24 ugp
         jsr back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         ld24 ugp
         sb24 win_base
@@ -372,7 +372,7 @@ uf_put: lda ud_n+1
 ; a window round cl_g again ; ua
 uf_win: ld24 cl_g
         jsr back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         lda #0
         sta uw_n

@@ -464,7 +464,7 @@ find_one:
         bcs @in
 @rel:   ld24 fms
         jsr fr_back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
         jsr set_vmax
         lda #0
@@ -805,7 +805,7 @@ repl_all:
         bcs @in
 @rel:   ld24 fms
         jsr fr_back400
-        ocall OV_DOC, para_start
+        ocall OV_SPL, para_near
         ocall OV_DOC, relocate
 @in:    ld24 fms
         sb24 win_base
