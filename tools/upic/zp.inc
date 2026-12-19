@@ -118,6 +118,9 @@ as_end:  .res 2
 g_pkh:   .res 1                 ; the pointer hidden by a key (until the mouse moves)
 g_kx:    .res 1
 g_ky:    .res 1
+gl_on:   .res 1                 ; the glide goes on in an overlay change (ovl_gl) : 1 ; $81 : in its step
+gl_sp:   .res 1
+gl_fr:   .res 1                 ; the frame of the last scroll step
 .segment "V24"
 V24:                                    ; base of the 24-bit variables (lib24)
         .segment "CODE"

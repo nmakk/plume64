@@ -24,7 +24,6 @@ def step(orig=e.step):
     if m.pc == L['ovl_use'] and m.a != ram[L['ovl_cur']]: st['ovl'] += 1      # (an overlay load : 4 KB over DMA, a third of a frame's free time)
     if m.pc == L['loop']:
         f = ram[0xF5]
-        if st['last'] is not None and ((f - st['last']) & 255) > 1: st['slow'] += 1
         st['last'] = f
         wb = g3('win_base')
         if st['wb'] is not None and wb != st['wb']: st['moves'].append(st['wb'] - wb)
@@ -39,18 +38,19 @@ def check(name, ok, info=''):
 def hold(keys, n):
     st['slow'] = 0; st['moves'] = []; st['last'] = None; st['ovl'] = 0
     e.keys = set(K[k] for k in keys)
-    for _ in range(n // 50): e.run_frames(50)
+    for i in range(n):                                                             # (a frame without a step of the ring's first row : a hitch)
+        r = ram[0xF3]; e.run_frames(1); st['slow'] += i > 60 and ram[0xF3] == r
     e.keys = set()
 hold(['DOWN'], 600)
 down = g3('win_base') + w('cursor')
 check('down : the window moved on', g3('win_base') > 0, (g3('win_base'), w('cursor')))
-check('down : at most 3 slow passes', st['slow'] <= 3, st['slow'])
+check('down : at most 3 still frames', st['slow'] <= 3, st['slow'])
 e.run_frames(30)
 hold(['DOWN', 'LSHIFT'], 600)
 up = g3('win_base') + w('cursor')
 check('up : the text intact', w('doclen') > 1000 and bytes(ram[emu.const('TEXT'):emu.const('TEXT') + 20]) in d, w('doclen'))
 check('up : back near the start', up < down // 4, (up, down))
-check('up : at most 15 slow passes (of 600)', st['slow'] <= 15, st['slow'])
+check('up : at most 15 still frames (of 600)', st['slow'] <= 15, st['slow'])
 check('up : at most 400 overlay loads (no maybe_slide per key)', st['ovl'] <= 400, st['ovl'])
 check('up : no forward slide on the way up', all(x > 0 for x in st['moves']), st['moves'][:12])
 print('failures:', fails)

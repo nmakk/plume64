@@ -403,7 +403,8 @@ dma:    and #$01
         lda #0
         sta dm_n
         beq @ok
-@wf:    jsr wait_frame
+@wf:    jsr gl_wait
+        bcs @ch
 @ok:    io_on
         lda r0
         sta $DF02

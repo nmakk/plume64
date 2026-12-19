@@ -121,7 +121,7 @@ def screen_check():                                  # the picture as a fresh dr
     a0 = e.indices()
     nl = ram[L['nlines']]
     st0 = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl + 1)]
-    rcall(L['e_layout_all']); rcall(L['draw_view'])
+    rcall(L['ovl_use'], a=0); rcall(L['layout_all']); rcall(L['draw_view'])
     nl2 = ram[L['nlines']]
     st1 = [ram[LSL + i] | ram[LSH + i] << 8 for i in range(nl2 + 1)]
     if st0 != st1:

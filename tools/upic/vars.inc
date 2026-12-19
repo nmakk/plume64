@@ -73,7 +73,7 @@ key_i:  .res 1
 key_m:  .res 1
 ; fonts
 f_tmp:  .res 1
-fl_s:   .res 1
+gl_off: .res 1
 ; overlay calls
 oc_a:   .res 2
 oc_n:   .res 1

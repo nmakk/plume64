@@ -550,7 +550,7 @@ use_dfont:
 font_small_in:
         lda #1
 font_load:
-        sta fl_s
+        tay
         ldx #5
 @s:     lda r0,x
         pha
@@ -558,25 +558,24 @@ font_load:
         bpl @s
         lda t0
         pha
-        ldw r0, FONT
-        ldw r1, REU_FONT+$800
-        lda fl_s
-        beq @n
-        ldw r1, REU_FONT
-@n:     lda #0
+        lda dm_cmd
+        pha
+        .assert <FONT = 0 .and <REU_FONT = 0, error
+        lda #0
         sta t0
+        sta r0
+        sta r1
+        lda #>FONT
+        sta r0+1
+        lda #>REU_FONT
+        cpy #0
+        bne @n
+        lda #>(REU_FONT+$800)
+@n:     sta r1+1
         ldw r2, FLEN
         lda #$91
         jsr dma
-        pla
-        sta t0
-        ldx #0
-@r:     pla
-        sta r0,x
-        inx
-        cpx #6
-        bne @r
-        rts
+        jmp gl_rs
         .segment "OV_UI"
         .include "uidraw.inc"
         .segment "CODE"

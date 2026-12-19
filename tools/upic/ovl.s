@@ -82,8 +82,74 @@ ovl_szh: .byte >__OV_ED_SIZE__, >__OV_UI_SIZE__, >__OV_DOC_SIZE__, >__OV_MS_SIZE
 ovl_szl: .byte <__OV_ED_SIZE__, <__OV_UI_SIZE__, <__OV_DOC_SIZE__, <__OV_MS_SIZE__, <__OV_STY_SIZE__, <__OV_MENU_SIZE__, <__OV_DOC2_SIZE__, <__OV_DLG_SIZE__, <__OV_FIND_SIZE__, <__OV_FILE_SIZE__, <__OV_UNDO_SIZE__, <__OV_IX_SIZE__, <__OV_IMG_SIZE__, <__OV_TB2_SIZE__, <__OV_FIX_SIZE__, <__OV_CALC_SIZE__, <__OV_SPL_SIZE__
         .segment "CODE"
 
+; overlay A from the main loop (the cursor hidden) : the view glides on while it is copied
+ovl_gl: ldx gl_off
+        beq @g
+        dec gl_off
+        jmp ovl_use
+@g:     pha
+        jsr ss_go                       ; (the work before it ran into this frame)
+        pla
+        inc gl_on
+        jsr ovl_use
+gl_e:   lsr gl_on
+        jmp cur_hide
+; a step at the start of a new frame : all of its free time for the work after it
+gl_step:
+        lda gl_off
+        bne gl_x
+        inc gl_on
+        jsr gl_wait
+        jmp gl_e
+; dma's wait for the next frame ; C = 1 : a step of the glide was done, the piece worked out again
+gl_wait:
+        jsr wait_frame
+        lda gl_on
+        cmp #1
+        bne gl_x
+        ldx #5
+@s:     lda r0,x
+        pha
+        dex
+        bpl @s
+        lda t0
+        pha
+        lda dm_cmd
+        pha
+        lda #$81
+        sta gl_on
+        tsx
+        stx gl_sp
+        mvw gl_vp, vp
+        jsr cur_hide
+        jsr ss_go
+        mvw gl_vp, vp
+        jsr cur_show
+gl_ab:  ldx gl_sp                       ; (from ovl_call too : a picture, a table : the step not done)
+        txs
+        lda vp
+        cmp gl_vp
+        beq @k
+        mvw vp, gl_vp
+        lda #100                        ; (not tried again for a while)
+        sta gl_off
+@k:     lda #1
+        sta gl_on
+gl_rs:  pla                             ; (font_load ends here too)
+        sta dm_cmd
+        pla
+        sta t0
+        ldx #$FA                        ; (r0..r2 : the index wraps in the zero page)
+@r:     pla
+        sta r0+6,x
+        inx
+        bne @r
+        sec
+gl_x:   rts
 ; call target X/Y in overlay oc_n with A passed through ; the current overlay comes back afterwards (A, X, Y, P kept)
 ovl_call:
+        bit gl_on                       ; (in a glide step : no overlay can come in now)
+        bmi gl_ab
         stx oc_a
         sty oc_a+1
         sta oc_ra
@@ -122,22 +188,38 @@ name:   lda #n
         jsr ovl_use
         jmp target
 .endmacro
-        ostub e_layout_all, OV_ED, layout_all
-        ostub e_handle_key, OV_ED, handle_key
-u_chrome:
-        jsr ptr_hide
-        lda #OV_UI
-        jsr ovl_use
-        jsr draw_chrome
-        jmp ptr_show
+        .segment "CODEV"
+lp_vp:  .byte 0
+e_handle_key:
+        jsr gl_ed
+        jmp handle_key
+        .segment "CODE"
+; C = 1 : no step in this frame yet, and time for it
+gl_rdy: lda zr_frm
+        cmp gl_fr
+        clc
+        beq gl_x
+        jsr lines_left
+        cmp #GL_LN
+        rts
+        .segment "CODEF"
+; one scroll step a frame
+ss_go:  jsr gl_rdy
+        bcc @x
+        lda zr_frm
+        sta gl_fr
+        jmp scroll_step
+@x:     rts
+        .segment "CODE"
+        .segment "CODEL"
+gl_vp:  .word 0
+        .segment "CODE"
 u_refresh:
         jsr ptr_hide
         lda #OV_UI
         jsr ovl_use
         jsr ui_refresh
         jmp ptr_show
-        ostub d_maybe_slide, OV_DOC, maybe_slide
-        ostub d_pull_tail, OV_DOC, pull_tail
         ostub m_click, OV_MS, ms_click
         ostub e_wheel, OV_ED, wheel_view
         ostub e_restore, OV_ED, restore_key

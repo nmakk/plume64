@@ -29,7 +29,7 @@ def state(tag):
     call(L['ptr_hide']); call(L['cur_hide'])
     a = e.indices().copy()
     n0 = ram[L['nlines']]; t0 = [list(ram[(emu.const("LSL"), emu.const("LSH"), emu.const("LSTY"))[k]:(emu.const("LSL"), emu.const("LSH"), emu.const("LSTY"))[k] + n0 + 1]) for k in range(3)]
-    call(L['e_layout_all'])
+    m.a = 0; call(L['ovl_use']); call(L['layout_all'])     # (OV_ED)
     same = n0 == ram[L['nlines']] and all(t0[k] == list(ram[(emu.const("LSL"), emu.const("LSH"), emu.const("LSTY"))[k]:(emu.const("LSL"), emu.const("LSH"), emu.const("LSTY"))[k] + n0 + 1]) for k in range(3))
     call(L['draw_view'])
     d = int((a != e.indices()).sum())

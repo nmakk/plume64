@@ -8,7 +8,7 @@ tick:   jsr cur_show                    ; (the thumb marked first : then the gli
         jsr wait_frame
         jsr cur_hide
         uidirty UI_THUMB
-        jmp scroll_step
+        jmp ss_go
 ; one frame inside a modal loop : cursor and pointer shown during the picture, the view follows its target
 
         .segment "OV_MS"

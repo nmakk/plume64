@@ -9,8 +9,13 @@ main:   lda #$FF
         sta anchor+1
         cli                             ; the picture runs from here (DMA waits for the free time)
         ocall OV_UI, main_ov            ; (the start-up in the chrome overlay : resident room)
-loop:   jsr wait_frame
-        jsr cur_hide
+loop:   jsr gl_rdy                      ; the work of the last pass ran into this frame : its step still now, if there is time
+        bcs @nf
+        jsr wait_frame
+@nf:    jsr cur_hide
+        lda vp
+        sta lp_vp
+        jsr ss_go                       ; (first : whatever comes after it, the view moves every frame)
         lda click_hold
         beq @ch
         dec click_hold
@@ -39,15 +44,10 @@ loop:   jsr wait_frame
         lda #0
         sta idle
         jsr e_wheel
-@nw:    mvw lp_vp, vp
-        jsr scroll_step
-        lda vp
+@nw:    lda vp
         cmp lp_vp
-        bne @th
-        lda vp+1
-        cmp lp_vp+1
         beq @nt
-@th:    uidirty UI_THUMB
+        uidirty UI_THUMB
         lda #0                          ; (the view moves : no background work, the glide is sacred)
         sta idle
 @nt:    inc idle
@@ -59,12 +59,20 @@ loop:   jsr wait_frame
         lda vp+1
         cmp vt+1
         beq @rs
-@gl:    lda zr_frm
-        and #15
+@gl:    lda zr_frm                      ; (only with the way of most of a line before it : it takes frames)
+        and #12
         bne @nu
+        lda vt
+        sec
+        sbc vp
+        bpl :+
+        eor #$FF
+:       cmp #7
+        bcc @nu
         lda #OV_UI
-        jsr ovl_use
+        jsr ovl_gl
         jsr ui_thumbs
+        jsr gl_ed                       ; (the next key does not wait for it)
         jmp @nu
 @rs:    jsr u_refresh
 @nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
@@ -90,7 +98,7 @@ loop:   jsr wait_frame
         jsr cur_show
         jsr ptr_refresh
         jmp loop
-lp_vp:  .word 0
+GL_LN   = 14
 
 ; ---------------- keys ----------------
 do_keys:
@@ -110,9 +118,15 @@ do_keys:
         jsr tbh_post                    ; (26f-U : a table row edited : its cells rewrapped)
         jsr cur_wake
         jsr need_slide
-        bcc @x
-        jmp d_maybe_slide
-@x:     rts                             ; one key per frame : the view and the pointer keep up
+        bcc dk_x
+        lda #OV_DOC
+        jsr ovl_gl
+        jsr gl_step
+        jsr maybe_slide
+        jsr wa_res                      ; (the alignment at the new window start, while its overlay is here)
+gl_ed:  lda #OV_ED
+        jmp ovl_gl
+dk_x:   rts                             ; one key per frame : the view and the pointer keep up
 ; the conditions of 26d maybe_slide, resident (the document overlay only when needed) : C = 1 if a slide
         .segment "CODED"
 need_slide:
@@ -210,7 +224,7 @@ wheel_view:
         sta vt+1
         jsr clamp_vt
 @mv:    jsr tbh_post                    ; (as after a key : the window slides line by line ; ocall : back in this overlay,
-        jsr need_slide                  ; d_maybe_slide would leave another one)
+        jsr need_slide                  ;  the plain call would leave another one)
         bcc :+
         ocall OV_DOC, maybe_slide
 :
@@ -1466,4 +1480,3 @@ s_c64:  .byte "C64", 0
 s_ins:  .byte "I", 0
 s_ovr:  .byte "O", 0
         .segment "CODE"
-        .res 120
