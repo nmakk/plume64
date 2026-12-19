@@ -98,7 +98,7 @@ ink = (a[y:y + 9, 12:150] != a[y + 3, 13]).sum()
 check('a long formula : it wraps, its 2nd line drawn while typed', cl > 0 and t[st[cl]:st[cl] + 1] == C and ink > 20, (cl, ink))
 key('RET'); e.run_frames(40)
 t = txt()
-check('Return in the formula cell : the table worked out', b'\xbf=100,00 \xbf' in t and b'\xbf=b1+b1+b1' in t, t[40:140])
+check('Return in the formula cell : the table worked out', b'\xbf=100 \xbf' in t and b'\xbf=b1+b1+b1' in t, t[40:140])
 p = t.index(b'Pear') + 2                             # Return in a cell without a formula : nothing worked out
 ram[L['cursor']] = p & 255; ram[L['cursor'] + 1] = p >> 8; call(L['cursor_moved'])
 key('RIGHT'); key('RIGHT', 'LSHIFT')

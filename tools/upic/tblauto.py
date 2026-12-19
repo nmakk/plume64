@@ -41,7 +41,7 @@ d = (a0[24:232, 8:340] != a1[24:232, 8:340]).sum()
 check('no pointer traces on the text', d == 0, d)
 c0 = w('cursor')                                    # every table at once (an opened document, a print) : calc_all
 e.run_until('loop'); sp = m.sp; ret = 0xFFF0 - 1
-for addr, a in ((L['ovl_use'], 15), (L['calc_all'], None)):
+for addr, a in ((L['ovl_use'], 9), (L['calc_all'], None)):
     ram[0x100 + sp] = ret >> 8; ram[0x100 + sp - 1] = ret & 255; m.sp = sp - 2
     sv = m.pc; m.pc = addr
     if a is not None: m.a = a

@@ -53,6 +53,31 @@ check('Word : o" u" in a Central European font', FT + r"{\f0 cip}{\f43 \'f5 \'fb
 check('headers, footers, info, fallback shapes left out', r'{\rtf1{\info{\author me}}{\headerr HH}{\footer FF}{\*\generator GG;}{\stylesheet{\s0 Normal;}}x{\shprslt SS}y\par}', [(b'xy\r', 1), (b'H', 0), (b'F', 0), (b'G', 0), (b'S', 0), (b'me', 0)])
 check('a picture : its pair in the text', r'{\rtf1 a{\*\shppict{\pict\pngblip 00ff}}{\nonshppict{\pict 11}}b\par}', [(b'a', 1), (b'b', 1)])
 ok = pics == ['beg', '0', '0', 'f', 'f', 'end']; print('%-58s %s %s' % ('  its data once, the fallback picture left out', 'OK' if ok else 'FAIL', pics)); fails += not ok
+def write(doc):                                 # tbl_rtf (OVERLAY16) : the table at the start of doc -> RTF
+    mem = [0] * 65536
+    with open(B + '.prg', 'rb') as f: p = f.read()[2:]
+    mem[0x801:0x801 + len(p)] = p
+    for a in range(seg('BSS'), seg('OVERLAY1')): mem[a] = 0
+    with open(B + '.prg.16', 'rb') as f: o = f.read()
+    mem[seg('OVERLAY16'):seg('OVERLAY16') + len(o)] = o
+    m = MPU(memory=mem); out = bytearray(); mem[2], mem[3] = 0x00, 0xD0; sreg = 4
+    m.sp = 0xFD; mem[0x1FE] = 0xEF; mem[0x1FF] = 0xFF; m.pc = lbl['_tbl_rtf']; m.a = m.x = mem[sreg] = mem[sreg + 1] = 0; n = 0
+    while m.pc != 0xFFF0:
+        ax = m.a | m.x << 8; csp = mem[2] | mem[3] << 8; st = m.pc; n += 1
+        assert n < 5000000, 'tbl_rtf does not return'
+        if st == lbl['_doc_total']: m.a, m.x, mem[sreg], mem[sreg + 1] = len(doc) & 255, len(doc) >> 8, 0, 0
+        elif st == lbl['_doc_read']:            # (buffer, place, count)
+            g = int.from_bytes(bytes(mem[csp:csp + 4]), 'little'); b = mem[csp + 4] | mem[csp + 5] << 8
+            mem[b:b + ax] = list(doc[g:g + ax].ljust(ax, b'\0')); csp += 6; mem[2], mem[3] = csp & 255, csp >> 8
+        elif st == lbl['_rtf_put']: out += bytes(mem[0x540:0x540 + ax])     # (outbuf)
+        else: m.step(); continue
+        m.pc = (mem[0x101 + m.sp] | mem[0x102 + m.sp] << 8) + 1; m.sp += 2
+    return bytes(out).decode('latin1')
+bo = b'\xbe\x22FF\r'
+t = write(bo + b'\xbf=1 250 000,50 \xbf=? \r\xbf=SUM(ABOVE)\xbf=B2+1\r' + bo + b'\xbf50 000\xbf=-1 250 =A1*2\r' + bo + b'after\r')
+for w in (r'{\field{\*\fldinst =SUM(ABOVE)}{\fldrslt   1 250 000,50}}\cell', r'{\field{\*\fldinst =B2+1}{\fldrslt   ?}}\cell', r'\intbl 50 000\cell', r'{\field{\*\fldinst =A1*2}{\fldrslt   -1 250}}\cell'):
+    ok = w in t; print('%-58s %s %s' % ('saved : ' + w[:48], 'OK' if ok else 'FAIL', '' if ok else t)); fails += not ok
+check('saved and read back : the formulas', r'{\rtf1 ' + t + '}', [(b'\xbf=SUM(ABOVE)\xbf=B2+1\r', 1), (b'\xbf50 000\xbf=A1*2\r', 1)])
 if len(sys.argv) > 1:
     with open(sys.argv[1], 'rb') as f: t = read(f.read())
     print(t.decode('latin1').replace('\r', '\n'))
@@ -60,7 +85,7 @@ if len(sys.argv) > 1:
     import emu
     emu.DOC0 = '/tmp/rtfread_doc.bin'; e = emu.Emu(); L = emu.lbl; ram = e.mem.ram; m = e.mpu
     e.run_frames(150); e.run_until('loop'); sp = m.sp
-    for addr, a in ((L['ovl_use'], 15), (L['calc_all'], None)):
+    for addr, a in ((L['ovl_use'], 9), (L['calc_all'], None)):
         ram[0x100 + sp] = 0xFF; ram[0xFF + sp] = 0xEF; m.sp = sp - 2; sv = m.pc; m.pc = addr
         if a is not None: m.a = a
         while m.pc != 0xFFF0: e.step()

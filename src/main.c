@@ -6614,7 +6614,8 @@ static unsigned char *tw(unsigned char *o, const char *s)
     if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
     return o;
 }
-static unsigned char *to_, tq, tr_n, tr_b[16];   /* tq : a cell : 0 its start, 1 a formula cell's result (kept in tr_b),
+#define tr_b rctab                              /* (the RTF reader's colour table : free while saving) */
+static unsigned char *to_, tq, tr_n;   /* tq : a cell : 0 its start, 1 a formula cell's result (kept in tr_b),
                                                    2 text, 4 after its space, 5 the formula (a field : Word's formula) */
 static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at g (after its (i+1)th $BF) -> to_, read in
                                                   32-byte parts : any length */
@@ -6635,8 +6636,12 @@ static void tpiece(dpos g, unsigned char i)    /* piece i of the content line at
             if (tq != 2 && tq != 5) {           /* (a formula cell "=result =formula" : {\field{\*\fldinst =formula}
                                                    {\fldrslt  result}} - the result kept until the formula is out) */
                 if (!tq) { tq = u == '=' ? 1 : 2; if (tq == 1) continue; }
-                else if (tq == 1) { if (u == ' ') tq = 4; else if (tr_n < 16) tr_b[tr_n++] = (unsigned char)u; continue; }
-                else if (tq == 4) { if (u != '=') continue; o = tw(o, "{\\field{\\*\\fldinst "); tq = 5; }
+                else if (tq == 1) {             /* (the result : with the spaces of its thousands, and one before the formula) */
+                    if (u != '=') { if (tr_n < sizeof rctab) tr_b[tr_n++] = (unsigned char)u; continue; }
+                    if (tr_n) --tr_n;
+                    o = tw(o, "{\\field{\\*\\fldinst ");
+                    tq = 5;
+                }
             }
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
             if (u >= 128) {

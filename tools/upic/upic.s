@@ -67,6 +67,7 @@ go2:    ldx #0
         .include "img.s"
         .include "tbl.s"
         .include "calc.s"
+        .include "calcdrv.s"
         .include "vars.inc"
 
         .segment "INIT"

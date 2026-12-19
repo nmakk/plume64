@@ -27,6 +27,8 @@ run tbledit tbledit.py
 run tblsel  tblsel.py
 run tblload tblload.py
 run tblcalc tblcalc.py
+run tblfunc tblfunc.py
+run tblfunc2 tblfunc.py 2
 run rtfread rtfread.py
 run tblauto tblauto.py
 run tblleave tblleave.py

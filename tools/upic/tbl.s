@@ -655,7 +655,7 @@ tbl_key:
 @rc:    mvw r0, cursor
         jsr line_of
         txa
-        ocall OV_CALC, calc_at
+        ocall OV_FILE, calc_at
 :       lda #$11
         sta key
         clc
@@ -869,7 +869,7 @@ tbl_cmd:
         jmp td_tab                      ; 7 : delete the table
 :       cmp #8
         bne :+
-        ocall OV_CALC, calc_cmd         ; 8 : Recalculate
+        ocall OV_FILE, calc_cmd         ; 8 : Recalculate
         rts
 :       jmp tc_col                      ; 4, 5, 6 : columns
 
@@ -2427,7 +2427,7 @@ tbl_rowin:
         sbc doclen+1
         bcs @nw
         lda tr_y
-        ocall OV_CALC, calc_at
+        ocall OV_FILE, calc_at
         jmp tbl_rowin                   ; (the places moved : the cursor's cell again)
 @nw:    jsr cc_draw                     ; (the old cursor cell's row : its formula hidden again)
         lda cr_c                        ; the cursor's cell watched now (out of the tables : none)
@@ -3022,10 +3022,7 @@ tf_wrapc:
         bne @ch
         lda #0
         sta tf_eq
-        lda tf_i
-        cmp tf_e
-        lda tf_i+1
-        sbc tf_e+1
+        jsr tf_lt
         bcs @ch
         mvw tf_q, tf_i                  ; (past the style markers at its start)
 @q:     jsr tf_get
@@ -3040,10 +3037,7 @@ tf_wrapc:
         cpx #'='
         bne @ch
         inc tf_eq
-@ch:    lda tf_i                        ; i < e ?
-        cmp tf_e
-        lda tf_i+1
-        sbc tf_e+1
+@ch:    jsr tf_lt                       ; i < e ?
         bcc :+
         jmp @end
 :
@@ -3062,14 +3056,19 @@ tf_wrapc:
         bne @nsp
         jsr tf_addw                     ; a space : on this line, a break after it
         incw tf_i
-        mvw tf_lb, tf_i
-        lda tf_j                        ; (26f-U : a formula cell "=result =formula" : the result alone on its line)
-        cmp #1
+        lda tf_j                        ; (26f-U : a formula cell "=result =formula" : the result alone on its line,
+        cmp #1                          ; the spaces of its thousands - a digit after them - no place to break)
         bne :+
         lda tf_eq
         beq :+
-        jmp @end
-:       jmp @ch
+        jsr tf_get
+        cmp #'0'
+        bcc @end
+        cmp #'9'+1
+        bcs @end
+        bcc @ch
+:       mvw tf_lb, tf_i
+        jmp @ch
 @nsp:   lda tf_i                        ; too wide (and not the line's first character) : break
         cmp tf_s
         bne :+
@@ -3105,15 +3104,17 @@ tf_wrapc:
         lda tf_i+1
         sta tf_bkh,y
         mvw tf_s, tf_i
-        lda tf_s                        ; more text : another line
-        cmp tf_e
-        lda tf_s+1
-        sbc tf_e+1
+        jsr tf_lt                       ; more text : another line
         bcs @done
         jmp @line
 @done:  ldx tf_c
         lda tf_j
         sta tf_kc,x
+        rts
+tf_lt:  lda tf_i                        ; C = 0 : tf_i < tf_e
+        cmp tf_e
+        lda tf_i+1
+        sbc tf_e+1
         rts
 tf_addw:
         lda tf_x

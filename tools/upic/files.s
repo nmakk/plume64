@@ -31,7 +31,7 @@ file_cmd:
         lda fc_i
         cmp #3
         bcs @c0
-        ocall OV_CALC, calc_all
+        ocall OV_FILE, calc_all
 @c0:    lda fc_i                        ; 26f-U insert image (15) : only with the image store
         cmp #15
         bne @c1
@@ -224,7 +224,7 @@ file_cmd:
         jsr layout_all
         jsr set_vmax
         jsr set_r0
-        ocall OV_CALC, calc_all         ; (26f-U : a document opened : its tables worked out)
+        ocall OV_FILE, calc_all         ; (26f-U : a document opened : its tables worked out)
         jsr draw_view
         jsr cursor_moved
         jmp @ui

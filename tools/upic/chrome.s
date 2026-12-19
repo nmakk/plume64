@@ -172,7 +172,7 @@ ui_refresh:
         jsr font_restore
         pla
         beq :+
-        ocall OV_CALC, calc_auto
+        ocall OV_FILE, calc_auto
 :       rts
 
 ; ---------------- the static frame ----------------
