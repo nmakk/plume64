@@ -6,6 +6,14 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Fixed width, clicks, fixes (fifth build, 2026-12-19)
+- New: *Style > Fixed width*, as in 26d: every letter is as wide as a *W* and centred in its cell, with the small and the large font. Display only; the text is unchanged.
+- Double click (word) and triple click (sentence) are easier: the mouse may move up to 4 pixels, and a quick second click is no longer lost.
+- A click redraws only the lines that change, without flicker; before, a selection redrew all the text from the start of the part in memory.
+- Holding a cursor key moves faster: the status fields wait until the key is released.
+- Scrolling is smoother again.
+- Fix (fourth build only): the cursor blinked too fast while the lines were counted, and text beside a picture could break at the wrong place.
+
 ### Smoother scrolling (fourth build, 2026-12-19)
 - Scrolling with the cursor keys no longer halts for a few frames every few lines: the view keeps moving while the program loads its parts. Documents with pictures or tables gain less.
 

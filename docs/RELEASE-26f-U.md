@@ -10,9 +10,16 @@ PlumE 26f-U adds **pictures, tables with formulas and colour printing of both** 
 
 The `.cfg` sets 64 MHz, Badline Timing off and **Turbo Control = C64U Turbo Registers**. Without that setting the picture wobbles. The menus are in English, the keyboard layout is Hungarian (`C=`+`Space`: C64 layout).
 
-> **Updated again on 19 December 2026** (fourth build); the version is still 26f-U. Please take the `.crt` again: scrolling is smoother now, and in the first two builds, pasting a large text into a long paragraph could freeze the machine. The `.cfg` is unchanged.
+> **Updated again on 19 December 2026** (fifth build); the version is still 26f-U. Please take the `.crt` again: the fourth build had an error that could break the text beside pictures wrongly, and in the first two builds, pasting a large text into a long paragraph could freeze the machine. The `.cfg` is unchanged.
 
 The `.crt` is now 1.5 MB, because the Hungarian word list is inside it. It is a large cartridge type (Megabyter) and was tried with C64 Ultimate firmware 1.2.1; **if it does not start, update the firmware**.
+
+## New in the fifth build
+
+- **Fixed width:** *Style > Fixed width* gives every letter the same width on the screen, with both font sizes. The text itself is unchanged.
+- **Easier selecting:** double click (word) and triple click (sentence) work with quick clicks and a slightly moving mouse, and clicks no longer make the screen flicker.
+- **Faster cursor:** holding a cursor key moves faster, and scrolling is smoother again.
+- **Fixed:** in the fourth build the cursor blinked too fast while the lines were counted, and text beside a picture could break at the wrong place.
 
 ## New in the fourth build
 
