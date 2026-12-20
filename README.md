@@ -37,6 +37,8 @@ The `.cfg` makes three settings under *U64 Specific Settings*. You can also make
 | CPU Speed | 64 |
 | Badline Timing | Disabled |
 
+**The video mode has to be a 50 Hz one** (*System Mode*: PAL). In PAL-60 or NTSC the program shows a message and waits until you change it.
+
 **If the picture wobbles or the letters break**, Turbo Control has another value. **If the picture is cut off or shifted**, move it with `CTRL`+`F1` / `F3` (up / down) and `CTRL`+`F5` / `F7` (left / right); the position is saved automatically.
 
 The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` switches to the C64 layout. For other C64s and languages use PlumE REU 26d (branch [`main`](https://github.com/nmakk/plume64/tree/main)).

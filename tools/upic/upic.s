@@ -415,13 +415,74 @@ init0:  sei
         lda #0
         sta $D01A
         sta $D015
-        lda #$0B                        ; display off : the CPU draws the picture
+        jsr vm_50                       ; a 60 Hz video mode (PAL-60, NTSC) : a message until it is a 50 Hz one
+        bcs @ok
+        jsr vm_msg
+@vm:    jsr vm_50
+        bcc @vm
+@ok:    lda #$0B                        ; display off : the CPU draws the picture
         sta $D011
         lda #C_BAND
         sta $D020
         lda #$35
         sta $01
         jmp init
+; C = 1 : the frame has the 312 lines of 50 Hz (the picture ends in line 283 ; a 60 Hz frame has 262 / 263). No zero page : the KERNAL's
+; is saved later (init)
+vm_50:  lda $D011
+        bmi vm_50
+@w:     lda $D011
+        bpl @w
+@l:     lda $D012
+        cmp #$20                        ; line 288 ?
+        bcs @x
+        lda $D011
+        bmi @l
+        clc
+@x:     rts
+vm_msg: ldx #0
+@c:     lda #' '
+        sta $0400,x
+        sta $0500,x
+        sta $0600,x
+        sta $06E8,x
+        lda #1
+        sta $D800,x
+        sta $D900,x
+        sta $DA00,x
+        sta $DAE8,x
+        inx
+        bne @c
+@t:     lda vm_t,x
+        beq @e
+        and #$3F                        ; (screen codes, capitals)
+        sta $0400+6*40,x
+        inx
+        bne @t
+@e:     tax
+@u:     lda vm_t2,x
+        beq @d
+        and #$3F
+        sta $0400+12*40,x
+        inx
+        bne @u
+@d:     lda #6
+        sta $D020
+        sta $D021
+        lda #$C8
+        sta $D016
+        lda #$1B
+        sta $D011
+        rts
+vm_t:   .byte "  PLUME NEEDS A 50 HZ VIDEO MODE.       "
+        .byte "                                        "
+        .byte "  THIS MACHINE IS SET TO 60 HZ          "
+        .byte "  (PAL-60 OR NTSC).                     ", 0
+vm_t2:  .byte "  IN THE ULTIMATE MENU CHOOSE           "
+        .byte "  U64 SPECIFIC SETTINGS, SYSTEM MODE,   "
+        .byte "  AND SET IT TO PAL.                    "
+        .byte "                                        "
+        .byte "  PLUME THEN STARTS BY ITSELF.          ", 0
 init:
         .ifdef CRT                      ; the classic's KERNAL state : the real $0002-$03FF the cartridge start-up left
         ldx #8                          ; (IOINIT, RAMTAS, RESTOR, CINT have run), into its image before anything changes it

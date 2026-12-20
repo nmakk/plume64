@@ -213,7 +213,7 @@ mn_open:
         lda #0                          ; keyboard : the first item lit
         jsr mn_hover
 @x:     jsr mnu::font_restore
-        jmp ptr_show
+        jmp ptr_refresh                 ; (mn_hover showed it already : a second one on top would leave the first behind)
 
 mn_inner:                               ; r0..t2 = the face inside the frame
         lda mn_x

@@ -6,6 +6,10 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Video mode, pointer (2026-12-20)
+- Started in a 60 Hz video mode (PAL-60, NTSC) the program shows a message instead of a flickering picture, and starts by itself once the machine is set to a 50 Hz mode. The picture needs the 312 lines of 50 Hz.
+- Fix: opening a menu with `RUN/STOP` while the mouse moved left pointers behind on the screen.
+
 ### Keys (2026-12-20)
 - `HOME` deletes forward, `SHIFT`+`HOME` goes to the start of the line, then to its end (they were the other way round).
 - Hungarian layout: the `0` key types `0` after a digit and in a formula, `ö` elsewhere; `←` is `í`; `↑` goes to the start of the document, then to its end; `C=`+`←` is always `ö`, `C=`+`£` is `°`.
