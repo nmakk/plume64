@@ -623,10 +623,10 @@ kc_px:  stx kc_t
         ldx kc_t
         ldy kc_t+1
         rts
-kg_ch:  .byte "ACDEFHILMOPRSTU123456789=N/0"
+kg_ch:  .byte "ACDEFHILMOPRSTU123456789=N/0W"
 kg_n = * - kg_ch
 kg_bits: .word $2BED, $3923, $6B6E, $79A7, $79A4, $5BED, $7497, $4927, $5FED, $2B6A, $6BA4, $6BAD, $388E, $7492, $5B6F
-        .word $2C97, $62A7, $628E, $5BC9, $798E, $39AA, $7292, $2AAA, $2ACE, $0E38, $6B6D, $12A4, $7B6F
+        .word $2C97, $62A7, $628E, $5BC9, $798E, $39AA, $7292, $2AAA, $2ACE, $0E38, $6B6D, $12A4, $7B6F, $5BFD
 kc_arr: .byte $20, $40, $F8, $40, $20   ; (rows 0-4 of the arrow, 5 bits from the left)
 kc_in:  .byte 0
 kc_bg:  .byte 0
