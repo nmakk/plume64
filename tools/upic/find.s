@@ -40,7 +40,7 @@ find_dialog:
         jsr fr_settle
         jmp @open
 @x:     rts
-; F8 / Find next
+; Edit > Find next
 find_next:
         lda findtext
         beq @x

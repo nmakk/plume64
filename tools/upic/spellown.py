@@ -27,6 +27,7 @@ def start(text, own=None, **k):
 def cur(u, p): e = u.e; e.run_until('loop'); e.mem.ram[L['cursor']:L['cursor'] + 2] = bytes([p & 255, p >> 8]); e.run_frames(4)
 def bank(u): b = (u.v('img_bank') + 4 + 14) << 16; return bytes(u.e.reu[b:b + len(BASE)])
 def add(u): u.menu(1); u.e.run_frames(90); return u.f.get(OWN)
+def f8(u): u.e.press([K['LSHIFT'], K['F7']]); u.e.run_frames(130); return u.f.get(OWN)
 def waves(u):                                           # the red pixels of the text area
     u.e.run_frames(120); p = u.e.indices()[30:230, 8:300]; return int((p == 2).sum())
 def ok(u): u.e.press([K['RET']]); u.e.run_frames(20)
@@ -40,7 +41,7 @@ check('switched on : the list, no own file, the waves there', u.v('sp_on') > 0 a
 at(u, 'bütykölő', 3); f = add(u)
 check('the cursor inside a word : the file made, UTF-8', f == 'bütykölő\n'.encode(), f)
 check('the list : its bits and nothing else', bank(u) == want(['bütykölő'])); w1 = waves(u); check('its wave gone, the others there', 0 < w1 < w0, (w0, w1))
-at(u, 'űrÁSZÓ', 6); f = add(u); check('at its end, with capitals', f == 'bütykölő\nűrÁSZÓ\n'.encode(), f)
+at(u, 'űrÁSZÓ', 6); f = f8(u); check('F8, at its end, with capitals', f == 'bütykölő\nűrÁSZÓ\n'.encode(), f)
 at(u, 'kütyü'); f = add(u); check('at its start, with a suffix : only the part that is new goes into the list', f == 'bütykölő\nűrÁSZÓ\nkütyü-ban\n'.encode() and bank(u) == want(['bütykölő', 'űrászó', 'kütyü']), f)
 at(u, 'budapest', 1); f = add(u); check('a name, small letters', f.endswith(b'budapest\n') and bank(u) == want(['bütykölő', 'űrászó', 'kütyü', 'budapest']), f)
 at(u, 'kukutyin', 8); f = add(u); check('at the end of the text', f.endswith(b'\nkukutyin\n'), f); n = f

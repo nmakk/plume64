@@ -128,7 +128,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 
 - The word at the cursor is left alone until the cursor leaves it.
 - Names (a capital letter inside a sentence), abbreviations in capitals, words with digits, web addresses and formulas are not marked.
-- **Edit > Add word** adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
+- **Edit > Add word** (`F8`) adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
 - Your words are in `/Flash/config/plume-words.txt`, a text file with one word a line. You can edit it with PlumE; a word you delete is forgotten at the next start.
 - It is a word list, not a grammar checker: rare but correct words can be marked, and a wrong word that happens to be another word is not.
 
@@ -177,7 +177,8 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | `CTRL`+`X` `C` `V` `A` | cut, copy, paste, select all |
 | `C=`+cursor | select |
 | `CTRL`+`Z` / `Y`, `RESTORE` / `SHIFT`+`RESTORE` | undo / redo |
-| `CTRL`+`F`, `F8` | find and replace, find next |
+| `CTRL`+`F` | find and replace (*Edit > Find next* repeats it) |
+| `F8` | add the word at the cursor to your own words |
 | `F3` `F5` `F7` | bold, italic, underline |
 | `C=`+`F1` `F3` `F5` `F7` | left, centre, right, justify |
 | `CTRL`+`1`..`8` | text colour |

@@ -1048,9 +1048,9 @@ cm_tab:
 mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_table, ml_help
 MFBUF   = $CF00                         ; the File list with the recent files (OV_FILE builds it ; above this overlay)
 ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
-          .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
+          .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, 0
           .byte "Delete forward", 0, "SHIFT+HOME", 0, "Line start / end", 0, "HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
-          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Insert image...", 0, 0, "Spelling", 0, 0, "Add word", 0, 0, $FF
+          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Insert image...", 0, 0, "Spelling", 0, 0, "Add word", 0, "F8", 0, $FF
 ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underline", 0, "F7", 0, "RVS on", 0, "CTRL+9", 0
           .byte "RVS off", 0, "CTRL+0", 0, "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, $FF
 ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
