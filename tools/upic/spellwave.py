@@ -132,7 +132,7 @@ for r in range(14):
         elif what == 'del': key('DEL')
         elif what == 'ret': key('RET')
         elif what == 'space': key(' ')
-        elif what == 'home': key('HOME')
+        elif what == 'home': key('LSHIFT', 'HOME')
         elif what == 'sel': key('CBM', 'RIGHT')
     fresh('%d %s' % (r, what))
 settle(); ram[L['sp_on']] = 1                            # a wrong word typed : no wave at the cursor, one after a space

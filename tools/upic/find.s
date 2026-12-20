@@ -307,7 +307,23 @@ fr_loop:
         ldx #<dec_tr
         ldy #>dec_tr
         jsr ovl_call
-        cmp #32
+        ldx key                         ; the 0 key : 0 after a digit, else o umlaut
+        cpx #$FD
+        bne @n0
+        jsr fr_buf
+        lda #139
+        cpy #0
+        beq @n0
+        dey
+        lda (p0),y
+        cmp #'0'
+        bcc @oe
+        cmp #'9'+1
+        bcs @oe
+        lda #'0'
+        bne @n0
+@oe:    lda #139
+@n0:    cmp #32
         bcs *+5
         jmp @l
         cmp #FLIM

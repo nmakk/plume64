@@ -2398,6 +2398,9 @@ static void pk_sync(void)
 static unsigned char pk_key(unsigned char k)
 {
     unsigned char ch = 0;
+#ifdef CMDMODE
+    if (k == 0xE4 && (!sd_pk || (*(unsigned char *)0x02EA && (unsigned char)(PKNAME[*(unsigned char *)0x02EA - 1] - '0') < 10))) k = '0';     /* 26f-U : the 0 key : 0 after a digit */
+#endif
     if (sd_pk && (ch = translate(k)) >= 128 && ch < 181) ;                        /* ekezetes betu (C= + betu) : az SD-n UTF-8 nevkent mentodik */
     else if (ch = 0, ((k >= 0x20 && k <= 0x5A) || (k >= 0xC1 && k <= 0xDA)) && !strchr(",:*?\"=", k) && (sd_pk || strlen(PKNAME) < 12 || k == '.' || strchr(PKNAME, '.'))) ch = k;
     if (!pk_edit(PKNAME, sd_pk ? PKMAX : 16, k, ch)) return 0;

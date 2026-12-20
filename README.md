@@ -62,7 +62,7 @@ The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` swit
 | `CTRL`+`I` | next cell (with `SHIFT`: the previous one) |
 | cursor keys | through the text and from cell to cell |
 | `RETURN` | recalculates if needed, then moves down |
-| `HOME` | start of the cell, then its end |
+| `SHIFT`+`HOME` | start of the cell, then its end |
 
 - Text wraps inside its cell and the row grows with it, up to 24 lines.
 - The *Table* menu inserts and deletes rows and columns, and deletes the table.
@@ -184,8 +184,16 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | `CTRL`+`1`..`8` | text colour |
 | `CTRL`+`9` / `0` | reverse video on / off |
 | `CTRL`+`←` | next colour theme |
-| `HOME` | start of the line, then its end |
+| `HOME` | delete forward |
+| `SHIFT`+`HOME` | start of the line, then its end |
+| `↑` | start of the document, then its end |
 | `SHIFT`+`INST/DEL` | insert / overwrite |
+
+### The Hungarian keyboard
+
+- The `0` key types `0` after a digit (also in `1,05` and `10:05`) and in a formula, and `ö` everywhere else. `C=`+`0` is always `0` (for `0,5`), `C=`+`←` is always `ö`.
+- `←` is `í`. `C=`+`£` is `°`.
+- `C=`+`Space` switches to the C64 layout, where `0`, `←` and `↑` type what is printed on them.
 
 ## Limits
 

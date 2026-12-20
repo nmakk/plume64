@@ -589,6 +589,112 @@ ii_s:   .res 4
 ii_o:   .res 6
 ii_al:  .byte 0
 
+; the keys of their own (from handle_key) : A = the key code -> the key to go on with (0 : done)
+; $FC, the up arrow : the document's start ; already there : its end. $FD, the 0 key : 0 after a digit, after , . : with a digit before it,
+; and in a formula ; else o umlaut
+key_sp: cmp #$FC
+        bne :+
+        jmp doc_ends
+:
+        cmp #$FD
+        beq key_0
+        rts
+key_0:  mvw r0, cursor
+        jsr has_selection               ; (a selection goes : what is before it)
+        bcc :+
+        jsr sel_range
+        mvw r0, dl_lo
+:       mvw ks_p, r0
+        jsr ks_prev
+        jsr ks_dig
+        bcs @z
+        cmp #','
+        beq @p
+        cmp #'.'
+        beq @p
+        cmp #':'
+        bne @f
+@p:     jsr ks_prev
+        jsr ks_dig
+        bcs @z
+@f:     mvw r0, ks_p                    ; a cell that starts with = ?
+        lda #0
+@l:     sta ks_l
+        jsr ks_prev
+        beq @o
+        cmp #13
+        beq @o
+        cmp #TB_CELL
+        bne @l
+        lda ks_l
+        cmp #'='
+        beq @z
+@o:     lda #$E4
+        rts
+@z:     lda #'0'
+        rts
+; the character before r0 (markers passed over) -> A, Z = 1 : none
+ks_prev:
+        lda r0
+        ora r0+1
+        beq @x
+        decw r0
+        jsr tget
+        sta ks_c
+        jsr mk_dec
+        bcs ks_prev
+        lda ks_c
+@x:     rts
+ks_dig: cmp #'0'                        ; C = 1 : a digit (A kept)
+        bcc @x
+        cmp #'9'+1
+        bcs @n
+        sec
+        rts
+@n:     clc
+@x:     rts
+ks_p:   .word 0
+ks_l:   .byte 0
+ks_c:   .byte 0
+
+doc_ends:
+        jsr clear_selection
+        lda win_base                    ; at the first place ?
+        ora win_base+1
+        ora win_base+2
+        bne @s
+        sta r0
+        sta r0+1
+        jsr canonical
+        lda r0
+        cmp cursor
+        bne @s
+        lda r0+1
+        cmp cursor+1
+        bne @s
+        ld24 win_base                   ; yes : the end
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+        ad24 suf_len
+        jmp @g
+@s:     z24 a24
+@g:     st24 ug
+        jsr fc_keep
+        jsr cur_hide
+        mvw r0, cursor                  ; (after an alignment code)
+        jsr canonical
+        mvw cursor, r0
+        jsr cursor_moved
+@w:     jsr wait_frame                  ; held : once (its repeats go too)
+        lda k_held
+        cmp #54
+        beq @w
+        lda kq_t
+        sta kq_h
+        lda #0
+        rts
+
 ; after a save / print : the window round the cursor's old global place (ug), the cursor there, its line 4 below the top
 fc_keep:
         ld24 ug                         ; a24 = g > 400 ? g - 400 : 0

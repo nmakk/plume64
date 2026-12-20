@@ -58,18 +58,29 @@ K[POUND] = 0xFF
 
 def rows(name, t):
     s = f"{name}:\n"
-    for i in range(0, 65, 8):
+    for i in range(0, len(t), 8):
         s += "        .byte " + ", ".join(f"${b:02X}" for b in t[i:i + 8]) + "\n"
     return s
 S64 = bytearray(SHIFT)       # C64 mod : a KERNAL tablaja, csak a Shift+CLR/HOME tér el
 S64[HOME] = 0x94
 S64[0] = 0xFB
+# 26f-U : the 0 key is 0 after a digit, else o umlaut (decided by the program) ; i acute on the left arrow ; C= + left arrow always o umlaut
+P1, S1, C1 = bytearray(P), bytearray(S), bytearray(C)
+P1[LEFTARROW], S1[LEFTARROW], C1[LEFTARROW] = 0xE2, 0xEC, 0xE4
+P1[UPARROW], S1[UPARROW] = 0xFF, 0xFF
+# the Upic editor : $FD the 0 key, $FC the up arrow (the document's start / end), HOME deletes forward, Shift + HOME the line's start / end,
+# C= + pound : the degree sign
+P2, S2, C2, U64 = bytearray(P1), bytearray(S1), bytearray(C1), bytearray(S64)
+P2[K0], P2[UPARROW], S2[UPARROW] = 0xFD, 0xFC, 0xFC
+P2[HOME], S2[HOME], U64[HOME] = 0x94, 0x13, 0x13
+C2[POUND] = 0xE9
 out = """; GENERE par tools/mkhunkeys.py : ne pas modifier a la main.
 ; Clavier HUN : tables de decodage du KERNAL (vecteur $028F), voir le generateur.
         .setcpu "6502"
         .export _hun_set
         .rodata
-""" + rows("hun_plain", P) + rows("hun_shift", S) + rows("hun_cbm", C) + rows("hun_ctrl", K) + rows("hun_cs", CS) + rows("c64_shift", S64) + """hun_ptab:
+        .ifdef CMDMODE
+""" + rows("hun_plain", P1) + rows("hun_shift", S1) + rows("hun_cbm", C1) + "        .else\n" + rows("hun_plain", P) + rows("hun_shift", S) + rows("hun_cbm", C) + "        .endif\n" + rows("hun_ctrl", K) + rows("hun_cs", CS) + rows("c64_shift", S64) + """hun_ptab:
         .word hun_plain, hun_shift, hun_cbm, hun_ctrl
 
         .code
@@ -126,3 +137,6 @@ _hun_set:
 """
 open("src/hunkey.s", "w").write(out)
 print("src/hunkey.s")
+open("tools/upic/hunkeys.inc", "w").write("; HUN keyboard tables of the Upic editor (made by tools/mkhunkeys.py)\n" + rows("hun_plain", P2[:64]) + rows("hun_shift", S2[:64]) + rows("hun_cbm", C2[:64])
+                                           + rows("hun_ctrl", K[:64]) + rows("hun_cs", CS[:64]) + rows("c64_shift", U64[:64]))
+print("tools/upic/hunkeys.inc")

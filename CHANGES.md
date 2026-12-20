@@ -6,6 +6,10 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Keys (2026-12-20)
+- `HOME` deletes forward, `SHIFT`+`HOME` goes to the start of the line, then to its end (they were the other way round).
+- Hungarian layout: the `0` key types `0` after a digit and in a formula, `ö` elsewhere; `←` is `í`; `↑` goes to the start of the document, then to its end; `C=`+`←` is always `ö`, `C=`+`£` is `°`.
+
 ### Crash fixes (2026-12-20)
 - Fix: after a quick save, a cancelled file window or switching Spelling, the last lines on the screen could point past the text kept in memory. The cursor then blinked in the wrong place, and typing there overwrote the program (grey screen).
 - Fix: undo of a change just below the text kept in memory also overwrote the program.

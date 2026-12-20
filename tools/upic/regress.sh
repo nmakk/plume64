@@ -56,6 +56,7 @@ run fixed fixedtest.py
 run ptr ptrtest.py
 run sbclick sbclick.py 400 30
 run undofar undofar.py
+run keys keystest.py
 run smooth smoothtest.py
 run smoothtbl smoothtest.py table
 run smoothimg smoothtest.py image

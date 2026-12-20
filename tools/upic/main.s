@@ -292,6 +292,10 @@ handle_key:
         lda m_y
         sta g_ky
 @hk:    jsr decode
+        cmp #$FC                        ; the up arrow (the document's start / end), the 0 key
+        bcc :+
+        ocall OV_FILE, key_sp
+:
         sta key
         bne handle_pet
         rts
@@ -358,13 +362,12 @@ handle_pet:
         bne @k6
         jsr clear_selection
         lda #1
-        jsr move_vertical
-        jmp cursor_moved
+        bne @mv
 @k6:    cmp #$91
         bne @k7
         jsr clear_selection
         lda #$FF
-        jsr move_vertical
+@mv:    jsr move_vertical
         jmp cursor_moved
 @k7:    tax                             ; CTRL + N O S P : new, open, save, print
         lda key_m
@@ -567,14 +570,15 @@ translate:
         bpl @f
 @z:     lda #0
         rts
-@r:     rts
+@r:     tax                             ; (Z from A : [ ] ^ came as nothing)
+        rts
 @pun:   txa
         clc
         adc #182
         rts
 @acc:   lda cbm_accent,x
         rts
-hu_font:    .byte 132, 178, 170, 172, 139, 176, 174, 142, 168, '_'
+hu_font:    .byte 132, 178, 170, 172, 139, 176, 174, 142, 168, 160  ; (160 : the degree sign, C= + pound)
             .byte 146, 179, 171, 173, 180, 177, 175, 155, 169, '_'
 ctrl_pun:   .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 fkeys:  .byte $86, $87, $88
@@ -1376,7 +1380,7 @@ decode: ldx key_i
 kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
           .byte $35,$52,$44,$36,$43,$46,$54,$58, $37,$59,$47,$38,$42,$48,$55,$56
           .byte $39,$49,$4A,$30,$4D,$4B,$4F,$4E, $2B,$50,$4C,$2D,$2E,$3A,$40,$2C
-          .byte $5C,$2A,$3B,$13,$01,$3D,$5E,$2F, $31,$5F,$04,$32,$20,$02,$51,$03
+          .byte $5C,$2A,$3B,$94,$01,$3D,$5E,$2F, $31,$5F,$04,$32,$20,$02,$51,$03
 kt_shift: .byte $94,$8D,$9D,$8C,$89,$8A,$8B,$91, $23,$D7,$C1,$24,$DA,$D3,$C5,$01
           .byte $25,$D2,$C4,$26,$C3,$C6,$D4,$D8, $27,$D9,$C7,$28,$C2,$C8,$D5,$D6
           .byte $29,$C9,$CA,$30,$CD,$CB,$CF,$CE, $DB,$D0,$CC,$DD,$3E,$5B,$BA,$3C
