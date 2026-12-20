@@ -7,7 +7,8 @@ u_win:  st24 ugp
         ldy doclen+1
         jsr add24w
         sb24 ugp
-        lda a24+2                       ; wend - g >= n ?
+        lda a24+2                       ; wend - g >= n ? (below 0 : g after the window's end)
+        bmi @rel
         bne @in
         lda a24
         cmp uw_n
@@ -30,6 +31,7 @@ u_win:  st24 ugp
         jsr add24w
         sb24 ugp
         lda a24+2
+        bmi @no
         bne @y
         lda a24
         cmp uw_n

@@ -17,7 +17,12 @@ def classic(e):
     txt = bytes(r[0x31000:0x31000 + dl])
     log.append(dict(m=m, item=item, banks=banks, wb=wb, sl=sl, dl=dl, cur=cur, dirty=dirty, umax=umax, txt=txt[:20]))
     title = b''
-    if (m, item) == (0, 5):                     # save
+    if (m, item) == (0, 4):                     # quick save : no change, but the end over umax goes to the suffix (cmd_export_)
+        if dl > umax:
+            n = dl - umax; se = w3('suf_end'); r[se - sl - n:se - sl] = r[0x31000 + umax:0x31000 + dl]
+            r[0x30008:0x3000C] = struct.pack('<I', sl + n); r[0x30020:0x30024] = struct.pack('<HH', umax, min(cur, umax))
+        r[0x30002] = 2; r[0x3002C] = 0; title = b'new.rtf'
+    elif (m, item) == (0, 5):                     # save
         r[0x30002] = 2; r[0x3002C] = 0; title = b'hello.rtf'
     elif (m, item) == (0, 1):                   # open : a new document
         doc = b'Opened document\rSecond line of it.\r'
@@ -67,3 +72,15 @@ e.snapshot('/tmp/f2.png')
 for ch in 'ab': e.press([K[ch]])
 e.run_frames(10)
 print('after typing doclen', w('doclen'))
+# a quick save with a full window : the lines must still end where the text ends (they did not : a click on a line past the end, a key
+# there, and the program was overwritten)
+def lines(): n = ram[L['nlines']]; return [ram[0xD820 + i] | ram[0xD886 + i] << 8 for i in range(n + 1)]
+for i in range(60):
+    for ch in 'word is ': e.press([K[ch]], 1, 2)
+    if w('doclen') > 1700: break
+for i in range(1000):
+    if w('doclen') > 1700: break
+    e.press([K['a']], 1, 2); e.press([K[' ']], 1, 2)
+e.run_frames(20); d0 = w('doclen'); e.press([K['F1']]); e.run_frames(40); ls = lines()
+ok = d0 > 1700 and log[-1]['item'] == 4 and w('doclen') == d0 and ls[-1] == d0 and ls == sorted(ls) and w('cursor') <= w('doclen')
+print('quick save, a full window : %d -> %d, the last lines %s' % (d0, w('doclen'), ls[-3:]), 'OK' if ok else 'FAIL'); sys.exit(not ok)

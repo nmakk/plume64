@@ -851,6 +851,7 @@ replace:
         lda doclen+1
         sbc rp_b+1
         sta v_t+1                       ; tail = doclen - b
+        bmi @bad                        ; (b after the end, cannot be : nothing done - a move of 64 KB would wipe the program)
         lda rp_a
         clc
         adc rp_n
@@ -870,7 +871,7 @@ replace:
         lda v_u+1
         sbc #>(MAXDOC+1)
         bcc @ok
-        clc
+@bad:   clc
         rts
 @ok:    jsr del_img                     ; the deleted bytes to R (undo) ; an image among them ?
         lda rp_e                        ; move the tail

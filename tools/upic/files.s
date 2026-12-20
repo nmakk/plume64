@@ -83,6 +83,13 @@ file_cmd:
         lda reu_banks
         sta CRB+3
         ldw CRB+48, UMAX
+        lda doclen                      ; (at least as much as now : a quick save, a cancelled window, a saved setting changes nothing, and the
+        cmp #<UMAX                      ; line table stays - with the end cut off its last lines pointed past the text)
+        lda doclen+1
+        sbc #>UMAX
+        bcc :+
+        mvw CRB+48, doclen
+:
         lda #0                          ; the variables -> the record
         jsr fc_copy
         ld24 win_base                   ; the cursor's global place (a save keeps the reader there, 26d)

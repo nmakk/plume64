@@ -6,6 +6,11 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
+### Crash fixes (2026-12-20)
+- Fix: after a quick save, a cancelled file window or switching Spelling, the last lines on the screen could point past the text kept in memory. The cursor then blinked in the wrong place, and typing there overwrote the program (grey screen).
+- Fix: undo of a change just below the text kept in memory also overwrote the program.
+- Fix: after undoing typed letters the cursor could land 256 characters away.
+
 ### CTRL+W (2026-12-20)
 - `CTRL`+`W` is *Edit > Add word*.
 

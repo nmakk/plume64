@@ -234,17 +234,8 @@ undo:   lda jr_n                        ; empty records (erased typing) are skip
         bcs @tf
         lda #0
         sta jr_ok
-@tf:    lda ua
-        clc
-        adc #2
-        sec
-        sbc u_part
-        sta ua
-        bcs @tf2
-        dec ua+1
-@tf2:   lda ua
-        bcc @tf3
-@tf3:   lda u_part
+@tf:    mvw ua, rp_a                    ; (= ua + 2 - part : the cursor)
+        lda u_part
         ora #$80
         sta u_e
         jmp @redo
