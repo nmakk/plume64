@@ -421,15 +421,20 @@ handle_pet:
         ocall OV_FIND, find_dialog
         rts
 @th:    jmp cycle_theme
-@k8c:   cmp #$8C                        ; F8 : Edit > Add word
+@k8c:   cmp #$8C                        ; F8 : find next
         bne @kf
         lda key_m
         and #2
         bne @kf
+        lda #0
+        ocall OV_FIND, find_next
+        rts
+@kf:    cmp #$17                        ; CTRL + W : Edit > Add word
+        bne @kw3
         lda #14
         ocall OV_FILE, spl_cmd
         rts
-@kf:    cmp #$85                        ; F1 : quick save
+@kw3:   cmp #$85                        ; F1 : quick save
         bne @kf0
         ldx key_m
         bne @kf0
