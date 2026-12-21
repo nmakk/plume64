@@ -28,5 +28,6 @@ u.e.press([K['CBM'], K[' ']]); u.e.run_frames(10); u.e.press([K['LSHIFT'], K['DE
 h1, o1 = u.v('hun_on'), u.v('overwrite'); u.e.run_frames(250)
 check('HUN keys and Overwrite by the keys : switched, saved a little later', (h1, o1) == (h0 ^ 1, o0 ^ 1) and u.saves == s0 + 1 and u.cfg, (h0, o0, h1, o1, u.saves, u.cfg))
 u.e.run_frames(250); check('   saved once', u.saves == s0 + 1, u.saves)
+check('   by the Upic itself : the classic not called (the screen stays)', 97 not in u.items, u.items)
 u = start(u.cfg); check('   the next start : the same (and the theme CTRL+<-)', (u.v('hun_on'), u.v('overwrite'), u.v('theme')) == (h1, o1, (t0 + 1) & 3), (u.v('hun_on'), u.v('overwrite'), u.v('theme'), t0))
 print('failures:', fails); sys.exit(fails > 0)

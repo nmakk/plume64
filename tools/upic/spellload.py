@@ -22,8 +22,10 @@ b = (u.v('img_bank') + 4 + 14) << 16
 check('a cut-off file passed over, the whole one read', u.v('sp_on') > 0 and u.e.reu[b:b + SIZE] == DATA)
 lo, hi = (u.v('img_bank') + 4) << 16, (u.v('img_bank') + 4 + 0x40) << 16
 check('the rest of the image store as before', u.e.reu[lo:b] == r0[lo:b] and u.e.reu[b + SIZE:hi] == r0[b + SIZE:hi])
-check('each file closed', [c[1] for c in u.log].count(3) == 2 and u.open is None); n = len(u.log)
-u.menu(); check('off', u.v('sp_on') == 0); u.menu(); check('on again, not read twice', u.v('sp_on') > 0 and len(u.log) == n)
+CFGO = lambda: sum(1 for c in u.log if c[1] == 2 and b'plumeu.cfg' in bytes(c))                 # (26f-U : the settings file, written too)
+check('each file closed', [c[1] for c in u.log].count(3) == 2 + CFGO() and u.open is None); n = len(u.log)
+dic = lambda: [c for c in u.log if c[1] == 2 and b'plumeu.cfg' not in bytes(c)]; nd = len(dic())
+u.menu(); check('off', u.v('sp_on') == 0); u.menu(); check('on again, not read twice', u.v('sp_on') > 0 and len(dic()) == nd)
 u.e.press([K['STOP']]); u.e.run_frames(4); u.e.press([K['RIGHT']]); u.e.run_frames(6)
 if len(sys.argv) > 1: u.e.snapshot(sys.argv[1].replace('.png', '2.png'))
 u = U({'plume-hu.dic': DATA}, there=False); u.menu(); check('no Ultimate : a message, no command', u.dlg() and not u.log and not u.v('sp_on'))

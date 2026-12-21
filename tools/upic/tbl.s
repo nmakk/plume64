@@ -895,7 +895,18 @@ ti_ins: jsr tb_curt                     ; (not inside a table)
         decw r0
         jsr tget
         cmp #13
-        beq @nc
+        bne @cr
+@bk:    lda r0                          ; 26f-U : the line before a table's last border : an empty paragraph between
+        ora r0+1                        ; (two tables one after the other would be read as one)
+        beq @ls
+        decw r0
+        jsr tget
+        cmp #13
+        bne @bk
+        incw r0
+@ls:    jsr tget
+        cmp #TB_BORD
+        bne @nc
 @cr:    lda #13
         jsr tb_out
 @nc:    lda tb_n                        ; the first cell : after the border line and the first $BF

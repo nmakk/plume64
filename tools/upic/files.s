@@ -102,33 +102,7 @@ file_cmd:
         ldy cursor+1
         jsr add24w
         st24 ug
-        lda p_first                     ; (the settings the classic saves with item 97)
-        ldx ss_rr
-        cpx #RR
-        beq :+
-        ora #$80
-:       ldx md_on
-        beq :+
-        ora #$40
-:       sta pos_t
-        lda sp_on
-        cmp #1
-        lda p_ph
-        bcc :+
-        ora #$80
-:       sta pos_t+1
-        lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
-        sta pos_t+2
-        lda hun_on
-        asl
-        ora snd_off
-        asl
-        ora overwrite
-        asl
-        asl
-        ora d_small
-        eor #$08                        ; (bit 3 : the key click on : 0 in an old record)
-        sta pos_t+3
+        jsr pos_build                   ; (the settings the classic saves with item 97)
         ldx #mb_put-mb_rows             ; record and text -> the mailbox ; the RAM under I/O -> bank 1 $D000
         jsr fc_dma
         jsr cur_hide
@@ -352,12 +326,40 @@ spl_c:  ldx sp_on
         beq @sv
 @off:   lda sp_was
         beq spl_x
-@sv:    lda has_cls
-        beq spl_x
-        lda #13
-        jmp file_cmd
+@sv:    ocall OV_IX, pf_save            ; (26f-U : by the Upic itself)
+        rts
 spl_x:  rts
 sp_was: .byte 0
+; the settings record pos_t (4 bytes) from the variables
+pos_build:
+        lda p_first                     
+        ldx ss_rr
+        cpx #RR
+        beq :+
+        ora #$80
+:       ldx md_on
+        beq :+
+        ora #$40
+:       sta pos_t
+        lda sp_on
+        cmp #1
+        lda p_ph
+        bcc :+
+        ora #$80
+:       sta pos_t+1
+        lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
+        sta pos_t+2
+        lda hun_on
+        asl
+        ora snd_off
+        asl
+        ora overwrite
+        asl
+        asl
+        ora d_small
+        eor #$08                        ; (bit 3 : the key click on : 0 in an old record)
+        sta pos_t+3
+        rts
 sp_rst: .byte 0
 
         .ifdef CRT
@@ -405,7 +407,8 @@ rt_rows: .byte $00, $00, $00, $00, 1, $00, $D0, $90     ; $0000-$CFFF -> bank 1
 
 ; the File menu rows (26d rc_rows) : New, Open, the recent files (the classic leaves them in the mailbox +$200 :
 ; a count, then 5 names of 28 bytes), Reload, Restore, Quick save, Save, Save as -> REU bank 3 $0300 ; A = their count
-FRB     = $CE00                         ; (above this overlay's code)
+FRB     = $CF00                         ; (above this overlay's code : 26f-U, was $CE00 : the CRT build's code reached it ; the
+                                        ; menu's MFBUF, filled from the REU after this)
 fc_rows:
         lda #0
         sta FRB

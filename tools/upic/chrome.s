@@ -1212,7 +1212,8 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
         lda #0
         sta key_m
         ocall OV_ED, handle_pet
-@sv:    lda #13
+@sv:    ocall OV_IX, pf_save          ; (26f-U : the Upic writes plumeu.cfg itself : the screen stays)
+        rts
 @s2:    ldx has_cls
         beq @x
         ocall OV_FILE, file_cmd

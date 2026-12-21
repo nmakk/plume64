@@ -9,14 +9,19 @@ from uciemu import U
 L = emu.lbl; fails = 0; SIZE = 17 << 16
 def check(n, ok, info=''):
     global fails; fails += not ok; print('%-66s %s %s' % (n, 'OK' if ok else 'FAIL', '' if ok else info), flush=True)
+CFG = '/Flash/config/plumeu.cfg'
+class UP(U):                                            # (26f-U : the Upic writes plumeu.cfg itself : the file and its writes)
+    cfg = property(lambda s: s.f.get(CFG))
+    saves = property(lambda s: sum(1 for c in s.log if len(c) > 3 and c[1] == 2 and c[2] & 2 and bytes(c[3:]) == CFG.encode()))
 def start(cfg, files=None):
-    u = U(files if files is not None else {'plume-hu.dic': bytes(SIZE)}); e = u.e; m = e.mpu; ram = e.mem.ram; u.cfg = cfg; u.saves = 0; u.items = []
+    u = UP(files if files is not None else {'plume-hu.dic': bytes(SIZE)}); e = u.e; m = e.mpu; ram = e.mem.ram; u.items = []
+    if cfg: u.f[CFG] = cfg
     it = open(os.path.join(HERE, '../imgtool/it.bin'), 'rb').read(); e.reu[0x32000:0x32000 + len(it)] = it
     def step(orig=e.step):
         if m.pc != 0x100: return orig()
         r = e.reu; i = r[0x30001]; u.items.append(i)
-        if i == 98: r[0x302E0:0x302E4] = u.cfg or b'\xff\xff\xff\xff'
-        if i == 97: u.cfg = bytes(r[0x302E0:0x302E4]); u.saves += 1
+        if i == 98: r[0x302E0:0x302E4] = (u.f.get(CFG) or b'') + b'\xff' * (4 - len(u.f.get(CFG) or b''))
+        if i == 97: u.f[CFG] = bytes(r[0x302E0:0x302E4]); u.log.append(bytes([1, 2, 0x0A]) + CFG.encode())
         r[0x30002] = 0
         m.pc = (m.memory[m.sp + 0x101] | m.memory[m.sp + 0x102] << 8) + 1; m.sp = (m.sp + 2) & 255; ram[1] = 0x35
     e.step = step; ram[L['has_cls']] = 1

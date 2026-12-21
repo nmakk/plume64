@@ -24,6 +24,7 @@ run imgrel3 imgrelfuzz.py 3 60
 run imgrel4 imgrelfuzz.py 4 60
 run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
+run tbltwo tbltwo.py
 run tblsel  tblsel.py
 run tblload tblload.py
 run tblcalc tblcalc.py

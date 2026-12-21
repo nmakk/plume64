@@ -29,8 +29,10 @@ class U:
         s.log.append(c)
         if c[1] == 2:
             n = c[3:].decode('latin1'); m = c[2]; s.pos = 0; s.wr = m & 2; s.open = None
-            if n in s.deny or (n not in s.f and not m & 4) or (n in s.f and m & 4): s.s = b'FILE EXISTS' if n in s.f else b'82,FILE NOT FOUND'; s.fail.append(n)
-            else: s.name = n; s.open = s.f.setdefault(n, b'')
+            if n in s.deny or (n not in s.f and not m & 0x0C) or (n in s.f and m & 4): s.s = b'FILE EXISTS' if n in s.f else b'82,FILE NOT FOUND'; s.fail.append(n)
+            else:
+                if m & 8: s.f[n] = b''                                  # (create always : made anew)
+                s.name = n; s.open = s.f.setdefault(n, b'')
         elif c[1] == 6: s.pos = int.from_bytes(c[2:6], 'little'); assert s.pos <= len(s.f[s.name])
         elif c[1] == 5: assert s.wr; f = s.f[s.name]; s.f[s.name] = f[:s.pos] + c[4:] + f[s.pos + len(c) - 4:]; s.pos += len(c) - 4
         elif c[1] == 0x21:
