@@ -15,9 +15,10 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Tables:** up to 10 columns; rows and columns can be inserted and deleted, and the cells wrap their text and grow.
 - **Formulas:** `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`, with `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT`, `ROUND`, `INT`, `ABS`, `SIGN`, `MOD`, percentages and powers, up to 3600 billion.
 - **Hungarian spell checker:** a red wave under the words it does not know; you can add your own words. The word list is inside the cartridge file.
-- **Files:** RTF, plain text and its own PLM format. Pictures, tables and formulas are saved for Word and read back.
+- **Files:** RTF, plain text, Markdown (the basic set) and its own PLM format. Pictures, tables and formulas are saved for Word and read back. *Show plain text* shows the codes behind the formatting (the RTF source, the Markdown) to edit them directly.
 - **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer.
-- **Mouse and scrolling:** smooth scrolling, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
+- **Mouse and scrolling:** smooth scrolling (or, with *Soft scroll* off, instant jumps), exact page up / down, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
+- **Prefs menu:** every setting in one place, remembered between starts. The menus grey out what the document's format cannot hold.
 
 The history of the changes is in [CHANGES.md](CHANGES.md).
 
@@ -141,16 +142,35 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | **PLM** | everything, including pictures and tables | your own documents |
 | **RTF** | text, styles, colours, alignment, pictures, tables, formulas | Word, LibreOffice and other programs |
 | **TXT** | the text only (UTF-8) | plain text |
-| **MD** | Markdown: `**bold**`, `*italic*`, `# heading` (as bold) | the text with its bold and italic as Markdown |
+| **MD** | the text, bold and italic (see [Markdown](#markdown)) | Markdown editors, notes, GitHub |
 
 - The format is recognised from the contents when a file is opened. *Save* keeps the format and place; *Save as* has PLM / RTF / TXT / MD buttons.
-- The **Prefs** menu: Key click, HUN / C64 keys, **Soft scroll** (on at first start; off: page up / down, the scroller and the wheel jump at once), Screen position, **Show plain text** (on: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save; off: the formatting back), Themes, Small font, Fixed width, Spelling, Overwrite. All of them are remembered.
-- The menus follow the document's format: PLM, RTF and a new document can use everything; Markdown only bold and italic (colours, underline, alignment, tables and pictures are greyed); a text file nothing (Show plain text stays on). A file with another ending is kept and treated as text.
-- A click above / below the scroller's knob or on its arrows moves exactly one page (one line stays as the bridge).
-- *Save as* MD from another format warns that colours, tables and pictures are lost, and can be cancelled.
+- A file with another ending (`.doc`, `.log`, ...) keeps its name and is saved as plain text.
+- *Save as* TXT warns that the formatting is lost; *Save as* MD from another format warns that colours, tables and pictures are lost. Both can be cancelled.
 - In RTF a table is a real table and a formula is a Word field. A table made in another program is read with columns of equal width.
 - **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one.
 - Files come from the Ultimate's file system (SD, USB, Flash, FTP) or from disk drives 8 to 11. Recent files are in the *File* menu.
+
+### Markdown
+
+PlumE reads and writes the **basic Markdown syntax** (John Gruber's original set, which every Markdown program understands):
+
+| Element | In PlumE |
+|---|---|
+| `**bold**`, `*italic*`, `***both***` | shown as bold / italic; written back the same way |
+| `# Heading`, `## H2`, `### H3` | shown as a bold line (saved back as `**bold**`) |
+| `\*` (escape) | a literal `*`; `*` and `\` in the text are escaped when saving |
+| `> quote`, `- item`, `* item`, `1. item`, `` `code` ``, `---`, `[link](url)`, `![alt](img.png)` | kept as they are, as plain text: opened and saved unchanged |
+
+The **extended syntax** (tables, fenced code blocks, footnotes, strikethrough, task lists, highlight, sub- and superscript) is not interpreted: such lines stay plain text. In a Markdown document the menus allow only bold and italic; colours, underline, reverse, alignment, tables and pictures are greyed out.
+
+### Menus and preferences
+
+- **Prefs** menu: About, HUN / C64 keys, Key click, **Soft scroll**, Screen position, **Show plain text**, Themes, Small font, Fixed width, Spelling, Overwrite. Every setting is saved in `/Flash/config/plumeu.cfg` and comes back at the next start, also when it was changed with a key.
+- **Soft scroll** (on at first start): smooth gliding. Off: page up / down, the scroller and the wheel jump at once, and the cursor's line steps are instant.
+- **Show plain text**: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save as they are; off, the formatting comes back. For a TXT file it is always on.
+- The menus follow the document's format: PLM, RTF and a new document can use everything; Markdown only bold and italic; plain text no formatting. What is not possible is greyed out, and its keys do nothing.
+- *Edit > Learn word* (`CTRL`+`W`) adds the word at the cursor to your own word list.
 
 ### Printing
 
@@ -170,7 +190,8 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 
 ### Scrolling and the mouse
 
-- The cursor keys scroll the page smoothly, pixel by pixel.
+- The cursor keys scroll the page smoothly, pixel by pixel (instantly with *Soft scroll* off).
+- A click above / below the scroller's knob, or on its arrows, moves exactly one page; one line of the old page stays visible as the bridge.
 - The **wheel** moves the cursor by 1, 2, 4 or 8 lines, depending on how fast you turn it. *Mouse Wheel Sensitivity* in the Ultimate's menu sets how many steps one click sends.
 - A double click selects a word, a triple click a sentence. A 1351 mouse, a USB mouse or a joystick all work.
 
