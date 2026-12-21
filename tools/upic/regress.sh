@@ -34,6 +34,7 @@ run spell spelltest.py
 run spellload spellload.py
 run spellown spellown.py
 run spellcfg spellcfg.py
+run prefscfg prefscfg.py
 run spellwave spellwave.py
 run spellwave2 spellwave.py 2
 run scroll1 spellwave.py long 1

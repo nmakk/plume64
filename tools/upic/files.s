@@ -310,15 +310,23 @@ file_cmd:
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jsr cur_show
-@tl:    lda pf_th                       ; 26f-U, at start : the theme and the fonts as they were left
+@tl:    lda pf_th                       ; 26f-U, at start : the theme and the fonts as they were left (set, not toggled)
+        bpl @fn
+        and #3
+        cmp theme
+        bne :+
+        lda #0
+        sta pf_th
         beq @fn
-        dec pf_th
-        ocall OV_STY, theme_next
+:       ocall OV_STY, theme_next
         jmp @tl
 @fn:    lda pf_fn
-        beq @sr
+        bpl @sr
         ldx #0
         stx pf_fn
+        and #3
+        eor d_small
+        beq @sr
         ocall OV_STY, font_togg
 @sr:    lda sp_rst                      ; at start : Spelling on as it was left
         beq spl_x
@@ -952,32 +960,33 @@ mb_pos: .byte $91
         .word pos_t, $02E0, 4
         .byte 0
 pos_t:  .byte 0, 0, 0, 0
-pf_read:                                ; 26f-U, at start : the Prefs from plumeu.cfg
-        lda pos_t+3                     ; 26f-U : the Prefs ($FF : an old record)
+pf_read:                                ; 26f-U, at start : the Prefs from plumeu.cfg (bit 7 : to set ; theme, font)
+        lda pos_t+3                     ; ($FF : an old record)
         cmp #$FF
         beq pf_x
-        eor #$08
+        eor #$08                        ; (bits 0-1 fonts, 2 overwrite, 3 key click off, 4 HUN keys)
         tax
         and #3
+        ora #$80
         sta pf_fn
         txa
         lsr
-        lsr
-        lsr
-        tax
-        and #1
-        sta snd_off
-        txa
         lsr
         tax
         and #1
         sta overwrite
         txa
         lsr
+        tax
+        and #1
+        sta snd_off
+        txa
+        lsr
         and #1
         sta hun_on
         lda pos_t+2
         and #3
+        ora #$80
         sta pf_th
 pf_x:   rts
 pf_th:  .byte 0                         ; (at start : the theme and the fonts as they were left)
