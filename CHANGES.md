@@ -18,6 +18,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Fixed: in the blue theme the selection was the text's colour (now dark grey).
 - *About PlumE*: (c) Norbert Makk - NST Software 2026.
 - Fixed: the Prefs (small font, theme, overwrite, key click, HUN keys) came back wrong at start: the font was toggled instead of set, and two flags were swapped.
+- Fixed: Prefs changed with a key (HUN keys `C=`+`SPACE`, Insert / Overwrite `SHIFT`+`DEL`, themes `CTRL`+`←`, key click) were only saved with the next file action; now a few seconds after the change.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)

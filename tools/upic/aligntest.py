@@ -13,6 +13,7 @@ AL_J, AL_C = 0x09, 0x0B
 WIN = 2000
 def classic(e):
     r = e.reu; se = w3('suf_end')
+    if r[0x30001] == 97: r[0x30002] = 0; return         # (the settings saved : the document stays, as with the real classic)
     win = body[:WIN]; suf = body[WIN:]
     r[0x31000:0x31000 + len(win)] = win
     r[0x40000 + se - len(suf):0x40000 + se] = suf

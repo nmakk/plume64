@@ -1151,3 +1151,5 @@ cm_tab:
         .segment "CODEG"
 d_cl:   .byte 0                         ; 26f-U : 0 every format, 1 Markdown (bold, italic), 2 plain text (Show plain text, a text file)
 d_fmt:  .byte 0                         ; the document's format : 0 PLM (new), 1 RTF, 2 text, 3 Markdown
+        .segment "CODEF"
+pf_snap: .byte $FF                      ; 26f-U : the Prefs snapshot (ix_tick) ; $FF : take it anew

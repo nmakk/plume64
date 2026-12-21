@@ -328,7 +328,9 @@ file_cmd:
         eor d_small
         beq @sr
         ocall OV_STY, font_togg
-@sr:    lda sp_rst                      ; at start : Spelling on as it was left
+@sr:    lda #$FF                        ; 26f-U : the Prefs as the file holds them now (ix_tick : a new snapshot)
+        sta pf_snap
+        lda sp_rst                      ; at start : Spelling on as it was left
         beq spl_x
         dec sp_rst
         lda #1                          ; (cannot be : saved as off, the message comes once)

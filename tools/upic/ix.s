@@ -22,8 +22,36 @@ XLIM    = ugp                           ; the limit of a step
 XBASE   = ura                           ; ix_base
 XG      = ug                            ; a place inside the piece
 
+pf_tmp: .byte 0
 ix_tick:
-        lda p_dirty                     ; the picture position changed : saved when no CTRL + F key for 150 frames
+        lda theme                       ; 26f-U : the Prefs a key changes (theme, fonts, HUN keys, key click, overwrite) :
+        asl                             ; a snapshot ; changed : saved as the picture position (150 frames after)
+        asl
+        asl
+        asl
+        asl
+        sta pf_tmp
+        lda hun_on
+        asl
+        ora snd_off
+        asl
+        ora overwrite
+        asl
+        asl
+        ora d_small
+        ora pf_tmp
+        ldx pf_snap                     ; ($FF : after a file command, the file as the state : only the snapshot)
+        bmi @ps
+        cmp pf_snap
+        beq @pd
+        ldx has_cls                     ; (no classic : nothing to save it)
+        beq @ps
+        ldx zr_frm
+        stx p_t
+        ldx #1
+        stx p_dirty
+@ps:    sta pf_snap
+@pd:    lda p_dirty                     ; the picture position changed : saved when no CTRL + F key for 150 frames
         beq @nd
         lda zr_frm
         sec
