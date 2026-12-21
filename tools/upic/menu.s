@@ -731,33 +731,34 @@ mn_mark:
         cmp mn_i
         beq @y
         bne @n
-@e:     cmp #M_EDIT
+@e:     ldx mn_i
+        cmp #M_EDIT
         bne @h
-        lda mn_i
-        cmp #13
-        beq @sp
-        cmp #11
-        bne @n
+        lda sp_on
+        cpx #13
+        beq @nz
         lda overwrite
-        bne @y
-        beq @n
-@sp:    lda sp_on
-        bne @y
-        beq @n
+        cpx #11
+        beq @nz
+        bne @n
 @h:     cmp #M_HELP
         bne @n
-        lda mn_i
-        cmp #3                          ; Menu on/off : always on
-        beq @y
-        cmp #2                          ; Key click
-        bne @h1
-        lda snd_off
-        beq @y
-        bne @n
-@h1:    cmp #1
-        bne @n
+        lda snd_off                     ; Key click : on when 0
+        cpx #2
+        beq @z
+        lda ss_rr                       ; Soft scroll : on when RR
+        eor #RR
+        cpx #3
+        beq @z
         lda hun_on
-        bne @y
+        cpx #1
+        beq @nz
+        lda md_on
+        cpx #5
+        bne @n
+@nz:    cmp #1                          ; (C = 1 : not 0)
+        rts
+@z:     beq @y
 @n:     clc
         rts
 @y:     sec
@@ -1059,7 +1060,7 @@ ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+
 ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
 ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
           .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
-ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Menu on/off", 0, "RUN/STOP", 0, "Screen position...", 0, 0, $FF
+ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Soft scroll", 0, 0, "Screen position...", 0, 0, "Show markdown", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
 mn_kb:  .byte 0

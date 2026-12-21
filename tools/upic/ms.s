@@ -3,6 +3,7 @@
 ; the scroller (knob drag, page steps), the arrows. Modal loops run whole frames through `tick`.
 ; ======================================================================================
         .segment "CODED"
+md_on:  .byte 0                         ; Show markdown (? menu) : no styles, .md files open with their codes
 tick:   jsr cur_show                    ; (the thumb marked first : then the glide step, a jump)
         jsr ptr_refresh
         jsr wait_frame

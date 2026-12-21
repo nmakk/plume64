@@ -98,7 +98,14 @@ file_cmd:
         jsr add24w
         st24 ug
         lda p_first                     ; (the settings the classic saves with item 97)
-        sta pos_t
+        ldx ss_rr
+        cpx #RR
+        beq :+
+        ora #$80
+:       ldx md_on
+        beq :+
+        ora #$40
+:       sta pos_t
         lda sp_on
         cmp #1
         lda p_ph
@@ -166,6 +173,7 @@ file_cmd:
         ldx #mb_pos-mb_rows
         jsr fc_dma
         lda pos_t
+        and #$3F
         cmp #8
         bcc @pn
         cmp #61
@@ -179,7 +187,17 @@ file_cmd:
         lda pos_t+1
         bpl :+
         inc sp_rst
-:       lda pos_t
+:       lda pos_t                       ; (bit 7 : Soft scroll off, bit 6 : Show markdown)
+        asl
+        bcc :+
+        ldx #17
+        stx ss_rr
+:       asl
+        lda #0
+        rol
+        sta md_on
+        lda pos_t
+        and #$3F
         sta p_first
         ocall OV_UI, pos_drv
 @pn:    lda #1                          ; the record -> the variables

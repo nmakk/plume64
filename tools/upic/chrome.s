@@ -1173,18 +1173,34 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
         ocall OV_DLG, dlg_show
         rts
 @h1:    cmp #1
-        bne @h2
+        bne @h2k
         lda hun_on
         eor #1
         sta hun_on
         uidirty UI_STAT
         rts
-@h2:    cmp #2                          ; Key click : on / off (a click when it comes on)
-        bne @x
+@h2k:   cmp #2                          ; Key click : on / off (a click when it comes on)
+        bne @h2
         lda snd_off
         eor #1
         sta snd_off
         ocall OV_ED, key_click
 @x:     rts
+@h2:    cmp #3                          ; Soft scroll, Show markdown : on / off, kept in plumeu.cfg
+        bne @h5
+        lda ss_rr
+        eor #RR^17
+        sta ss_rr
+        bne @sv
+@h5:    cmp #5
+        bne @x
+        lda md_on
+        eor #1
+        sta md_on
+@sv:    lda has_cls
+        beq @x
+        lda #13
+        ocall OV_FILE, file_cmd
+        rts
 
         .segment "CODE"

@@ -2146,6 +2146,9 @@ static void rtf_open(void);
 static void txt_open(void);
 static unsigned char rtf_write(char *name);
 static unsigned char txt_write(char *name);
+#ifdef CMDMODE
+static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n);
+#endif
 #endif
 /* A Plume sajat .bck kisero fajljat a valasztoban nem mutatjuk (PETSCII es ASCII nevre is jo: a kis- es nagybetu azonos). */
 static unsigned char is_bck(const char *n)
@@ -2362,37 +2365,53 @@ static unsigned char lp_isroot(void);
 #include "lined.h"
 #undef EDN
 #undef ED_ST
+#ifdef CMDMODE                                  /* 26f-U : a fourth format, Markdown */
+#define NFMT 4
+#define FMT_DX 40
+#define FMT_W 32
+#else
+#define NFMT 3
+#define FMT_DX 56
+#define FMT_W 48
+#endif
+#ifdef CMDMODE
+#define FEXT_INIT { "PLM", "RTF", "TXT", "MD" }
+#else
+#define FEXT_INIT { "PLM", "RTF", "TXT" }
+#endif
+static const char fext18[NFMT][4] = FEXT_INIT;      /* (in each overlay that uses it : OVERLAY18 here, 8, 9) */
+static unsigned char pk_xf(void);
 static void pk_btns(void)
 {
-    button_w(136, 7, 48, "PLM", pk_fm == 0);
-    button_w(192, 7, 48, "RTF", pk_fm == 1);
-    button_w(248, 7, 48, "TXT", pk_fm == 2);
+    unsigned char k;
+    for (k = 0; k < NFMT; ++k) button_w(136 + FMT_DX * k, 7, FMT_W, fext18[k], pk_fm == k);
 }
 static void pk_name(void)
 {
     pk_show(PKNAME, 4, 120, 168, 1, 1);
     hline(4, 120, 168, 7);
 }
-/* a nev .plm / .rtf / .txt vegzodese a formatum-gombot allitja (a kis- es nagybetu, PETSCII es ASCII is azonos) */
-static const char pk_x[] = "PLMRTFTXT";
+/* a nev .plm / .rtf / .txt (/ .md) vegzodese a formatum-gombot allitja (a kis- es nagybetu, PETSCII es ASCII is azonos) ; X : a vegzodes indexe, NFMT : nincs */
+static unsigned char pk_xf(void)
+{
+    char *e = strrchr(PKNAME, '.');
+    unsigned char k, i;
+    if (e)
+        for (k = 0; k < NFMT; ++k) {
+            for (i = 0; fext18[k][i] && e[1 + i] && !((e[1 + i] ^ fext18[k][i]) & 0x5F); ++i) ;
+            if (!fext18[k][i] && !e[1 + i]) return k;
+        }
+    return NFMT;
+}
 static void pk_ext(void)
 {
-    unsigned char n = (unsigned char)strlen(PKNAME), f = 3, k;
-    if (n > 4 && PKNAME[n - 4] == '.')
-        for (k = 0; k < 3; ++k)
-            if (!(((PKNAME[n - 3] ^ pk_x[3 * k]) | (PKNAME[n - 2] ^ pk_x[3 * k + 1]) | (PKNAME[n - 1] ^ pk_x[3 * k + 2])) & 0x5F)) f = k;
-    if (f < 3 && f != pk_fm) { pk_fm = f; pk_btns(); }
+    unsigned char f = pk_xf();
+    if (f < NFMT && f != pk_fm) { pk_fm = f; pk_btns(); }
 }
 /* a formatum-gomb megnyomasa utan : a nev ismert vegzodese (.plm / .rtf / .txt) az uj formatumra ; mas vegzodes marad */
 static void pk_sync(void)
 {
-    unsigned char n = (unsigned char)strlen(PKNAME), k;
-    if (n > 4 && PKNAME[n - 4] == '.')
-        for (k = 0; k < 3; ++k)
-            if (!(((PKNAME[n - 3] ^ pk_x[3 * k]) | (PKNAME[n - 2] ^ pk_x[3 * k + 1]) | (PKNAME[n - 1] ^ pk_x[3 * k + 2])) & 0x5F)) {
-                memcpy(PKNAME + n - 3, pk_x + 3 * pk_fm, 3);
-                return;
-            }
+    if (pk_xf() < NFMT) strcpy(strrchr(PKNAME, '.') + 1, fext18[pk_fm]);
 }
 /* egy billentyu a nevmezobe ; 1, ha felhasznaltuk */
 static unsigned char pk_key(unsigned char k)
@@ -2500,8 +2519,8 @@ static unsigned char pick_file_(const char *title, unsigned char newbtn)
             if (pk_btn && clicked && mouse_y / 8 >= 6 && mouse_y / 8 <= 8) {
                 if (sd_ok && mouse_x >= 24 && mouse_x < 72) sel = 249;
                 else if (sd_ok && mouse_x >= 80 && mouse_x < 128) sel = 248;
-                else if (pk_save && mouse_x >= 136 && mouse_x < 296 && (mouse_x - 136) % 56 < 48) {     /* PLM / RTF / TXT : csak a gombok es a nev frissul, a mappat nem olvassuk ujra */
-                    pk_fm = (unsigned char)((mouse_x - 136) / 56);
+                else if (pk_save && mouse_x >= 136 && mouse_x < 136 + FMT_DX * NFMT && (mouse_x - 136) % FMT_DX < FMT_W) {     /* PLM / RTF / TXT : csak a gombok es a nev frissul, a mappat nem olvassuk ujra */
+                    pk_fm = (unsigned char)((mouse_x - 136) / FMT_DX);
                     pk_btns();
                     pk_sync();
                     pk_name();
@@ -3058,7 +3077,7 @@ static void save_doc(void)
 #define HEADLEN 6
 #endif
 #ifdef RTF
-    if (doc_fmt && filename[0]) SD_R(doc_fmt == 1 ? 1 : 3);   /* RTF / texte : meme format, meme endroit */
+    if (doc_fmt && filename[0]) SD_R(doc_fmt & 1 ? 1 : 3);      /* (26f-U : 3 Markdown, as RTF : write_rtf) */   /* RTF / texte : meme format, meme endroit */
 #endif
 #ifndef REU
     if (!filename[0] && !ask_filename()) SD_R(0);
@@ -5206,9 +5225,24 @@ static void ftp_uncache_(void)
 #pragma code-name (push, "CODE")                  /* a stub rezidens (nem az OVL8-ban : az ovl_load(14) felulirna) */
 static void ftp_uncache(void) { unsigned char o = ovl_cur; ovl_load(14); ftp_uncache_(); if (o) ovl_load(o); }
 #pragma code-name (pop)
+#ifdef CMDMODE
+static void md_name(void)                       /* 26f-U : a text file named .md : Markdown (rtxt 2) ; Show markdown on (bit 6 at $2F0) : its codes (3) */
+{
+    char *e = strrchr(sd_on ? SD_NAME : filename, '.');
+    if (rtxt != 1 || !e || ((e[1] ^ 'M') & 0x5F) || ((e[2] ^ 'D') & 0x5F) || e[3]) return;
+    mb_raw(1, outbuf, 0x0302F0UL, 1);
+    rtxt = outbuf[0] & 0x40 ? 3 : 2;
+}
+extern dpos md_len;                             /* (mdfix.s, in this overlay) */
+extern unsigned char md_fm;
+void md_fix(void);
+#endif
 static void load_rtf_a(void)
 {
     unsigned char ok;
+#ifdef CMDMODE
+    md_name();
+#endif
     rl_go = 0;
     rlim = suf_end;
     if (!sd_on) scan_dir(filename);             /* la taille du fichier (en blocs) pour la barre de progression */
@@ -5251,6 +5285,9 @@ static void load_rtf_c(void)
 {
     unsigned k;
     dpos off, total;
+#ifdef CMDMODE
+    if (rtxt == 2 && rl_ok) { md_len = win_base; md_fix(); win_base = md_len; if (md_fm) first_mark = 0; }
+#endif
     if (!sd_on) cbm_close(2);
     disk_busy(0);
     pg_end();
@@ -5265,7 +5302,7 @@ static void load_rtf_c(void)
         }
         suf_len = total;
         win_base = doclen = 0;
-        doc_fmt = rtxt ? 2 : 1;                 /* garde le nom : F1 enregistre dans le meme format au meme endroit */
+        doc_fmt = rtxt == 1 ? 2 : rtxt ? 3 : 1;   /* (26f-U : 3 Markdown) garde le nom : F1 enregistre dans le meme format au meme endroit */
     } else {
         message(S_OPENRTF, S_BADRTF, 0, 0);
         filename[0] = 0;
@@ -5319,6 +5356,14 @@ static char rtfname[22];
 static unsigned char rtf_al;                    /* 26f-U : the paragraph's alignment code (an image's side) */
 #endif
 
+#ifdef CMDMODE
+static unsigned char *md_sw(unsigned char *o, unsigned char d)     /* Markdown : the stars that toggle the styles in d */
+{
+    if (d & BOLD) { *o++ = '*'; *o++ = '*'; }
+    if (d & ITALIC) *o++ = '*';
+    return o;
+}
+#endif
 static void rtf_body(void)
 {
     unsigned char *wbuf = outbuf + 400;          /* entree : 64 octets en fin de outbuf, sortie en debut */
@@ -5369,6 +5414,9 @@ static void rtf_body(void)
             if (c == IMG_C) { ns = 0xFD; continue; }
 #endif
             if (IS_MARK(c)) {
+#ifdef CMDMODE
+                if (rtf_txt == 2) { ns = STATE(c) & (BOLD | ITALIC); continue; }     /* Markdown : written at the next character */
+#endif
                 if (rtf_txt) continue;
                 ns = STATE(c);
                 if (ns == ws) continue;
@@ -5390,8 +5438,14 @@ static void rtf_body(void)
 #ifdef CMDMODE
                 rtf_al = 0;
 #endif
+#ifdef CMDMODE
+                if (rtf_txt == 2) { o = md_sw(o, ws); ws = 0; }            /* Markdown : the styles end with the line */
+#endif
                 o = w_str(o, rtf_txt ? "\n" : "\\par\\pard\n");
             } else if (c >= 128) {
+#ifdef CMDMODE
+                if (rtf_txt == 2 && ns != ws) { o = md_sw(o, ws ^ ns); ws = ns; }
+#endif
                 u = c - 128u < sizeof ucode / 2 ? ucode[c - 128] : '?';
                 if (!rtf_txt) {
                     o = w_str(o, "\\u");
@@ -5401,6 +5455,12 @@ static void rtf_body(void)
                 else if (u < 0x800) { *o++ = (unsigned char)(0xC0 | (u >> 6)); *o++ = (unsigned char)(0x80 | (u & 0x3F)); }
                 else { *o++ = (unsigned char)(0xE0 | (u >> 12)); *o++ = (unsigned char)(0x80 | ((u >> 6) & 0x3F)); *o++ = (unsigned char)(0x80 | (u & 0x3F)); }
             } else if (c >= 32) {
+#ifdef CMDMODE
+                if (rtf_txt == 2) {
+                    if (ns != ws) { o = md_sw(o, ws ^ ns); ws = ns; }
+                    if (c == '*' || c == '\\') *o++ = '\\';
+                }
+#endif
                 if (!rtf_txt && (c == '\\' || c == '{' || c == '}')) *o++ = '\\';
                 *o++ = c;
             }
@@ -5411,7 +5471,20 @@ static void rtf_body(void)
 }
 
 /* name : tampon stable (rtfname) ; un premier passage a blanc donne la taille. */
+#ifdef CMDMODE
+static unsigned char write_rtf2(char *name);
+static unsigned char write_rtf(char *name)      /* 26f-U : a Markdown document : as text, its styles as Markdown (Show markdown on : as they are) */
+{
+    unsigned char r;
+    if (doc_fmt == 3) { mb_raw(1, outbuf, 0x0302F0UL, 1); rtf_txt = outbuf[0] & 0x40 ? 1 : 2; }
+    r = write_rtf2(name);
+    if (doc_fmt == 3) rtf_txt = 0;
+    return r;
+}
+static unsigned char write_rtf2(char *name)
+#else
 static unsigned char write_rtf(char *name)
+#endif
 {
     rtf_dry = 1;
     rtf_tot = 0;
@@ -5903,11 +5976,11 @@ static void save_as(void)
     if (f && !reu_on) { message(S_SAVEAS, S_NEEDREU, 0, 0); return; }
     sd_on = sd_sel;
     op_ok = 0;
-    if (f == 1) rtf_write(filename);
+    doc_fmt = f;                                /* (26f-U : 3 Markdown : write_rtf reads it) */
+    if (f & 1) rtf_write(filename);
     else if (f == 2) txt_write(filename);
-    else { doc_fmt = 0; save_doc(); op_ok = !dirty; }
+    else { save_doc(); op_ok = !dirty; }
     if (op_ok) {
-        doc_fmt = f;
         if (f == 2 && lose) txt_strip();        /* a formazas a kepernyorol es a memoriabol is eltunik */
         shown_dirty = 255;                      /* a cim (az uj nev) azonnal frissul */
         draw_status();
@@ -5995,6 +6068,7 @@ static unsigned size_code(void)
 #pragma code-name (push, "OVERLAY8")
 #pragma rodata-name (push, "OVERLAY8")
 /* A fajlvalaszto kerete, cime es gombjai (csak elso rajzolaskor) : a 8. overlayben, hogy a 7. overlayben legyen hely. */
+static const char fext8[NFMT][4] = FEXT_INIT;
 static void pick_frame_(const char *title, unsigned char newbtn)
 {
     if (pk_first == 1) {                /* 2 : csak a gombsor (hely- vagy formatumvaltas) */
@@ -6008,9 +6082,8 @@ static void pick_frame_(const char *title, unsigned char newbtn)
         button_w(80, 7, 48, "C64U", sd_pk);
     }
     if (pk_btn && pk_save) {            /* formatum: PLM RTF TXT */
-        button_w(136, 7, 48, "PLM", pk_fm == 0);
-        button_w(192, 7, 48, "RTF", pk_fm == 1);
-        button_w(248, 7, 48, "TXT", pk_fm == 2);
+        unsigned char k;
+        for (k = 0; k < NFMT; ++k) button_w(136 + FMT_DX * k, 7, FMT_W, fext8[k], pk_fm == k);
     }
 }
 #pragma rodata-name (pop)
@@ -6110,7 +6183,7 @@ static void rq_bck_(void)                      /* melyik listabeli fajlnak van .
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY9")
 #pragma rodata-name (push, "OVERLAY9")
-static const char fext[3][4] = { "PLM", "RTF", "TXT" };
+static const char fext[NFMT][4] = FEXT_INIT;
 /* A belso betukodok 128..180 UTF-8 megfeleloje (ket bajt ; 0,0 : nincs ketbajtos) : az ekezetes fajlnevek mentesehez */
 static const unsigned char u8t[53][2] = {
     {195,160}, {195,162}, {195,164}, {195,167}, {195,169}, {195,168}, {195,170}, {195,171}, {195,174}, {195,175}, {195,180}, {195,182}, {195,185}, {195,187}, {195,188}, {195,128}, {195,130}, {195,135}, {195,137}, {195,136}, {195,138}, {195,139}, {195,142}, {195,143}, {195,148}, {195,153}, {195,155}, {195,156}, {197,147}, {197,146}, {194,171}, {194,187}, {194,176}, {0,0}, {195,166}, {195,184}, {195,165}, {195,134}, {195,152}, {195,133}, {195,161}, {195,129}, {195,173}, {195,141}, {195,179}, {195,147}, {195,186}, {195,154}, {197,145}, {197,144}, {197,177}, {197,176}, {195,150}
@@ -6131,7 +6204,7 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
     char *e, *buf = (char *)outbuf + 64;
     e = strrchr(buf, '.');                      /* a kiterjesztes a formatumot koveti : x.txt-bol RTF mentesnel x.rtf lesz (es uj nevkent ellenorizzuk) */
     if (save && e && e[1] && stricmp(e + 1, fext[pk_fm]))                 /* csak mentesnel : nyitaskor a fajl neve marad */
-        for (i = 0; i < 3; ++i) if (!stricmp(e + 1, fext[i])) { strcpy(e + 1, fext[pk_fm]); newname = 1; break; }
+        for (i = 0; i < NFMT; ++i) if (!stricmp(e + 1, fext[i])) { strcpy(e + 1, fext[pk_fm]); newname = 1; break; }
     if (newname) {
         e = strrchr(buf, '.');                  /* mindig van kiterjesztes : ha nincs, a formatumae */
         if ((!e || !e[1]) && strlen(buf) > 122) { message(title, S_SDLONG, 0, 0); return 0; }      /* a kiterjesztes mar nem fer a 127 bajtos nevbe */
@@ -6169,8 +6242,8 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
 
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-#pragma code-name (push, "OVERLAY6")
-#pragma rodata-name (push, "OVERLAY6")
+#pragma code-name (push, "OVERLAY9")
+#pragma rodata-name (push, "OVERLAY9")
 /* Nev, verzio, keszitok (tobb sor, mint a message()-ben). */
 static void about_(void)
 {
@@ -6387,7 +6460,7 @@ static unsigned char run_menu(unsigned char m)
 static unsigned char run_menu(unsigned char m) { ovl_load(10); return run_menu_(m); }
 #define menu_go(m) do_menu(m, run_menu(m))
 #endif
-static void about(void) { ovl_load(6); about_(); }
+static void about(void) { ovl_load(9); about_(); }
 #else
 #define run_menu run_menu_
 #endif
@@ -7807,8 +7880,8 @@ static void page_step(unsigned char down) { ovl_load(12); page_step_(down); }
 
 /* A gorgetosav csuszkaja lenyomva fekete (a kek temaban sotetkek, mert ott alapbol fekete). */
 #ifdef REU
-#pragma code-name (push, "OVERLAY8")
-#pragma rodata-name (push, "OVERLAY8")
+#pragma code-name (push, "OVERLAY11")
+#pragma rodata-name (push, "OVERLAY11")
 #endif
 static void sb_ink_(unsigned char pressed)
 {
@@ -7819,7 +7892,7 @@ static void sb_ink_(unsigned char pressed)
 #ifdef REU
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static void sb_ink(unsigned char pressed) { ovl_load(8); sb_ink_(pressed); }
+static void sb_ink(unsigned char pressed) { ovl_load(11); sb_ink_(pressed); }
 #else
 #define sb_ink sb_ink_
 #endif
@@ -7998,8 +8071,8 @@ static void disk_busy(unsigned char on)
 #endif
 
 #ifdef REU
-#pragma code-name (push, "OVERLAY8")
-#pragma rodata-name (push, "OVERLAY8")
+#pragma code-name (push, "OVERLAY11")
+#pragma rodata-name (push, "OVERLAY11")
 #endif
 static void sprites_init_(void)
 {
@@ -8019,7 +8092,7 @@ static void sprites_init_(void)
 #ifdef REU
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static void sprites_init(void) { ovl_load(8); sprites_init_(); }
+static void sprites_init(void) { ovl_load(11); sprites_init_(); }
 #else
 #define sprites_init sprites_init_
 #endif

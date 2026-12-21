@@ -59,6 +59,7 @@ run undofar undofar.py
 run keys keystest.py
 run ptrmenu ptrmenu.py 1 12
 run vmode vmodetest.py
+run switch switchtest.py
 run smooth smoothtest.py
 run smoothtbl smoothtest.py table
 run smoothimg smoothtest.py image

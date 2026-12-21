@@ -752,7 +752,7 @@ scroll_step:
 @abs:   lda v_u+1                       ; far : jump (redraw the view)
         bne @jmp
         lda v_u
-        cmp #RR
+:       cmp #RR                         ; (Soft scroll off, ? menu : 17 here, ss_rr - every move of a page, the knob, the wheel jumps)
         bcc @step
 @jmp:   mvw vp, vt
         jsr r0_ptr
@@ -832,6 +832,7 @@ scroll_step:
         jsr draw_yrange
         jmp r0_ptr
 SS_MIN  = 1                     ; rows a frame when following the cursor
+ss_rr = :- + 1
 ss_dn:  .byte 0
 ss_ld:  .byte 0
 ss_v:   .byte 1
