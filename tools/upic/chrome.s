@@ -1195,9 +1195,11 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
         lda md_on
         eor #1
         sta md_on
-@sv:    lda has_cls
+        lda #$75                        ; (the classic : the setting saved, an RTF / .md document's codes shown or its text back)
+        bne @s2
+@sv:    lda #13
+@s2:    ldx has_cls
         beq @x
-        lda #13
         ocall OV_FILE, file_cmd
         rts
 

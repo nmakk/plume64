@@ -10,7 +10,8 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - `?` menu, **Soft scroll**: on as before; off, a page, the scroller and the wheel jump at once, and the cursor's line steps move the whole line at once. Remembered in the config (it replaces the *Menu on/off* item, which was always on).
 - A fourth file format, **MD** (Markdown): `**bold**`, `*italic*`, `***both***`, `#` headings (bold), `\` escapes on opening; bold and italic written as Markdown on saving. *Save as* has an MD button.
 - Fix: *Save as* hung (the format buttons' names were read from an overlay another one had replaced).
-- `?` menu, **Show markdown**: a pure text mode (no bold, italic, colours or alignment); `.md` files open and save with their codes as plain text. Remembered.
+- `?` menu, **Show markdown**: the codes behind the formatting as plain text - an RTF document's RTF source, a Markdown document's Markdown - editable and saved as they are; off: the formatting back. Files open the same way while it is on. Remembered.
+- *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)
 - Started in a 60 Hz video mode (PAL-60, NTSC) the program shows a message instead of a flickering picture, and starts by itself once the machine is set to a 50 Hz mode. The picture needs the 312 lines of 50 Hz.

@@ -144,7 +144,8 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | **MD** | Markdown: `**bold**`, `*italic*`, `# heading` (as bold) | the text with its bold and italic as Markdown |
 
 - The format is recognised from the contents when a file is opened. *Save* keeps the format and place; *Save as* has PLM / RTF / TXT / MD buttons.
-- The `?` menu: **Soft scroll** (on at first start; off: page up / down, the scroller and the wheel jump at once) and **Show markdown** (off at first start; on: a pure text mode, the style keys and menus do nothing, and `.md` files open and save with their codes as text). Both are remembered.
+- The `?` menu: **Soft scroll** (on at first start; off: page up / down, the scroller and the wheel jump at once) and **Show markdown** (off at first start; on: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save; off: the formatting back; the style keys and menus do nothing while it is on). Both are remembered.
+- *Save as* MD from another format warns that colours, tables and pictures are lost, and can be cancelled.
 - In RTF a table is a real table and a formula is a Word field. A table made in another program is read with columns of equal width.
 - **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one.
 - Files come from the Ultimate's file system (SD, USB, Flash, FTP) or from disk drives 8 to 11. Recent files are in the *File* menu.

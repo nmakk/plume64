@@ -2139,7 +2139,12 @@ static void show_disk_error(void)
    fichier "find" s'il existe deja. Blocs libres inconnus (pas de disque) : 0xFFFF. */
 #ifdef RTF
 static unsigned char doc_fmt;                   /* format du document : 0 Plume (.plm), 1 RTF, 2 texte */
-static unsigned char rtxt, rtf_txt;             /* lecture / ecriture en texte seul (rtxt : load_rtf, rtf_txt : rtf_body) */
+static unsigned char rtxt, rtf_txt;
+#ifdef CMDMODE
+static unsigned char codes_room(void);
+static dpos rtf_ra, rl_mem;                     /* 26f-U, the codes view : rtf_put into the REU here ; load_rtf_a reads from the REU here */
+#endif
+             /* lecture / ecriture en texte seul (rtxt : load_rtf, rtf_txt : rtf_body) */
 static unsigned char sd_sel, fmt_sel, pk_btn, pk_save, pk_fm;   /* fichier : resultat du choix ; boutons du selecteur */
 /* Le code RTF vit dans l'overlay 1 (une banque de la cartouche) : ces points d'entree le chargent d'abord. */
 static void rtf_open(void);
@@ -3675,8 +3680,8 @@ static void load_named(void) { ovl_load(6); load_named_(); }
 #ifdef RTF
 /* Format du fichier "filename" (disque ou SD) d'apres son contenu : 0 Plume, 1 RTF, 2 texte */
 
-#pragma code-name (push, "OVERLAY6")
-#pragma rodata-name (push, "OVERLAY6")
+#pragma code-name (push, "OVERLAY15")
+#pragma rodata-name (push, "OVERLAY15")
 /* A fajl fajtaja a tartalmabol: 0 PLM, 1 RTF, 2 szoveg, 3 szovegkent nem megjelenitheto (bináris) fajl. */
 static unsigned char file_kind_(void)
 {
@@ -3701,7 +3706,7 @@ static unsigned char file_kind_(void)
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static unsigned char file_kind(void) { ovl_load(6); return file_kind_(); }
+static unsigned char file_kind(void) { ovl_load(15); return file_kind_(); }
 /* Charge "filename" (disque ou SD) dans le format que son contenu indique. */
 static void ftp_uncache(void);
 static void load_any(void)
@@ -5228,12 +5233,14 @@ static void ftp_uncache_(void)
 static void ftp_uncache(void) { unsigned char o = ovl_cur; ovl_load(14); ftp_uncache_(); if (o) ovl_load(o); }
 #pragma code-name (pop)
 #ifdef CMDMODE
-static void md_name(void)                       /* 26f-U : a text file named .md : Markdown (rtxt 2) ; Show markdown on (bit 6 at $2F0) : its codes (3) */
+/* 26f-U : a text file named .md : Markdown (rtxt 2). Show markdown on (bit 6 at $2F0) : an RTF (3) or a .md (4) as its codes, as text */
+static void md_name(void)
 {
     char *e = strrchr(sd_on ? SD_NAME : filename, '.');
-    if (rtxt != 1 || !e || ((e[1] ^ 'M') & 0x5F) || ((e[2] ^ 'D') & 0x5F) || e[3]) return;
+    unsigned char md = e && !((e[1] ^ 'M') & 0x5F) && !((e[2] ^ 'D') & 0x5F) && !e[3];
     mb_raw(1, outbuf, 0x0302F0UL, 1);
-    rtxt = outbuf[0] & 0x40 ? 3 : 2;
+    if (!rtxt) { if (outbuf[0] & 0x40) rtxt = 3; }
+    else if (rtxt == 1 && md) rtxt = outbuf[0] & 0x40 ? 4 : 2;
 }
 extern dpos md_len;                             /* (mdfix.s, in this overlay) */
 extern unsigned char md_fm;
@@ -5242,11 +5249,13 @@ void md_fix(void);
 static void load_rtf_a(void)
 {
     unsigned char ok;
-#ifdef CMDMODE
-    md_name();
-#endif
     rl_go = 0;
     rlim = suf_end;
+#ifdef CMDMODE
+    if (rl_mem) { rlim = rl_mem; spos = 0; blk_old = (unsigned)(SD_SIZE >> 8); }
+    else {
+    md_name();
+#endif
     if (!sd_on) scan_dir(filename);             /* la taille du fichier (en blocs) pour la barre de progression */
     disk_busy(1);
     ok = fo_r(filename);
@@ -5267,6 +5276,9 @@ static void load_rtf_a(void)
         spos = 0;
         blk_old = (unsigned)(SD_SIZE >> 8);
     }
+#ifdef CMDMODE
+    }
+#endif
     win_base = suf_len = lines_before = 0; lines_exact = 1; ix_reset();
     win_style = sc_ok = win_al_ok = doclen = 0;
     first_mark = 0xFFFFFFFFUL;
@@ -5304,7 +5316,7 @@ static void load_rtf_c(void)
         }
         suf_len = total;
         win_base = doclen = 0;
-        doc_fmt = rtxt == 1 ? 2 : rtxt ? 3 : 1;   /* (26f-U : 3 Markdown) garde le nom : F1 enregistre dans le meme format au meme endroit */
+        doc_fmt = rtxt == 1 ? 2 : rtxt == 3 || !rtxt ? 1 : 3;   /* (26f-U : 3 Markdown ; rtxt 3 the codes of an RTF, 4 of a .md) garde le nom : F1 enregistre dans le meme format au meme endroit */
     } else {
         message(S_OPENRTF, S_BADRTF, 0, 0);
         filename[0] = 0;
@@ -5325,7 +5337,11 @@ static dpos rtf_tot;                            /* essai a blanc : octets compte
 static unsigned char rtf_dry;
 static void rtf_put(unsigned n)                 /* (26f-U : resident, the table writer in OVERLAY16 uses it too) */
 {
-    if (rtf_dry) rtf_tot += n; else { fw(outbuf, n); pg_add(n); }
+    if (rtf_dry) rtf_tot += n;
+#ifdef CMDMODE
+    else if (rtf_ra) { reu_move(0, outbuf, rtf_ra, n); rtf_ra += n; }      /* (the codes view : into the REU) */
+#endif
+    else { fw(outbuf, n); pg_add(n); }
 }
 #ifdef CMDMODE
 static dpos tbl_rtf(dpos g);
@@ -5478,9 +5494,9 @@ static unsigned char write_rtf2(char *name);
 static unsigned char write_rtf(char *name)      /* 26f-U : a Markdown document : as text, its styles as Markdown (Show markdown on : as they are) */
 {
     unsigned char r;
-    if (doc_fmt == 3) { mb_raw(1, outbuf, 0x0302F0UL, 1); rtf_txt = outbuf[0] & 0x40 ? 1 : 2; }
+    if (doc_fmt & 1) { mb_raw(1, outbuf, 0x0302F0UL, 1); rtf_txt = outbuf[0] & 0x40 ? 1 : doc_fmt - 1; }
     r = write_rtf2(name);
-    if (doc_fmt == 3) rtf_txt = 0;
+    if (doc_fmt & 1) rtf_txt = 0;
     return r;
 }
 static unsigned char write_rtf2(char *name)
@@ -5508,6 +5524,20 @@ static unsigned char write_rtf(char *name)
     op_ok = 1;
     return 1;
 }
+#ifdef CMDMODE
+static void codes_body(unsigned char dry)       /* 26f-U, the codes view : the document as rtf_txt says, into the REU at rtf_ra (dry : its size) */
+{
+    if (dry) {
+        mb_raw(1, outbuf, 0x0302F0UL, 1);
+        rtxt = outbuf[0] & 0x40 ? doc_fmt + 2 : doc_fmt - 1;     /* read back : on, as text (3 / 4) ; off, RTF (0) / Markdown (2) */
+        rtf_txt = outbuf[0] & 0x40 ? doc_fmt - 1 : 1;            /* written : on, the codes ; off, the text */
+    }
+    rtf_dry = dry;
+    rtf_tot = 0;
+    rtf_body();
+    rtf_dry = 0;
+}
+#endif
 
 #pragma rodata-name (pop)
 #pragma code-name (pop)
@@ -5523,6 +5553,26 @@ static void rtf_open(void)
     load_rtf_c();
 }
 static void txt_open(void) { rtxt = 1; rtf_open(); rtxt = 0; }
+#ifdef CMDMODE
+static void codes_view(void)                    /* 26f-U : Show markdown switched : the codes of an RTF / Markdown document, or its text back */
+{
+    unsigned char s = sd_on, d = dirty;
+    if (!(doc_fmt & 1)) return;
+    ovl_load(6);
+    codes_body(1);
+    ovl_load(17);
+    if (!codes_room()) return;
+    ovl_load(6);
+    codes_body(0);
+    rtf_ra = rtf_txt = 0;
+    sd_on = 1;                                  /* (load_rtf_b reads the REU as with an SD file) */
+    rtf_open();
+    sd_on = s;
+    rl_mem = 0;
+    rtxt = 0;
+    dirty = d;
+}
+#endif
 static unsigned char rtf_write(char *name)
 {
     unsigned char r;
@@ -6232,6 +6282,9 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
         }
     }
     if (save && ex && !message(title, S_EXISTS, S_REPLACE, 1)) return 0;     /* felulirasi megerosites */
+#ifdef CMDMODE
+    if (save && pk_fm == 3 && doc_fmt != 3 && !message("Save as Markdown", "Colours, tables, pictures", "are lost. Save anyway?", 1)) return 0;
+#endif
     if (save && pk_fm == 2 && has_fmt()                                       /* szoveg: a formazas elvesz */
         && !message(S_SAVETXT, S_TXTLOSS, S_TXTASK, 1)) return 0;
     strncpy(filename, buf, 16);                 /* a dokumentum uj neve (lemezen 16 jegyu ; SD-n a cimsor a SD_NAME-bol rajzol) */
@@ -7606,8 +7659,8 @@ static void key_click(void)
 #ifdef REU
 /* CLR/HOME : debut de la ligne ; deja au debut : fin de la ligne. */
 #ifdef REU
-#pragma code-name (push, "OVERLAY8")
-#pragma rodata-name (push, "OVERLAY8")
+#pragma code-name (push, "OVERLAY15")
+#pragma rodata-name (push, "OVERLAY15")
 #endif
 static void home_end_(void)
 {
@@ -7620,7 +7673,7 @@ static void home_end_(void)
 #ifdef REU
 #pragma rodata-name (pop)
 #pragma code-name (pop)
-static void home_end(void) { ovl_load(8); home_end_(); }
+static void home_end(void) { ovl_load(15); home_end_(); }
 #else
 #define home_end home_end_
 #endif
@@ -8145,25 +8198,6 @@ static void st_open(const char *what)
     put_text(56, 19, "PlumE 26f-U", BOLD);
     put_text(56, 20, "file and printer services", 0);
 }
-static void cmd_import(void)
-{
-    dirty = cr.dirty;
-    win_base = cr.win_base;
-    suf_len = cr.suf_len;
-    doclen = cr.doclen > MAXDOC ? MAXDOC : cr.doclen;
-    if (doclen) mb_raw(1, text, MB_DOC, doclen);
-    cursor = cr.cursor > doclen ? doclen : cr.cursor;
-    anchor = NOSEL;
-    top = 0;
-    jr_len = cr.jr_len; jr_last = cr.jr_last; jb = cr.jb; rl = cr.rl; jr_lp = cr.jr_lp;
-    jr_n = cr.jr_n; redo_n = cr.redo_n; jr_ld = cr.jr_ld; jr_li = cr.jr_li;
-    jr_ok = cr.jr_ok; jr_lf = cr.jr_lf;
-    theme_no = cr.theme;
-    first_mark = 0;                             /* (legfeljebb : a stilus-kereses az elejerol indul) */
-    win_style = sc_ok = win_al_ok = 0;
-    lines_before = 0; lines_exact = 0; ix_reset();
-    layout_all();
-}
 #pragma code-name (push, "OVERLAY19")
 #pragma rodata-name (push, "OVERLAY19")
 static void cmd_export_(void)
@@ -8199,6 +8233,42 @@ static void cmd_export(void) { ovl_load(19); cmd_export_(); }
 static void ii_(unsigned char op);
 static void img_ins(void) { unsigned char r; ovl_load(19); ii_(9); r = choose(cr.title, 0); ovl_load(19); ii_(r); lp(2); }
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
+#pragma code-name (push, "OVERLAY17")
+#pragma rodata-name (push, "OVERLAY17")
+static unsigned char codes_room(void)           /* 26f-U, the codes view : room under the end part for the written size ; rl_mem, rtf_ra there */
+{
+    rl_mem = suf_end - suf_len - rtf_tot;
+    if (rl_mem < win_base + doclen + 8192UL) { rl_mem = 0; rtf_txt = rtxt = 0; message(S_OPENRTF, S_FULL, 0, 0); return 0; }
+    rtf_ra = rl_mem;
+    SD_SIZE = rtf_tot;
+    return 1;
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#pragma code-name (push, "OVERLAY17")
+#pragma rodata-name (push, "OVERLAY17")
+static void cmd_import_(void)
+{
+    dirty = cr.dirty;
+    win_base = cr.win_base;
+    suf_len = cr.suf_len;
+    doclen = cr.doclen > MAXDOC ? MAXDOC : cr.doclen;
+    if (doclen) mb_raw(1, text, MB_DOC, doclen);
+    cursor = cr.cursor > doclen ? doclen : cr.cursor;
+    anchor = NOSEL;
+    top = 0;
+    jr_len = cr.jr_len; jr_last = cr.jr_last; jb = cr.jb; rl = cr.rl; jr_lp = cr.jr_lp;
+    jr_n = cr.jr_n; redo_n = cr.redo_n; jr_ld = cr.jr_ld; jr_li = cr.jr_li;
+    jr_ok = cr.jr_ok; jr_lf = cr.jr_lf;
+    theme_no = cr.theme;
+    first_mark = 0;                             /* (legfeljebb : a stilus-kereses az elejerol indul) */
+    win_style = sc_ok = win_al_ok = 0;
+    lines_before = 0; lines_exact = 0; ix_reset();
+    layout_all();
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+static void cmd_import(void) { ovl_load(17); cmd_import_(); }      /* (26f-U : in OVERLAY17, the room for the codes view) */
 void cmd_run(void)
 {
     static dpos wb0, sl0;
@@ -8222,6 +8292,7 @@ void cmd_run(void)
     else if (cr.m == 0 && cr.item == 97) pos_io(1);     /* the picture position saved */
     else if (cr.m == 0 && cr.item == 98) { static const unsigned char ff[2] = { 0xFF, 0xFF }; mb_raw(0, (void *)ff, MB_A + 0x2F0, 2); pos_io(0); }   /* at start : the recent files and the picture position */
     else if (cr.item == 96) img_ins();
+    else if (cr.m == 7 && cr.item == 5) { pos_io(1); codes_view(); }        /* 26f-U : ? > Show markdown */
     else if (cr.m != 0 || cr.item != 98) { CMDMARK(8); do_menu(cr.m, cr.item); }    /* 98 : only the recent files for the Upic */
     /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
     if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))
