@@ -426,7 +426,7 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
         .word st_redo, st_nredo, 0, 0
         .byte 0
-        .word st_about, st_ab1, st_ab2, 0
+        .word st_about, st_ab1, st_ab2, st_ab3
         .byte 0
         .word st_edit, st_full, 0, 0
         .byte 0
@@ -512,6 +512,7 @@ st_po2:   .byte "If letters are broken, adjust position.", 0
 st_po3:   .byte "Saved automatically.", 0
 st_ab1:   .byte "PlumE 26f-U HU (Upic)", 0
 st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
+st_ab3:   .byte "(c) Norbert Makk - NST Software 2026", 0
 st_edit:  .byte "Edit", 0
 st_full:  .byte "Document full.", 0
 st_copy:  .byte "Copy", 0

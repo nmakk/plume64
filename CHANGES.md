@@ -16,6 +16,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Page up / down: exactly one page in every font (line by line, the window checked after each), also when the view was scrolled away from the cursor; the scroller's arrows page too.
 - Fixed: the Soft scroll `*` was always shown.
 - Fixed: in the blue theme the selection was the text's colour (now dark grey).
+- *About PlumE*: (c) Norbert Makk - NST Software 2026.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)
