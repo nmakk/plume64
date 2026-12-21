@@ -1224,7 +1224,9 @@ font_togg:                              ; A = 2 : Fixed width (26d font_fix : ev
         sta f2_fg
         sta anchor                      ; (26d set_small : anchor = NOSEL)
         sta anchor+1
-        jmp ft_rest
+        jsr ft_rest
+        ocall OV_DLG, tb_rewall         ; (26f-U : the tables' rows rewrapped for the new font)
+        rts
 ; the view redrawn from its first visible character (the scroller drag, a paste) : no stale rows
 repaint:
         jsr ft_mark

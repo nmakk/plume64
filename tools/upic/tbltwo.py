@@ -4,7 +4,7 @@ sys.path.insert(0, '.')
 import emu
 from emu import K
 path = '/tmp/tbltwo_doc.bin'
-open(path, 'wb').write(b'Hello.\r')
+with open(path, 'wb') as f_: f_.write(b'Hello.\r')
 emu.DOC0 = path
 e = emu.Emu(); L = emu.lbl; ram = e.mem.ram
 e.run_frames(100)

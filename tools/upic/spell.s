@@ -391,7 +391,8 @@ sp_dirs: .byte 0, "/Usb0/", 0, "/Usb1/", 0, "/Usb2/", 0, "/SD/", 0, "/Flash/", 0
 
         .include "uci.inc"
 sp_ok:  .byte 0                         ; the word list is in the REU
-sp_cb:  .res 136                        ; (a word's letters may be 2 bytes each)
+sp_cb   = NEWBUF                        ; (136 bytes : a word's letters may be 2 bytes each) 26f-U : the relayout's buffer,
+        .assert 136 <= 192, error, "sp_cb in NEWBUF"   ; free while a command goes to the Ultimate (not part of the overlay)
 sp_bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
 sp_n:   .byte 0
 sp_1st: .byte 0

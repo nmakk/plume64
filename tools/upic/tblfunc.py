@@ -33,9 +33,11 @@ def run(rows, T, again=False):
     check('the table whole', t.startswith(b'Above.\r' + B) and t.endswith(b'Below.\r') and all(l.count(C) == len(T) for l in t.split(b'\r') if l.startswith(C)))
     firsts = [b for a, b in zip(t.split(b'\r'), t.split(b'\r')[1:]) if a.startswith(B) and b.startswith(C)]
     res = lambda r, c: cells[(r, c)][1:].split(b' =')[0].decode('latin1') if cells[(r, c)].startswith(b'=') else None
-    for r in range(len(rows)):                  # the result whole on the row's first line
+    for r in range(len(rows)):                  # the result starts on the row's first line (26f-U : a long one wraps on)
         for c in range(len(T)):
-            if rows[r][c].startswith('='): check('', firsts[r].split(C)[c + 1].decode('latin1').strip() == '=' + res(r + 1, c), (firsts[r], cells[(r + 1, c)]))
+            if rows[r][c].startswith('='):
+                f = firsts[r].split(C)[c + 1].decode('latin1').strip()
+                check('', len(f) > 1 and ('=' + res(r + 1, c)).startswith(f), (firsts[r], cells[(r + 1, c)]))
     return res
 def check(name, ok, info=''):
     global fails
@@ -73,7 +75,7 @@ check('results used before their formula', (r(1, 0), r(1, 1), r(2, 1), r(3, 1), 
 r = run([['=SUM(ABOVE)', '=A3'], ['=A4*1', '=SUM(LEFT)'], ['=1/0', '=A3+1'], ['=SUM(ABOVE)', '=B3*0']], [38, 38])
 check('circles through a direction, errors passed on', [r(i, c) for i in (1, 2, 3, 4) for c in (0, 1)] == ['0', '?', '?', '?', '?', '?', '?', '?'], [r(i, c) for i in (1, 2, 3, 4) for c in (0, 1)])
 r = run([['1 250 000', '=A1', '=A1*1000', '=A1+0,55', '=C1']], [16, 12, 12, 12, 24])
-check('narrow columns : #', r(1, 1) == '1250000' and r(1, 2) == '#' and r(1, 4) == '?', [r(1, c) for c in range(1, 5)])
+check('narrow columns : the result whole (wrapped, no #)', [r(1, c) for c in range(1, 5)] == ['1250000', '1250000000', '1250000,55', '1250000000'], [r(1, c) for c in range(1, 5)])
 rnd = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
 t4 = lambda x: Fr(int(abs(x) * 10000), 10000) * (1 if x >= 0 else -1)
 def expr(d):

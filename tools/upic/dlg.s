@@ -575,3 +575,101 @@ dg_b:   .byte 0
 dg_fc:  .byte 0
 dg_btn: .byte 0
         .segment "CODE"
+
+; ---------------- 26f-U : after a font change : every table row laid out in the window rewrapped (the old font's
+; breaks : the cells too wide or too narrow) ; a row whose top is above the window : left (the cursor rewraps it there) ;
+; the cursor kept : moved by the rows before it, mapped by tbl_fix in its own row
+        .segment "OV_DLG"
+tb_rewall:
+        mvw rv_c, cursor
+        ldx #0
+        jsr tb_isc                      ; (line 0 inside a row : its top above, passed)
+        bne @rw
+        jmp @rb
+@rw:    cpx nlines
+        bcc :+
+        jmp @fin
+:       stx rv_l
+        jsr tb_isc
+        beq :+
+        jmp @rn
+:       lda LSL,x                       ; the row : its start, its end (the border under it)
+        sta rv_s
+        lda LSH,x
+        sta rv_s+1
+@e:     inx
+        jsr tb_isc
+        beq @e
+        lda LSL,x
+        sta rv_e
+        lda LSH,x
+        sta rv_e+1
+        mvw rv_d, doclen
+        lda rv_c                        ; the cursor in this row : it, else the row's first cell
+        cmp rv_s
+        lda rv_c+1
+        sbc rv_s+1
+        bcc @o
+        lda rv_c
+        cmp rv_e
+        lda rv_c+1
+        sbc rv_e+1
+        bcs @o
+        mvw cursor, rv_c
+        lda #1
+        sta rv_in
+        bne @fx
+@o:     lda rv_s
+        clc
+        adc #1
+        sta cursor
+        lda rv_s+1
+        adc #0
+        sta cursor+1
+        lda #0
+        sta rv_in
+@fx:    lda #0
+        sta tb_ins
+        ocall OV_FIX, tbl_fix
+        lda rv_in
+        beq :+
+        mvw rv_c, cursor                ; (its own row : where tbl_fix put it)
+        jmp @nr
+:       lda rv_s                        ; a row before the cursor : the cursor moved by its change
+        cmp rv_c
+        lda rv_s+1
+        sbc rv_c+1
+        bcs @nr
+        lda rv_c
+        clc
+        adc doclen
+        sta rv_c
+        lda rv_c+1
+        adc doclen+1
+        sta rv_c+1
+        lda rv_c
+        sec
+        sbc rv_d
+        sta rv_c
+        lda rv_c+1
+        sbc rv_d+1
+        sta rv_c+1
+@nr:    mvw r0, cursor                  ; past this row's border
+        jsr line_of
+@rb:    inx
+        cpx nlines
+        bcs @fin
+        jsr tb_isb
+        bne @rb
+        jmp @rw
+@rn:    ldx rv_l
+        inx
+        jmp @rw
+@fin:   mvw cursor, rv_c
+        jmp cursor_moved
+rv_c:   .word 0
+rv_s:   .word 0
+rv_e:   .word 0
+rv_d:   .word 0
+rv_l:   .byte 0
+rv_in:  .byte 0

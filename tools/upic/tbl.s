@@ -3005,6 +3005,9 @@ tf_wrapc:
         sta tf_e
         lda tf_ceh,x
         sta tf_e+1
+        ldx tf_r0                       ; 26f-U : the style at the row's start (bold : wider letters, as drawn)
+        lda LSTY,x
+        sta tf_st
         lda #0
         sta tf_j
         ldy tf_bi                       ; the first break : the start
@@ -3045,6 +3048,9 @@ tf_wrapc:
         bcc :+
         cmp #$C0
         bcc @q1
+:       jsr mk_dec                      ; (a marker : its style counts)
+        bcc :+
+        sta tf_st
 :       incw tf_i
         jmp @q
 @q1:    tax                             ; (mvw takes A)
@@ -3059,11 +3065,10 @@ tf_wrapc:
         jsr tf_get
         sta tf_ch
         jsr mk_dec
+        bcc :+
+        sta tf_st                       ; (26f-U : a marker : the style from here)
         bcs @nx
-        lda tf_ch
-        cmp #32
-        bcc @nx
-        ldx #0
+:       ldx tf_st                       ; (26f-U : was 0 : bold measured narrow, its end clipped ; A kept by mk_dec ; a control code : 0 wide)
         jsr cwidth
         sta tf_w
         lda tf_ch
@@ -3510,6 +3515,7 @@ tf_j:   .byte 0
 tf_x:   .word 0
 tf_w:   .byte 0
 tf_ch:  .byte 0
+tf_st:  .byte 0                         ; 26f-U : the style in force (cwidth : bold 1 wider)
 tf_s:   .word 0
 tf_e:   .word 0
 tf_i:   .word 0

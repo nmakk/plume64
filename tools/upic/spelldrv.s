@@ -97,6 +97,47 @@ sq_incur:
 @n:     clc
         rts
 
+; 26f-U : cell sq_col of line sq_L : a formula cell (its first piece, in the row's first content line, starts with '=') ?
+; -> sq_eq '=' or 0 (a formula's lines after the first : no spelling waves under them, shown or hidden)
+sq_fc:  ldx sq_L
+@u:     dex
+        cpx #$FF
+        beq @t
+        jsr tb_isc
+        beq @u
+@t:     inx
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        ldy sq_col
+        iny
+        sty sq_k
+@f:     jsr tget                        ; its (sq_col + 1)-th $BF
+        cmp #13
+        beq @no
+        incw r0
+        cmp #TB_CELL
+        bne @f
+        dec sq_k
+        bne @f
+@s:     jsr tget                        ; past the style markers : '=' ?
+        cmp #'='
+        beq @y
+        cmp #13
+        beq @no
+        cmp #$20
+        bcc @sk
+        cmp #$C0
+        bcc @no
+@sk:    incw r0
+        jmp @s
+@y:     sta sq_eq
+        rts
+@no:    lda #0
+        sta sq_eq
+        rts
+
 ; ---------------- line sq_L : its tokens ----------------
 sq_line:
         ldx sq_L
@@ -115,6 +156,8 @@ sq_line:
         sta sq_n
         sta sq_eq
         sta sq_pv
+        lda #$FF                        ; (26f-U : the cell's column, counted at each $BF)
+        sta sq_col
         lda sq_q                        ; the character before (a letter : a word cut by the line's end)
         ora sq_q+1
         beq @l
@@ -166,8 +209,8 @@ sq_line:
         lda sq_c
         cmp #TB_CELL
         bne :+
-        lda #0
-        sta sq_eq
+        inc sq_col
+        jsr sq_fc                       ; (26f-U : a formula cell, all its lines : not looked at)
 :       lda sq_c
         cmp #'='
         bne @pv
@@ -440,6 +483,8 @@ sq_c:   .byte 0
 sq_pv:  .byte 0
 sq_n:   .byte 0
 sq_eq:  .byte 0
+sq_col: .byte 0
+sq_k:   .byte 0
 sq_bad: .byte 0
 sq_cu:  .word 0
 sq_x:   .word 0

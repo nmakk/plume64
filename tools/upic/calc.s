@@ -1,7 +1,7 @@
 ; ======================================================================================
 ; 26f-U tables : the formulas (OV_CALC). A cell "=result =formula" : the formula is worked out again and its result
 ; written before it. Values : 56 bits, signed, 4 decimals (x 10000) : up to 3.6 million millions ; shown with 2 decimals
-; (none when whole). An error, a circle, too large : "?" ; too wide for its column : "#".
+; (none when whole). An error, a circle, too large : "?" ; too wide for its column : wrapped (26f-U, was "#").
 ; Formula : + - * / ( ) unary -, %, numbers, cell names A1 (column A..J, row 1..),
 ; ABS INT SIGN ( x ), ROUND MOD ( x ; y ), ^ (a whole number),
 ; SUM AVERAGE MIN MAX COUNT PRODUCT ( items ; items ) : an item = A1:B3, ABOVE, LEFT, RIGHT, BELOW or an expression.
@@ -1478,55 +1478,8 @@ fm_one: sta RB
         sta rb_n
         sta cc_err                      ; (not a number : cc_fit leaves it)
         rts
-; the result too wide for its column : "#"
-cc_fit: lda cc_err
-        bne @x
-        jsr @ms
-        bcc @x
-        lda #'#'
-        jmp fm_one
-@x:     rts
-@ms:    ldx cc_t0                       ; C = 1 : "=" RB wider than the column (4 w - 6)
-        lda cc_c
-        clc
-        adc #2
-        adc LSL,x
-        sta r0
-        lda LSH,x
-        adc #0
-        sta r0+1
-        jsr tget
-        sec
-        sbc #$20
-        cmp #64
-        bcc :+
-        clc
-        rts
-:       asl
-        asl
-        sbc #4                          ; (C = 0 : - 5, less than the sum + 1)
-        sta fi_w
-        ldx cb_pre                      ; (a marker before it : bold, perhaps)
-        beq :+
-        ldx #1
-:       lda #'='
-        jsr cwidth
-        sta fi_s
-        ldy #0
-@c:     sty fi_i
-        lda RB,y
-        jsr cwidth
-        clc
-        adc fi_s
-        sta fi_s
-        bcs @ov
-        ldy fi_i
-        iny
-        cpy rb_n
-        bne @c
-        lda fi_s
-        cmp fi_w
-@ov:    rts
+; 26f-U : no "#" any more : a result too wide for its column wraps (the row rewrap breaks a long word)
+cc_fit: rts
 
 ; "=" RB " =" put before CFB (NB2 + nb2_s : the cell's new text) ; C = 1 if it is not CCB
 cc_new: lda #CFO-3
@@ -1677,9 +1630,6 @@ md_v:   .byte 0
 ag_e:   .byte 0
 wd_s:   .byte 0
 wd_c:   .res 4
-fi_w:   .byte 0
-fi_s:   .byte 0
-fi_i:   .byte 0
 VAL:    .res VW
 VT:     .res VW
 MA:     .res VW
