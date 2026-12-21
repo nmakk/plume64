@@ -1178,7 +1178,7 @@ gm_sp:  .byte 0
 ; theme : paper, ink, selection ; inkc : CTRL+1..8 colours per theme (26d)
 th_paper: .byte C_WHITE, C_BLACK, C_BLUE, C_BLACK
 th_ink:   .byte C_BLACK, C_LGRN, C_LBLU, C_YEL
-th_sel:   .byte C_LGRY, C_DGRY, C_LBLU, C_DGRY
+th_sel:   .byte C_LGRY, C_DGRY, C_DGRY, C_DGRY
 th_act:   .byte C_LBLU, C_GREEN, C_LBLU, C_BRWN
 inkc:   .byte 0, 15,  2, 3, 4,  5,  6, 7
         .byte 11, 1, 10, 3, 4,  5, 14, 7

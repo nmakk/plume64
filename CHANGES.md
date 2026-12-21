@@ -15,6 +15,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Menus greyed by the document's format (Markdown: bold and italic only; text: nothing; PLM, RTF, new: everything); the style keys follow. Saving under another ending keeps it, as text.
 - Page up / down: exactly one page in every font (line by line, the window checked after each), also when the view was scrolled away from the cursor; the scroller's arrows page too.
 - Fixed: the Soft scroll `*` was always shown.
+- Fixed: in the blue theme the selection was the text's colour (now dark grey).
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)
