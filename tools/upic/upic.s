@@ -876,6 +876,7 @@ copyp:  ldy #0
         .segment "CODE"
 
         .segment "TIMING"
+sm_oc:  .word 0                         ; 26f-U : selmove (OV_ED) -> sm_rest (OV_MS) : the cursor before the move
 lines_left:
         io_on
         lda $D011

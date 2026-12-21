@@ -583,8 +583,9 @@ font_load:
         .segment "OV_UI"
         .include "uidraw.inc"
         .segment "CODE"
-; ---------------- software pointer (Amiga 2.0 style : black outline, red fill) ----------------
-PTRH    = 13
+; ---------------- software pointer (Amiga 2.0 style : red, black below, light grey above ; 26f-U : 11 x 11, 3 colours) ----------------
+PTRH    = 11
+PTRW    = 11
 PTR_LD  = 28                            ; the same with a text line drawn under it
 PTR_LN  = 6                             ; raster lines for taking it away, the view's move and drawing it again
 ; the view moved : the ring's first row, and at once the pointer (drawn in the same rows) back to its place on the screen
@@ -630,15 +631,20 @@ ptr_show2:
         jsr ptr_ld
         lda #0
         sta g_pc
-@col:   asl g_pq
+@col:   asl g_pq2                       ; (16 bits a row : q fill, k outline ; q and k : the light edge)
+        rol g_pq
         bcs @red
-        asl g_pk
+        asl g_pk2
+        rol g_pk
         bcs *+5
         jmp @next
         lda #C_BLACK
         bpl @put
-@red:   asl g_pk
+@red:   asl g_pk2
+        rol g_pk
         lda #C_RED
+        bcc @put
+        lda #C_LGRY
 @put:   sta g_pv
         lda g_px                        ; pixel x
         clc
@@ -700,7 +706,7 @@ ptr_show2:
         sta (g_p),y
 @next:  inc g_pc
         lda g_pc
-        cmp #8
+        cmp #PTRW
         beq *+5
         jmp @col
         inc g_pr
@@ -768,16 +774,27 @@ ptr_h:  lda g_pon
         sta g_pon
 @x:     rts
 
-; outline (k) and fill (r) bits, 8 pixels per row
-; a row of the pointer's shape (26f-U : its tables changed while the program works - calc.s cc_ptr)
+; outline (k) and fill (r) bits, 16 pixels per row (26f-U : the left byte, the right one ; k and r : the light grey)
+; a row of the pointer's shape (26f-U : its tables changed while the program works - calcdrv.s cc_ptr : the four loads)
 ptr_ld:
 pk_op:  lda ptr_k,x
         sta g_pk
+        lda ptr_k2,x
+        sta g_pk2
 pr_op:  lda ptr_r,x
         sta g_pq
+        lda ptr_r2,x
+        sta g_pq2
         rts
-ptr_k:  .byte %10000000, %11000000, %10100000, %10010000, %10001000, %10000100, %10000010, %10001111, %10101000, %11010100, %10010100, %00001010, %00001100
-ptr_r:  .byte %00000000, %00000000, %01000000, %01100000, %01110000, %01111000, %01111100, %01110000, %01010000, %00001000, %00001000, %00000100, %00000000
+        .assert pr_op - pk_op = 12 .and pr_op - ptr_ld = 12, error, "ptr_ld : cc_ptr's offsets"
+        .segment "CODEF"
+ptr_k:  .byte %01000000, %10110000, %01001100, %01000011, %00100000, %00100000, %00010001, %00010010, %00001001, %00001000, %00000000
+ptr_k2: .byte %00000000, %00000000, %00000000, %00000000, %11000000, %00000000, %00000000, %10000000, %01000000, %10100000, %01000000
+ptr_r:  .byte %11000000, %01110000, %00111100, %00111111, %00011111, %00011111, %00001111, %00001101, %00000100, %00000100, %00000000
+ptr_r2: .byte %00000000, %00000000, %00000000, %00000000, %11000000, %11000000, %00000000, %10000000, %11000000, %01100000, %00100000
+g_pk2:  .byte 0
+g_pq2:  .byte 0
+        .segment "CODE"
 
         .segment "CODED"
 ps_chk: lda m_x

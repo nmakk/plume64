@@ -334,6 +334,7 @@ tbh_cur:                                ; cur_geom on a content line : cur_cx, c
         bpl :-
         ldx cg_l
         rts
+        .segment "OV_ED"                ; (26f-U : its only caller is there : room in CODEF)
 ; a key in a cell : a character goes straight on (the row rewrapped after it), the others to OV_TBL ; C = 1 : done
 tbh_key:
         lda key
@@ -355,6 +356,7 @@ tbh_key:
 @s:     lda key
         ocall OV_TBL, tbl_key
         rts
+        .segment "CODEF"
 tbh_pos:                                ; pos_at on content line X : r0 (pa_l is the overlay's own : X goes as A)
         txa
         ocall OV_TBL, tbl_pos

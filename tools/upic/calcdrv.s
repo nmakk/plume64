@@ -17,9 +17,7 @@ ca_run: jsr cc_on
         lda ca_t0
         ocall OV_CALC, calc_tab
 cc_off: jsr ptr_hide
-        lda #<ptr_k
-        ldx #>ptr_k
-        ldy #<ptr_r
+        lda #0                          ; (the arrow)
         jsr cc_ptr
         lda cc_pw
         beq :+
@@ -28,18 +26,27 @@ cc_off: jsr ptr_hide
 cc_on:  lda g_pon                       ; (shown before : again after)
         sta cc_pw
         jsr ptr_hide
-        lda #<busy_k
-        ldx #>busy_k
-        ldy #<busy_r
+        lda #12                         ; (the little calculator : 8 wide, its right halves 0)
         jsr cc_ptr
         jmp ptr_show2                   ; (the calculator : even when a key hid the pointer)
-cc_ptr: sei                             ; the pointer's tables : A / X the outline, Y (+ X) the fill (four bytes at once)
-        sta pk_op+1
-        stx pk_op+2
-        sty pr_op+1
-        stx pr_op+2
+cc_ptr: sei                             ; the pointer's four loads in ptr_ld (26f-U) : A = 0 the arrow, 12 the calculator
+        sta cpm_k
+        ldx #11
+@c:     txa
+        clc
+        adc cpm_k
+        tay
+        lda cp_t,y
+        ldy cp_o,x
+        sta ptr_ld,y
+        dex
+        bpl @c
         cli
         rts
+cpm_k:   .byte 0
+cp_o:   .byte 0, 1, 2, 6, 7, 8, 12, 13, 14, 18, 19, 20                 ; (ptr_ld : lda abs,x / sta abs, four times)
+cp_t:   .byte $BD, <ptr_k, >ptr_k, $BD, <ptr_k2, >ptr_k2, $BD, <ptr_r, >ptr_r, $BD, <ptr_r2, >ptr_r2
+        .byte $BD, <busy_k, >busy_k, $A9, 0, $EA, $BD, <busy_r, >busy_r, $A9, 0, $EA      ; (lda #0 / nop : no right half)
 cc_pw:  .byte 0
 ; Z = 1 : line X is a table line (X kept)
 ca_tl:  jsr tb_isc

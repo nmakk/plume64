@@ -22,6 +22,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Fixed: opening the File menu overwrote the table calculator's working data (the File list's buffer overlapped the end of that code) : a likely cause of the freezes in tables ; the build now stops if an overlay grows into its buffer.
 - Fixed: two tables inserted one right after the other merged into one ; an empty line now stays between them.
 - Fixed: tables : bold text measured too narrow (its end cut off unseen) ; after a font change every table row on the screen is rewrapped ; a result too wide for its column wraps (no more "#") ; no spelling marks under formulas.
+- New: an Amiga-style 3-colour mouse pointer (red, black below, light grey above ; 11 x 11).
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)

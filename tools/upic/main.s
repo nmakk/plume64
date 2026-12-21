@@ -773,76 +773,8 @@ selmove:
         jmp @d
 @u:     lda #$FF
         jsr move_vertical
-@d:     mvw sm_nc, cursor
-        mvw sm_oa, anchor               ; (agl follows only a changed anchor : a far one stays, 26d)
-        lda anchor                      ; no selection : anchor = old cursor (+1 going back over a char)
-        and anchor+1
-        cmp #$FF
-        bne @a
-        mvw anchor, sm_oc
-        lda key
-        cmp #$9D
-        beq @ext
-        cmp #$91
-        bne @set
-@ext:   lda sm_oc
-        cmp doclen
-        lda sm_oc+1
-        sbc doclen+1
-        bcs @set
-        incw anchor
-        jmp @set
-@a:     lda sm_oc                       ; direction change : the start character stays selected
-        cmp anchor
-        lda sm_oc+1
-        sbc anchor+1
-        bcc @b
-        lda sm_nc
-        cmp anchor
-        lda sm_nc+1
-        sbc anchor+1
-        bcs @set
-        lda anchor
-        cmp doclen
-        lda anchor+1
-        sbc doclen+1
-        bcs @set
-        incw anchor
-        jmp @set
-@b:     lda sm_nc
-        cmp anchor
-        lda sm_nc+1
-        sbc anchor+1
-        bcc @set
-        decw anchor
-@set:   lda anchor
-        cmp sm_oa
-        bne @ag
-        lda anchor+1
-        cmp sm_oa+1
-        beq @sa
-@ag:    ld24 win_base                   ; the anchor's global place (the clipboard and the slides use it)
-        lda anchor
-        ldy anchor+1
-        jsr add24w
-        st24 agl
-@sa:    ocall OV_TBL, tbl_sclk           ; (26f-U : a selection in a table cell stays in it)
-        mvw r0, sm_oc                   ; only the lines between the old and the new cursor change
-        jsr line_of                     ; (the anchor moves only when the cursor crosses it)
-        stx sl_a
-        stx sl_b
-        mvw r0, cursor
-        jsr line_of
-        cpx sl_a
-        bcs @n1
-        stx sl_a
-@n1:    cpx sl_b
-        bcc @n2
-        stx sl_b
-@n2:    jmp redraw_sel
-sm_oc:  .word 0
-sm_nc:  .word 0
-sm_oa:  .word 0
+@d:     ocall OV_MS, sm_rest            ; (26f-U : the rest in OV_MS : room in OV_ED)
+        rts
 
 ; ---------------- editing (26d) ----------------
         .segment "CODE"
