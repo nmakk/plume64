@@ -60,6 +60,11 @@ run keys keystest.py
 run ptrmenu ptrmenu.py 1 12
 run vmode vmodetest.py
 run switch switchtest.py
+run page0t pagetest.py 0 1
+run page1s pagetest.py 1 0
+run page2t pagetest.py 2 1
+run page3s pagetest.py 3 0
+run pagescr pagetest.py 0 0 scr
 run smooth smoothtest.py
 run smoothtbl smoothtest.py table
 run smoothimg smoothtest.py image

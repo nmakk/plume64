@@ -1481,7 +1481,7 @@ s_m3:   .byte "Style", 0
 s_m4:   .byte "Color", 0
 s_m5:   .byte "Align", 0
 s_m6:   .byte "Print", 0
-s_m7:   .byte "?", 0
+s_m7:   .byte "Prefs", 0
 s_m8:   .byte "Table", 0
 s_plum: .byte "Plum", 0
 s_e:    .byte "E", 0

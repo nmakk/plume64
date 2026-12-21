@@ -130,7 +130,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 
 - The word at the cursor is left alone until the cursor leaves it.
 - Names (a capital letter inside a sentence), abbreviations in capitals, words with digits, web addresses and formulas are not marked.
-- **Edit > Add word** (`CTRL`+`W`) adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
+- **Edit > Learn word** (`CTRL`+`W`) adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
 - Your words are in `/Flash/config/plume-words.txt`, a text file with one word a line. You can edit it with PlumE; a word you delete is forgotten at the next start.
 - It is a word list, not a grammar checker: rare but correct words can be marked, and a wrong word that happens to be another word is not.
 
@@ -144,7 +144,9 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 | **MD** | Markdown: `**bold**`, `*italic*`, `# heading` (as bold) | the text with its bold and italic as Markdown |
 
 - The format is recognised from the contents when a file is opened. *Save* keeps the format and place; *Save as* has PLM / RTF / TXT / MD buttons.
-- The `?` menu: **Soft scroll** (on at first start; off: page up / down, the scroller and the wheel jump at once) and **Show markdown** (off at first start; on: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save; off: the formatting back; the style keys and menus do nothing while it is on). Both are remembered.
+- The **Prefs** menu: Key click, HUN / C64 keys, **Soft scroll** (on at first start; off: page up / down, the scroller and the wheel jump at once), Screen position, **Show plain text** (on: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save; off: the formatting back), Themes, Small font, Fixed width, Spelling, Overwrite. All of them are remembered.
+- The menus follow the document's format: PLM, RTF and a new document can use everything; Markdown only bold and italic (colours, underline, alignment, tables and pictures are greyed); a text file nothing (Show plain text stays on). A file with another ending is kept and treated as text.
+- A click above / below the scroller's knob or on its arrows moves exactly one page (one line stays as the bridge).
 - *Save as* MD from another format warns that colours, tables and pictures are lost, and can be cancelled.
 - In RTF a table is a real table and a formula is a Word field. A table made in another program is read with columns of equal width.
 - **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one.

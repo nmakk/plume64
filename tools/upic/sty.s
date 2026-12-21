@@ -8,9 +8,13 @@ ALBK    = MAXDOC-592            ; (align : the window starts this far before g ;
 .endscope
 ; A = 1 2 4 style toggle, 0 plain, $40|c colour c, $80 RVS on, $20 RVS off
 apply_style_a:
-        ldx md_on                       ; (Show markdown : pure text)
+        ldx d_cl                        ; (26f-U : Markdown : plain, bold, italic only ; plain text : none)
         beq :+
-        rts
+        cpx #2
+        beq as_r
+        cmp #3
+        bcc :+
+as_r:   rts
 :       sta as_bit
         lda #0
         sta as_off
@@ -410,7 +414,7 @@ put_q:  ldy #0
 ; ---------------- alignment (26d set_align, the paragraphs in the window) ----------------
 ; A = 0 left, 1 centre, 2 right, 3 justify
 set_align_a:
-        ldx md_on
+        ldx d_cl
         beq :+
         rts
 :       tax

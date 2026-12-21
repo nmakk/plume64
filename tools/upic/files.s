@@ -11,7 +11,12 @@ UMAX    = MAXDOC-512            ; the classic hands back at most this much windo
 
 ; A = menu * 16 + item (menu 0 file, 5 print)
 file_cmd:
-        tax
+        cmp #$0F                        ; (26f-U : Insert image : not in Markdown, plain text)
+        bne :+
+        ldx d_cl
+        beq :+
+        rts
+:       tax
         and #15
         sta fc_i
         txa
@@ -112,6 +117,18 @@ file_cmd:
         bcc :+
         ora #$80
 :       sta pos_t+1
+        lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
+        sta pos_t+2
+        lda hun_on
+        asl
+        ora snd_off
+        asl
+        ora overwrite
+        asl
+        asl
+        ora d_small
+        eor #$08                        ; (bit 3 : the key click on : 0 in an old record)
+        sta pos_t+3
         ldx #mb_put-mb_rows             ; record and text -> the mailbox ; the RAM under I/O -> bank 1 $D000
         jsr fc_dma
         jsr cur_hide
@@ -200,6 +217,7 @@ file_cmd:
         lda pos_t
         and #$3F
         sta p_first
+        jsr pf_read
         ocall OV_UI, pos_drv
 @pn:    lda #1                          ; the record -> the variables
         jsr fc_copy
@@ -216,6 +234,24 @@ file_cmd:
         sta DOCNAME,x
 @te:    lda #1                          ; (the keyboard light may change : saved / a new document)
         sta led_go
+        lda CRB+2                       ; 26f-U : the document's format (bits 4-5) -> what the menus allow
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        sta d_fmt
+        ldx #2
+        lda md_on
+        bne @cl
+        lda d_fmt
+        cmp #2
+        beq @cl
+        ldx #0
+        cmp #3
+        bne @cl
+        inx
+@cl:    stx d_cl
         lda CRB+2                       ; a new document : the journal, the view
         and #1
         bne @nw
@@ -274,7 +310,17 @@ file_cmd:
 @ui:    uidirty UI_STAT|UI_TITLE|UI_THUMB|UI_TOOLS
         jsr ptr_show
         jsr cur_show
-        lda sp_rst                      ; at start : Spelling on as it was left
+@tl:    lda pf_th                       ; 26f-U, at start : the theme and the fonts as they were left
+        beq @fn
+        dec pf_th
+        ocall OV_STY, theme_next
+        jmp @tl
+@fn:    lda pf_fn
+        beq @sr
+        ldx #0
+        stx pf_fn
+        ocall OV_STY, font_togg
+@sr:    lda sp_rst                      ; at start : Spelling on as it was left
         beq spl_x
         dec sp_rst
         lda #1                          ; (cannot be : saved as off, the message comes once)
@@ -887,7 +933,7 @@ fc_dma:
 @x:     rts
 mb_rows:
 mb_put: .byte $90
-        .word pos_t, $02F0, 2           ; (the picture position, Spelling on : the classic saves them with item 97)
+        .word pos_t, $02E0, 4           ; (the picture position, Spelling on, the Prefs : the classic saves them with item 97)
         .byte $90
         .word CRB, $0000, CR_LEN
         .byte $90
@@ -903,9 +949,39 @@ mb_dio: .byte $A0                       ; the classic's RAM under I/O kept, then
         .word $D000, $D000, $1000
         .byte 0
 mb_pos: .byte $91
-        .word pos_t, $02F0, 2
+        .word pos_t, $02E0, 4
         .byte 0
-pos_t:  .word 0
+pos_t:  .byte 0, 0, 0, 0
+pf_read:                                ; 26f-U, at start : the Prefs from plumeu.cfg
+        lda pos_t+3                     ; 26f-U : the Prefs ($FF : an old record)
+        cmp #$FF
+        beq pf_x
+        eor #$08
+        tax
+        and #3
+        sta pf_fn
+        txa
+        lsr
+        lsr
+        lsr
+        tax
+        and #1
+        sta snd_off
+        txa
+        lsr
+        tax
+        and #1
+        sta overwrite
+        txa
+        lsr
+        and #1
+        sta hun_on
+        lda pos_t+2
+        and #3
+        sta pf_th
+pf_x:   rts
+pf_th:  .byte 0                         ; (at start : the theme and the fonts as they were left)
+pf_fn:  .byte 0
 mb_get: .byte $91
         .word CRB, $0000, CR_LEN
         .byte 0

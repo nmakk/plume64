@@ -1186,17 +1186,32 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
         sta snd_off
         ocall OV_ED, key_click
 @x:     rts
-@h2:    cmp #3                          ; Soft scroll, Show markdown : on / off, kept in plumeu.cfg
+@h2:    cmp #3                          ; Soft scroll, Show plain text : on / off, kept in plumeu.cfg (as all the Prefs)
         bne @h5
         ss_toggle
         jmp @sv
 @h5:    cmp #5
-        bne @x
+        bne @h6
         lda md_on
         eor #1
         sta md_on
+        asl                             ; (the menus : plain text ; the classic tells the format after)
+        sta d_cl
         lda #$75                        ; (the classic : the setting saved, an RTF / .md document's codes shown or its text back)
         bne @s2
+@h6:    cmp #9                          ; 26f-U : Spelling (saves itself)
+        bne @h7
+        lda #13
+        ocall OV_FILE, spl_cmd
+        rts
+@h7:    bcs @ow
+        ocall OV_STY, style_cmd         ; Themes, Small font, Fixed width (6-8 there too)
+        jmp @sv
+@ow:    lda #$FB                        ; Overwrite : as SHIFT+DEL
+        sta key
+        lda #0
+        sta key_m
+        ocall OV_ED, handle_pet
 @sv:    lda #13
 @s2:    ldx has_cls
         beq @x

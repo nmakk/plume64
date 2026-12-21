@@ -28,9 +28,9 @@ def press(k, *mods, n=3):
 def style(item):                                        # the menu command : Small font 7, Fixed width 8
     rcall(L['cur_hide']); rcall(L['ovl_use'], 4); rcall(L['style_cmd'], item); rcall(L['ovl_use']); rest()
 def menu(item):                                         # the same with the keys : RUN/STOP, the Style menu, down to the item, RETURN
-    press('STOP'); press('RIGHT'); press('RIGHT')
-    for _ in range(9 - item): press('DOWN', 'LSHIFT')
-    frames(10); s = e.indices().copy(); snap('fix-menu%d' % ram[L['d_small']]); press('RET'); rest(); return s
+    press('STOP'); press('RIGHT', 'LSHIFT')                 # (26f-U : the Prefs menu, the last : 11 items)
+    for _ in range(11 - item): press('DOWN', 'LSHIFT')
+    frames(10); global MX0, MX1; MX0 = w('mn_x') + 24; MX1 = MX0 + w('mn_w'); s = e.indices().copy(); snap('fix-menu%d' % ram[L['d_small']]); press('RET'); rest(); return s
 font = lambda: bytes(ram[F:F + FNG * 9])
 out = sys.argv[1] if len(sys.argv) > 1 else None
 def snap(n):
@@ -65,7 +65,7 @@ rest(); p0 = pic(); fr = font(); check('start : the plain small font', fr == wan
 s1 = menu(8); check('menu : Fixed width on', ram[L['d_small']] == 3, ram[L['d_small']]); check('small, fixed : the font', font() == want[3])
 snap('fix-small'); places('small, fixed')
 s2 = menu(8); check('menu : off again', ram[L['d_small']] == 1)
-dy, dx = (s1 != s2)[13:102, MX0:MX1].nonzero()     # (inside the open Style menu : the same picture but for the '*')
+dy, dx = (s1 != s2)[13:121, MX0:MX1].nonzero()     # (inside the open Prefs menu : the same picture but for the '*')
 check("   the menu the same but for the '*'", 0 < len(dx) < 40 and max(dx) - min(dx) < 8 and max(dy) - min(dy) < 8, (len(dx), min(dx, default=0), max(dx, default=0), min(dy, default=0), max(dy, default=0)))
 for _ in range(60): press('DOWN', 'LSHIFT', n=2)
 rest(); press('HOME', 'LSHIFT'); rest(); check('   the font and the picture as at the start', font() == want[1])

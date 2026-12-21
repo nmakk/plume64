@@ -64,7 +64,7 @@ def insert():                                     # Edit > Insert image... (the 
     e.run_frames(2)
     e.press([K['STOP']]); e.run_frames(4)
     e.press([K['RIGHT']]); e.run_frames(2)
-    for _ in range(12):
+    for _ in range(11):                                 # (26f-U : Insert image, Edit item 11)
         e.press([K['DOWN']]); e.run_frames(2)
     e.press([K['RET']]); e.run_frames(120)
 fails = 0

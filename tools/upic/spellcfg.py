@@ -15,8 +15,8 @@ def start(cfg, files=None):
     def step(orig=e.step):
         if m.pc != 0x100: return orig()
         r = e.reu; i = r[0x30001]; u.items.append(i)
-        if i == 98: r[0x302F0:0x302F2] = u.cfg or b'\xff\xff'
-        if i == 97: u.cfg = bytes(r[0x302F0:0x302F2]); u.saves += 1
+        if i == 98: r[0x302E0:0x302E4] = u.cfg or b'\xff\xff\xff\xff'
+        if i == 97: u.cfg = bytes(r[0x302E0:0x302E4]); u.saves += 1
         r[0x30002] = 0
         m.pc = (m.memory[m.sp + 0x101] | m.memory[m.sp + 0x102] << 8) + 1; m.sp = (m.sp + 2) & 255; ram[1] = 0x35
     e.step = step; ram[L['has_cls']] = 1
@@ -28,12 +28,12 @@ def call(u, n, a):                                      # a command of OV_FILE c
 OVF = 9                                                # (ovl.s OV_FILE)
 u = start(None); v = u.v; pos = bytes([v('p_first'), v('p_ph')])
 check('no file : off, the default position, nothing saved', v('sp_on') == 0 and u.saves == 0 and u.items == [98], (v('sp_on'), u.items))
-u.menu(2); u.e.run_frames(60); check('switched on : saved', v('sp_on') > 0 and u.cfg == bytes([pos[0], pos[1] | 0x80]), (v('sp_on'), u.cfg))
+u.menu(2); u.e.run_frames(60); check('switched on : saved', v('sp_on') > 0 and u.cfg[:2] == bytes([pos[0], pos[1] | 0x80]), (v('sp_on'), u.cfg))
 on = u.cfg; w = start(on); check('the next start : on, the same position, not saved again', w.v('sp_on') > 0 and w.saves == 0 and bytes([w.v('p_first'), w.v('p_ph')]) == pos, (w.v('sp_on'), w.saves))
 w.e.press([K['CTRL'], K['F1']]); w.e.run_frames(200); check('the position moved : saved, Spelling still on in it', w.saves == 1 and w.cfg[0] != pos[0] and w.cfg[1] == pos[1] | 0x80, w.cfg)
 w.menu(2); w.e.run_frames(60); check('switched off : saved', w.v('sp_on') == 0 and w.cfg[1] == pos[1], w.cfg)
 u = start(w.cfg); check('the next start : off, the moved position', u.v('sp_on') == 0 and u.v('p_first') == w.cfg[0] and u.saves == 0)
 u = start(bytes([26, 6])); check('a file from the first builds', u.v('sp_on') == 0 and (u.v('p_first'), u.v('p_ph')) == (26, 6))
 u = start(on, {}); check('on, but no word list : a message', u.v('ovl_cur') == 7 and u.v('sp_on') == 0)
-u.e.press([K['RET']]); u.e.run_frames(60); check('then saved as off : the message comes once', u.cfg == pos and u.saves == 1, (u.cfg, u.saves))
+u.e.press([K['RET']]); u.e.run_frames(60); check('then saved as off : the message comes once', u.cfg[:2] == pos and u.saves == 1, (u.cfg, u.saves))
 print('failures:', fails); sys.exit(fails > 0)

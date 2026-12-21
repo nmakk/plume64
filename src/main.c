@@ -2141,6 +2141,7 @@ static void show_disk_error(void)
 static unsigned char doc_fmt;                   /* format du document : 0 Plume (.plm), 1 RTF, 2 texte */
 static unsigned char rtxt, rtf_txt;
 #ifdef CMDMODE
+static unsigned char pf_last[4];               /* 26f-U : the Prefs record as plumeu.cfg holds it */
 static unsigned char codes_room(void);
 static dpos rtf_ra, rl_mem;                     /* 26f-U, the codes view : rtf_put into the REU here ; load_rtf_a reads from the REU here */
 #endif
@@ -5238,7 +5239,7 @@ static void md_name(void)
 {
     char *e = strrchr(sd_on ? SD_NAME : filename, '.');
     unsigned char md = e && !((e[1] ^ 'M') & 0x5F) && !((e[2] ^ 'D') & 0x5F) && !e[3];
-    mb_raw(1, outbuf, 0x0302F0UL, 1);
+    mb_raw(1, outbuf, 0x0302E0UL, 1);
     if (!rtxt) { if (outbuf[0] & 0x40) rtxt = 3; }
     else if (rtxt == 1 && md) rtxt = outbuf[0] & 0x40 ? 4 : 2;
 }
@@ -5494,7 +5495,7 @@ static unsigned char write_rtf2(char *name);
 static unsigned char write_rtf(char *name)      /* 26f-U : a Markdown document : as text, its styles as Markdown (Show markdown on : as they are) */
 {
     unsigned char r;
-    if (doc_fmt & 1) { mb_raw(1, outbuf, 0x0302F0UL, 1); rtf_txt = outbuf[0] & 0x40 ? 1 : doc_fmt - 1; }
+    if (doc_fmt & 1) { mb_raw(1, outbuf, 0x0302E0UL, 1); rtf_txt = outbuf[0] & 0x40 ? 1 : doc_fmt - 1; }
     r = write_rtf2(name);
     if (doc_fmt & 1) rtf_txt = 0;
     return r;
@@ -5528,7 +5529,7 @@ static unsigned char write_rtf(char *name)
 static void codes_body(unsigned char dry)       /* 26f-U, the codes view : the document as rtf_txt says, into the REU at rtf_ra (dry : its size) */
 {
     if (dry) {
-        mb_raw(1, outbuf, 0x0302F0UL, 1);
+        mb_raw(1, outbuf, 0x0302E0UL, 1);
         rtxt = outbuf[0] & 0x40 ? doc_fmt + 2 : doc_fmt - 1;     /* read back : on, as text (3 / 4) ; off, RTF (0) / Markdown (2) */
         rtf_txt = outbuf[0] & 0x40 ? doc_fmt - 1 : 1;            /* written : on, the codes ; off, the text */
     }
@@ -5560,7 +5561,7 @@ static void codes_view(void)                    /* 26f-U : Show markdown switche
     if (!(doc_fmt & 1)) return;
     ovl_load(6);
     codes_body(1);
-    ovl_load(17);
+    ovl_load(9);
     if (!codes_room()) return;
     ovl_load(6);
     codes_body(0);
@@ -6255,6 +6256,9 @@ static unsigned char file_commit_(const char *title, unsigned char save, unsigne
     unsigned char i, c, ex = 1;
     char *e, *buf = (char *)outbuf + 64;
     e = strrchr(buf, '.');                      /* a kiterjesztes a formatumot koveti : x.txt-bol RTF mentesnel x.rtf lesz (es uj nevkent ellenorizzuk) */
+#ifdef CMDMODE
+    if (save && e && e[1]) { for (i = 0; i < NFMT && stricmp(e + 1, fext[i]); ++i) ; if (i == NFMT) pk_fm = 2; }    /* 26f-U : another ending : kept, as text */
+#endif
     if (save && e && e[1] && stricmp(e + 1, fext[pk_fm]))                 /* csak mentesnel : nyitaskor a fajl neve marad */
         for (i = 0; i < NFMT; ++i) if (!stricmp(e + 1, fext[i])) { strcpy(e + 1, fext[pk_fm]); newname = 1; break; }
     if (newname) {
@@ -7127,11 +7131,12 @@ static void pos_io_(unsigned char save)
 {
     rc_enter();
     strcpy(SD_NAME, pu_nm);
-    SD_REU = 0x0302F0UL;                        /* (MB_A + $2F0, a fizikai cim) */
-    SD_RLEN = 2;
+    SD_REU = 0x0302E0UL;                        /* (MB_A + $2E0, a fizikai cim) */
+    SD_RLEN = 4;                                /* (26f-U : the picture position, the Prefs ; an old file : 2) */
     if (save) { if (!sd_open(0x0A)) { sd_savereu(); sd_close(); } }
-    else if (!sd_open(1)) { if (!sd_size() && SD_SIZE == 2) sd_loadreu(); sd_close(); }
+    else if (!sd_open(1)) { if (!sd_size() && (SD_SIZE == 2 || SD_SIZE == 4)) { SD_RLEN = (unsigned)SD_SIZE; sd_loadreu(); } sd_close(); }
     rc_leave();
+    mb_raw(1, pf_last, 0x0302E0UL, 4);         /* (what the file holds now : saved again when the Upic's differs) */
 }
 #endif
 static unsigned char rc_op_(unsigned char op)
@@ -8211,7 +8216,7 @@ static void cmd_export_(void)
         doclen = cr.umax;
         if (cursor > doclen) cursor = doclen;
     }
-    cr.flags = cmd_new | 2;
+    cr.flags = cmd_new | 2 | doc_fmt << 4;      /* (26f-U : the format, for the Upic's menus) */
     cr.dirty = dirty;
     cr.win_base = win_base;
     cr.suf_len = suf_len;
@@ -8233,8 +8238,8 @@ static void cmd_export(void) { ovl_load(19); cmd_export_(); }
 static void ii_(unsigned char op);
 static void img_ins(void) { unsigned char r; ovl_load(19); ii_(9); r = choose(cr.title, 0); ovl_load(19); ii_(r); lp(2); }
 static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
-#pragma code-name (push, "OVERLAY17")
-#pragma rodata-name (push, "OVERLAY17")
+#pragma code-name (push, "OVERLAY9")
+#pragma rodata-name (push, "OVERLAY9")
 static unsigned char codes_room(void)           /* 26f-U, the codes view : room under the end part for the written size ; rl_mem, rtf_ra there */
 {
     rl_mem = suf_end - suf_len - rtf_tot;
@@ -8288,11 +8293,12 @@ void cmd_run(void)
    
     wb0 = win_base; sl0 = suf_len; dl0 = doclen;
     op_ok = 0;
+    if (cr.item < 97) { mb_raw(1, outbuf, 0x0302E0UL, 4); if (memcmp(outbuf, pf_last, 4)) pos_io(1); }    /* 26f-U : a Prefs change (keys too) saved */
     if (cr.m == 0 && cr.item == 0) new_doc();   /* (a Upic mar megkerdezte, ha volt mentetlen valtozas) */
     else if (cr.m == 0 && cr.item == 97) pos_io(1);     /* the picture position saved */
-    else if (cr.m == 0 && cr.item == 98) { static const unsigned char ff[2] = { 0xFF, 0xFF }; mb_raw(0, (void *)ff, MB_A + 0x2F0, 2); pos_io(0); }   /* at start : the recent files and the picture position */
+    else if (cr.m == 0 && cr.item == 98) { static const unsigned char ff[4] = { 0xFF, 0xFF, 0xFF, 0xFF }; mb_raw(0, (void *)ff, MB_A + 0x2E0, 4); pos_io(0); }   /* at start : the recent files and the picture position */
     else if (cr.item == 96) img_ins();
-    else if (cr.m == 7 && cr.item == 5) { pos_io(1); codes_view(); }        /* 26f-U : ? > Show markdown */
+    else if (cr.m == 7 && cr.item == 5) { pos_io(1); codes_view(); }        /* 26f-U : Prefs > Show plain text */
     else if (cr.m != 0 || cr.item != 98) { CMDMARK(8); do_menu(cr.m, cr.item); }    /* 98 : only the recent files for the Upic */
     /* a betoltes nem mindig a new_doc-on at megy : a dokumentum valtozasa, vagy sikeres megnyitas / ujratoltes */
     if (win_base != wb0 || suf_len != sl0 || doclen != dl0 || (op_ok && cr.m == 0 && (cr.item == 1 || cr.item == 2 || cr.item == 3 || cr.item >= 100)))

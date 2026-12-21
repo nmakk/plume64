@@ -599,41 +599,10 @@ ms_sbar:
         lda #4
         sta sb_wt
         jmp @pl
-@arr:   cmp #232                        ; arrows : one line
-        bcc @au
-        lda #1
-        bne @as
-@au:    lda #0
-@as:    sta sb_dn
-@al:    lda sb_dn                       ; held : the view one row a frame, as the cursor keys glide
-        beq @up
-        lda vp
-        clc
-        adc #1
-        sta vt
-        lda vp+1
-        adc #0
-        sta vt+1
-        jmp @c
-@up:    lda vp
-        ora vp+1
-        beq @c
-        lda vp
-        sec
-        sbc #1
-        sta vt
-        lda vp+1
-        sbc #0
-        sta vt+1
-@c:     jsr clamp_vt
-        jsr msp::cur_view
-        jsr need_slide
-        bcc @w
-        jsr d_maybe_slide_c
-@w:     jsr sb_ui                       ; the knob and the line number now and then (as the cursor glide)
-        jsr tick
-        lda m_btn
-        bne @al
+@arr:   cmp #232                        ; arrows : (26f-U) a page up / down, as a click beside the knob
+        lda #0
+        rol
+        jmp @pg
 @x:     rts
 ; every 16th frame : the knob and the line number (only what changed ; no font loads)
 sb_ui:  lda zr_frm
@@ -934,9 +903,26 @@ gotopos:
 page_step:
         sta ps_dn
         jsr clear_selection
-        lda #3
-        sta ps_part
-@part:  lda #(VISIBLE-1)/3
+        jsr cur_geom                    ; the cursor off the screen (the view scrolled away from it) : first to the view's
+        stx ps_i                        ; top line, so the page goes from what is seen
+        mvw r0, vt
+        jsr div10
+        sta ps_ni
+        lda ps_i
+        sec
+        sbc ps_ni
+        cmp #VISIBLE
+        bcc @in
+        lda #0
+        sta pa_x
+        sta pa_x+1
+        ldx ps_ni
+        jsr msp::pos_at
+        mvw cursor, r0
+@in:
+        lda #VISIBLE-1                  ; one line at a time (VISIBLE-1 lines, one stays as the bridge) : the window is checked
+        sta ps_part                     ; after each, so its end / start (any line length, font) never cuts the page short
+@part:  lda #1
         sta ps_n
         jsr cur_geom                    ; X = line, cur_cx
         stx ps_i
@@ -984,12 +970,16 @@ page_step:
         sta vt
         lda vt+1
         sbc v_t+1
-        sta vt+1
-        bcs @mv
-        lda #0
-        sta vt
-        sta vt+1
-@mv:    jsr clamp_vt
+        sta vt+1                        ; (below 0 : clamp_vt)
+@mv:    mvw ps_w, vt                    ; the view wanted ; what clamp_vt cuts at the window's end / start is moved after the slide
+        jsr clamp_vt
+        lda ps_w
+        sec
+        sbc vt
+        sta ps_w
+        lda ps_w+1
+        sbc vt+1
+        sta ps_w+1
         ldx ps_dn                       ; (not onto an image's empty line : up to the image, down past it)
         lda ps_sk,x
         ldx ps_ni
@@ -1000,6 +990,14 @@ page_step:
         jsr need_slide
         bcc @nx
         jsr d_maybe_slide_c
+        lda vt
+        clc
+        adc ps_w
+        sta vt
+        lda vt+1
+        adc ps_w+1
+        sta vt+1
+        jsr clamp_vt
 @nx:    dec ps_part
         beq *+5
         jmp @part
@@ -1010,6 +1008,7 @@ ps_part: .byte 0
 ps_n:   .byte 0
 ps_i:   .byte 0
 ps_ni:  .byte 0
+ps_w:   .word 0
         .segment "V24"
 gp_g:   .res 3
         .segment "CODE"

@@ -37,8 +37,51 @@ menu_run:
         jmp @again
 @go:    lda mn_ch
         bmi @x
-        jmp do_menu
+        sta mn_i
+        jsr mn_off                      ; (greyed : nothing)
+        bcs @x
+        lda mn_m                        ; the commands : OV_DLG (the room here) ; the menu and the recent files' count
+        sta mn_j
+        lda mn_rc
+        sta mn_j+1
+        lda mn_ch
+        ocall OV_DLG, do_menu
 @x:     rts
+
+; 26f-U : C = 1 : item mn_i of menu mn_m is not for this document (d_cl 1 Markdown : bold, italic only ; 2 plain text : no
+; formatting, no tables, no images ; Show plain text fixed on for a text file)
+mn_off:
+        lda d_cl
+        beq @no
+        ldx mn_m
+        cpx #M_COLOR
+        beq @yes
+        cpx #M_ALIGN
+        beq @yes
+        cpx #M_TABLE
+        beq @yes
+        ldy mn_i
+        cpx #M_EDIT
+        bne @s
+        cpy #11
+        beq @yes
+@no:    clc
+        rts
+@s:     cpx #M_STYLE
+        bne @p
+        cmp #2
+        beq @yes
+        cpy #3
+        rts
+@p:     cpx #M_HELP
+        bne @no
+        cpy #5
+        bne @no
+        lda d_fmt
+        cmp #2
+        bne @no
+@yes:   sec
+        rts
 
 ; ---------------- geometry, save, draw ----------------
 mn_open:
@@ -289,7 +332,7 @@ mt3:    .byte "Style", 0
 mt4:    .byte "Color", 0
 mt5:    .byte "Align", 0
 mt6:    .byte "Print", 0
-mt7:    .byte "?", 0
+mt7:    .byte "Prefs", 0
 mt8:    .byte "Table", 0
 
 ; item mn_i : background (white, or the theme colour when lit), mark, text, key name
@@ -332,7 +375,12 @@ mn_item:
         ora mn_i
         tax
         lda inkc,x
-@pn:    jsr pen
+@pn:    pha
+        jsr mn_off                      ; 26f-U : not for this document's format : grey
+        pla
+        bcc @pe
+        lda #C_MGRY
+@pe:    jsr pen
         lda #0
         sta g_st
         jsr mn_iy
@@ -682,7 +730,7 @@ mn_mark:
         bne @c
         lda mn_i
         cmp #4
-        bcs @s7
+        bcs @nn
         jsr has_selection
         bcc *+5
         jmp @n
@@ -700,15 +748,12 @@ mn_mark:
         and mn_bit-1,x
         bne @yy
         beq @nn
-@s7:    sbc #6                          ; (C = 1 : 7, 8 -> 1, 2 : Small font, Fixed width)
-        bcc @nn
-        and d_small
-        bne @yy
-        beq @nn
 @c:     cmp #M_COLOR
         bne @a
         jsr has_selection
-        bcs @n
+        bcc :+
+        jmp @n
+:
         lda style
         and #$40
         beq @c0
@@ -732,17 +777,22 @@ mn_mark:
         beq @y
         bne @n
 @e:     ldx mn_i
-        cmp #M_EDIT
-        bne @h
-        lda sp_on
-        cpx #13
+        cmp #M_HELP                     ; (26f-U : Prefs)
+        bne @n
+        lda d_small                     ; Small font, Fixed width : bits 0, 1
+        cpx #7
+        beq @f1
+        cpx #8
+        bne @h0
+        lsr
+@f1:    and #1
+        jmp @nz
+@h0:    lda sp_on
+        cpx #9
         beq @nz
         lda overwrite
-        cpx #11
+        cpx #10
         beq @nz
-        bne @n
-@h:     cmp #M_HELP
-        bne @n
         lda snd_off                     ; Key click : on when 0
         cpx #2
         beq @z
@@ -753,12 +803,16 @@ mn_mark:
         lda hun_on
         cpx #1
         beq @nz
-        lda md_on
-        cpx #5
+        cpx #5                          ; Show plain text : on, or a text file
+        bne @n
+        lda d_cl
+        cmp #2
+        beq @y
         bne @n
 @nz:    cmp #1                          ; (C = 1 : not 0)
         rts
-@z:     beq @y
+@z:     cmp #1                          ; (0 : on - the cpx above changed Z)
+        bcc @y
 @n:     clc
         rts
 @y:     sec
@@ -953,15 +1007,62 @@ mn_loop:
 @lj2:   jmp @l
 
 ; ---------------- the commands (26d do_menu) ----------------
-do_menu:
-        lda mn_m
+
+; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
+mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_table, ml_help
+MFBUF   = $CF00                         ; the File list with the recent files (OV_FILE builds it ; above this overlay)
+ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
+          .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
+          .byte "Delete forward", 0, "HOME", 0, "Line start / end", 0, "SHIFT+HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
+          .byte "Insert image...", 0, 0, "Learn word", 0, "CTRL+W", 0, $FF
+ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underline", 0, "F7", 0, "RVS on", 0, "CTRL+9", 0
+          .byte "RVS off", 0, "CTRL+0", 0, $FF
+ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
+          .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
+ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
+ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
+ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
+          .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
+ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Soft scroll", 0, 0, "Screen position...", 0, 0, "Show plain text", 0, 0
+          .byte "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, "Spelling", 0, 0, "Overwrite", 0, "SHIFT+DEL", 0, $FF
+s_mstar:  .byte "*", 0
+mn_m:   .byte 0
+mn_kb:  .byte 0
+mn_next: .byte 0
+mn_ch:  .byte 0
+mn_n:   .byte 0
+mn_rc:  .byte 0
+mn_i:   .byte 0
+mn_hv:  .byte 0
+mn_w:   .word 0
+mn_h:   .byte 0
+mn_x:   .word 0
+mn_t:   .word 0
+mn_l:   .word 0
+mn_c0:  .byte 0
+mn_c1:  .byte 0
+mn_c:   .byte 0
+mn_cmd: .byte 0
+mn_k:   .byte 0
+mn_km:  .byte 0
+mn_btn: .byte 0
+mn_dragged: .byte 0
+        .segment "CODE"
+
+        .segment "OV_DLG"
+; ---------------- the commands (26d do_menu ; 26f-U : here, the room in OV_MENU) ----------------
+do_menu:                                ; (26f-U, OV_DLG : A = the item, mn_j = the menu, mn_j+1 = the recent files' count)
+        pha
+        lda mn_j+1
+        sta dm_rc
+        lda mn_j
         asl
         tax
         lda mn_cmds,x
         sta mn_j
         lda mn_cmds+1,x
         sta mn_j+1
-        lda mn_ch
+        pla
         jmp (mn_j)
 mn_cmds: .word cm_file, cm_edit, cm_style, cm_color, cm_align, cm_print, cm_table, cm_help
 cm_print:
@@ -972,12 +1073,12 @@ cm_file:
         bcc cf_f
         sec
         sbc #2
-        cmp mn_rc
+        cmp dm_rc
         bcs @r
         adc #8
         bne cf_f
 @r:     sec
-        sbc mn_rc
+        sbc dm_rc
         clc
         adc #2
 cf_f:   ldx #CM_FILE
@@ -1016,17 +1117,20 @@ cm_edit:
         ldx #CM_FN
         cmp #7
         beq cm_go
-        ldx #CM_SPL                     ; (Spelling, Add word)
-        cmp #13
-        bcs cm_go
-        tax                             ; delete forward, line start / end, tab, overwrite, insert image : as keys
+        cmp #12                         ; Learn word (spl_cmd 14)
+        bne @k
+        lda #14
+        ldx #CM_SPL
+        bne cm_go
+@k:     tax                             ; delete forward, line start / end, tab, insert image : as keys
         lda ek_tab-8,x
         sta key
         lda #0
         sta key_m
         ldx #CM_KEY
         bne cm_go
-ek_tab: .byte $94, $13, $09, $FB, $F9
+ek_tab: .byte $94, $13, $09, $F9
+dm_rc:  .byte 0
 .macro cmrow name, n, target
 name = * - cm_tab
         .byte n
@@ -1044,43 +1148,6 @@ cm_tab:
         cmrow CM_FN, OV_FIND, find_next
         cmrow CM_SPL, OV_FILE, spl_cmd
         cmrow CM_KEY, OV_ED, handle_pet
-
-; ---------------- texts : item, key name (0-terminated), $FF at the end ----------------
-mn_lists: .word MFBUF, ml_edit, ml_style, ml_color, ml_align, ml_print, ml_table, ml_help
-MFBUF   = $CF00                         ; the File list with the recent files (OV_FILE builds it ; above this overlay)
-ml_edit:  .byte "Undo", 0, "RESTORE", 0, "Redo", 0, "SHIFT+RESTORE", 0, "Cut", 0, "F6", 0, "Copy", 0, "F2", 0
-          .byte "Paste", 0, "F4", 0, "Select all", 0, "CTRL+A", 0, "Find...", 0, "CTRL+F", 0, "Find next", 0, "F8", 0
-          .byte "Delete forward", 0, "HOME", 0, "Line start / end", 0, "SHIFT+HOME", 0, "Tab (4 spaces)", 0, "CTRL+I", 0
-          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Insert image...", 0, 0, "Spelling", 0, 0, "Add word", 0, "CTRL+W", 0, $FF
-ml_style: .byte "Plain", 0, 0, "Bold", 0, "F3", 0, "Italic", 0, "F5", 0, "Underline", 0, "F7", 0, "RVS on", 0, "CTRL+9", 0
-          .byte "RVS off", 0, "CTRL+0", 0, "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, $FF
-ml_color: .byte "Black", 0, "CTRL+1", 0, "White", 0, "CTRL+2", 0, "Red", 0, "CTRL+3", 0, "Cyan", 0, "CTRL+4", 0
-          .byte "Purple", 0, "CTRL+5", 0, "Green", 0, "CTRL+6", 0, "Blue", 0, "CTRL+7", 0, "Yellow", 0, "CTRL+8", 0, $FF
-ml_align: .byte "Left", 0, "C=+F1", 0, "Centre", 0, "C=+F3", 0, "Right", 0, "C=+F5", 0, "Justify", 0, "C=+F7", 0, $FF
-ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U: Eject page", 0, 0, $FF
-ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
-          .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
-ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Soft scroll", 0, 0, "Screen position...", 0, 0, "Show markdown", 0, 0, $FF
-s_mstar:  .byte "*", 0
-mn_m:   .byte 0
-mn_kb:  .byte 0
-mn_next: .byte 0
-mn_ch:  .byte 0
-mn_n:   .byte 0
-mn_rc:  .byte 0
-mn_i:   .byte 0
-mn_hv:  .byte 0
-mn_w:   .word 0
-mn_h:   .byte 0
-mn_x:   .word 0
-mn_t:   .word 0
-mn_l:   .word 0
-mn_c0:  .byte 0
-mn_c1:  .byte 0
-mn_c:   .byte 0
-mn_cmd: .byte 0
-mn_k:   .byte 0
-mn_km:  .byte 0
-mn_btn: .byte 0
-mn_dragged: .byte 0
-        .segment "CODE"
+        .segment "CODEG"
+d_cl:   .byte 0                         ; 26f-U : 0 every format, 1 Markdown (bold, italic), 2 plain text (Show plain text, a text file)
+d_fmt:  .byte 0                         ; the document's format : 0 PLM (new), 1 RTF, 2 text, 3 Markdown

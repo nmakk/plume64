@@ -49,7 +49,7 @@ def setdoc(d, fmt):
     wr('_win_base', 0, 4); wr('_suf_len', 0, 4); wr('_doclen', len(d), 2); mem[lbl['_text']:lbl['_text'] + len(d)] = list(d)
     mem[lbl['_doc_fmt']] = fmt
 def codes(on):
-    reu[0x0302F0] = 0x40 if on else 0
+    reu[0x0302E0] = 0x40 if on else 0
     call(lbl['_codes_view'])
 wr('_suf_end', 3 << 20, 4); mem[lbl['_reu_base']] = 0
 fails = 0

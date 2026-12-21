@@ -844,7 +844,10 @@ tu_l:   .byte 0
 ; ======================================================================================
         .segment "OV_TB2"
 tbl_cmd:
-        sta tb_it
+        ldx d_cl                        ; (26f-U : tables only in PLM, RTF, a new document)
+        beq :+
+        rts
+:       sta tb_it
         cmp #0
         bne :+
         jmp ti_ins

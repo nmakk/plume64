@@ -37,8 +37,8 @@ class U:
             a = int.from_bytes(c[2:6], 'little'); n = min(int.from_bytes(c[6:10], 'little'), len(s.open))
             s.e.reu[a:a + n] = s.open[:n]; s.d = b'$%6x BYTES LOADED TO REU $%6x' % (n, a)
         elif c[1] == 3: s.open = None
-    def menu(s, up=2):                                  # Edit's item 'up' from its end (1 Add word, 2 Spelling)
-        e = s.e; e.press([K['STOP']]); e.run_frames(4); e.press([K['RIGHT']]); e.run_frames(2); 
+    def menu(s, up=2):                                  # 2 : Prefs > Spelling (its 2nd item from the end) ; 1 : Edit > Learn word (its last)
+        e = s.e; e.press([K['STOP']]); e.run_frames(4); e.press([K['RIGHT']] if up == 1 else [K['LSHIFT'], K['RIGHT']]); e.run_frames(2); 
         for _ in range(up): e.press([K['LSHIFT'], K['DOWN']]); e.run_frames(2)
         s.pic = e.indices(); e.press([K['RET']]); e.run_frames(40)
     def v(s, n): return s.e.mem.ram[emu.lbl[n]]

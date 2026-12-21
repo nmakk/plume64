@@ -11,6 +11,10 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - A fourth file format, **MD** (Markdown): `**bold**`, `*italic*`, `***both***`, `#` headings (bold), `\` escapes on opening; bold and italic written as Markdown on saving. *Save as* has an MD button.
 - Fix: *Save as* hung (the format buttons' names were read from an overlay another one had replaced).
 - `?` menu, **Show markdown**: the codes behind the formatting as plain text - an RTF document's RTF source, a Markdown document's Markdown - editable and saved as they are; off: the formatting back. Files open the same way while it is on. Remembered.
+- The `?` menu is now **Prefs**, with Themes, Small font, Fixed width, Spelling and Overwrite moved into it; every Prefs setting is saved in the config (keyboard changes too). *Show markdown* is now *Show plain text*; *Add word* is *Learn word*.
+- Menus greyed by the document's format (Markdown: bold and italic only; text: nothing; PLM, RTF, new: everything); the style keys follow. Saving under another ending keeps it, as text.
+- Page up / down: exactly one page in every font (line by line, the window checked after each), also when the view was scrolled away from the cursor; the scroller's arrows page too.
+- Fixed: the Soft scroll `*` was always shown.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)
