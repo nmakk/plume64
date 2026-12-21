@@ -1188,10 +1188,8 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
 @x:     rts
 @h2:    cmp #3                          ; Soft scroll, Show markdown : on / off, kept in plumeu.cfg
         bne @h5
-        lda ss_rr
-        eor #RR^17
-        sta ss_rr
-        bne @sv
+        ss_toggle
+        jmp @sv
 @h5:    cmp #5
         bne @x
         lda md_on

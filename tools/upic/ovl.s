@@ -227,6 +227,17 @@ UI_STAT = 1
 UI_TITLE = 2
 UI_TOOLS = 4
 UI_THUMB = 8
+.macro ss_toggle                         ; Soft scroll on <-> off : the jump from 17 rows, the near step all at once (view2.s scroll_step)
+        lda ss_rr
+        eor #RR^17
+        sta ss_rr
+        lda ss_mn
+        eor #$A9^$A5
+        sta ss_mn
+        lda ss_mn+1
+        eor #SS_MIN^ss_d
+        sta ss_mn+1
+.endmacro
 .macro uidirty m
         lda ui_dirty
         ora #m

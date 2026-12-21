@@ -190,8 +190,9 @@ file_cmd:
 :       lda pos_t                       ; (bit 7 : Soft scroll off, bit 6 : Show markdown)
         asl
         bcc :+
-        ldx #17
-        stx ss_rr
+        pha
+        ss_toggle
+        pla
 :       asl
         lda #0
         rol

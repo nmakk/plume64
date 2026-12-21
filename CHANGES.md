@@ -7,8 +7,9 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 ## 0e. New in PlumE 26f-U (C64 Ultimate only)
 
 ### Soft scroll, Markdown (2026-12-21)
-- `?` menu, **Soft scroll**: on as before; off, a page, the scroller and the wheel jump at once. Remembered in the config (it replaces the *Menu on/off* item, which was always on).
+- `?` menu, **Soft scroll**: on as before; off, a page, the scroller and the wheel jump at once, and the cursor's line steps move the whole line at once. Remembered in the config (it replaces the *Menu on/off* item, which was always on).
 - A fourth file format, **MD** (Markdown): `**bold**`, `*italic*`, `***both***`, `#` headings (bold), `\` escapes on opening; bold and italic written as Markdown on saving. *Save as* has an MD button.
+- Fix: *Save as* hung (the format buttons' names were read from an overlay another one had replaced).
 - `?` menu, **Show markdown**: a pure text mode (no bold, italic, colours or alignment); `.md` files open and save with their codes as plain text. Remembered.
 
 ### Video mode, pointer (2026-12-20)

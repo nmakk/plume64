@@ -760,7 +760,7 @@ scroll_step:
 @step:  sta ss_d                        ; following the cursor / an arrow (d <= 16) : SS_MIN rows every frame, even ;
         cmp #17                         ; further (knob, page, wheel) : the eased glide of before (26e-U b7cda36)
         bcs @far
-        lda #SS_MIN                     ; (SS_MIN = 1 <= d)
+:       lda #SS_MIN                     ; (SS_MIN = 1 <= d ; Soft scroll off : lda ss_d, all of it at once - ss_mn)
         bne @s
 @far:   clc                             ; the wanted step (d + 3) / 4, at most 12 ; the speed follows it by 1 a frame
         adc #3
@@ -832,7 +832,8 @@ scroll_step:
         jsr draw_yrange
         jmp r0_ptr
 SS_MIN  = 1                     ; rows a frame when following the cursor
-ss_rr = :- + 1
+ss_rr = :-- + 1
+ss_mn = :-
 ss_dn:  .byte 0
 ss_ld:  .byte 0
 ss_v:   .byte 1

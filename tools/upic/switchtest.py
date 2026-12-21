@@ -42,9 +42,10 @@ def page_frames():                                      # Page down from the top
     return n, t
 check('at start : Soft scroll on, Show markdown off', ram[op] == RR and ram[L['md_on']] == 0, (ram[op], ram[L['md_on']]))
 n0, t0 = page_frames(); check('Soft scroll : a page glides', n0 > 4 and t0 > 100, (n0, t0))
-help_item(3); check('? > Soft scroll : off', ram[op] == 17, ram[op])
+mn = next(a for a in range(op, op + 60) if ram[a] == 0xA9 and ram[a + 1] == 1)       # lda #SS_MIN : the near step
+help_item(3); check('? > Soft scroll : off', ram[op] == 17 and ram[mn] == 0xA5 and ram[mn + 1] == L['ss_d'], (ram[op], ram[mn], ram[mn + 1]))
 n1, t1 = page_frames(); check('   a page at once (2 frames : started, drawn)', n1 <= 2 and n1 < n0 and t1 == t0, (n1, n0, t1, t0))
-help_item(3); check('? > Soft scroll again : on', ram[op] == RR, ram[op])
+help_item(3); check('? > Soft scroll again : on', ram[op] == RR and ram[mn] == 0xA9 and ram[mn + 1] == 1, ram[op])
 help_item(5); check('? > Show markdown : on', ram[L['md_on']] == 1)
 T = emu.const('TEXT'); before = bytes(ram[T:T + w('doclen')])
 e.run_until('loop'); ram[L['cursor']] = 5; ram[L['cursor'] + 1] = 0; frames(3)

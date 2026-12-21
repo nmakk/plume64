@@ -2366,6 +2366,7 @@ static unsigned char lp_isroot(void);
 #undef EDN
 #undef ED_ST
 #ifdef CMDMODE                                  /* 26f-U : a fourth format, Markdown */
+#define FMT_LB ((char *)outbuf + 476)          /* (the button's name : out of the overlay, button_w loads another) */
 #define NFMT 4
 #define FMT_DX 40
 #define FMT_W 32
@@ -2373,6 +2374,7 @@ static unsigned char lp_isroot(void);
 #define NFMT 3
 #define FMT_DX 56
 #define FMT_W 48
+#define FMT_LB ((char *)outbuf + 476)
 #endif
 #ifdef CMDMODE
 #define FEXT_INIT { "PLM", "RTF", "TXT", "MD" }
@@ -2384,7 +2386,7 @@ static unsigned char pk_xf(void);
 static void pk_btns(void)
 {
     unsigned char k;
-    for (k = 0; k < NFMT; ++k) button_w(136 + FMT_DX * k, 7, FMT_W, fext18[k], pk_fm == k);
+    for (k = 0; k < NFMT; ++k) { strcpy(FMT_LB, fext18[k]); button_w(136 + FMT_DX * k, 7, FMT_W, FMT_LB, pk_fm == k); }
 }
 static void pk_name(void)
 {
@@ -6083,7 +6085,7 @@ static void pick_frame_(const char *title, unsigned char newbtn)
     }
     if (pk_btn && pk_save) {            /* formatum: PLM RTF TXT */
         unsigned char k;
-        for (k = 0; k < NFMT; ++k) button_w(136 + FMT_DX * k, 7, FMT_W, fext8[k], pk_fm == k);
+        for (k = 0; k < NFMT; ++k) { strcpy(FMT_LB, fext8[k]); button_w(136 + FMT_DX * k, 7, FMT_W, FMT_LB, pk_fm == k); }
     }
 }
 #pragma rodata-name (pop)
