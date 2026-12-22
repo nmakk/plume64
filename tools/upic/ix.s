@@ -12,7 +12,7 @@ led_wh: .byte 0                 ;   the wheel sensitivity set
 .endscope
 IXP     = 320                           ; a piece of the document
 IXM     = 160                           ; kept back at its end (the lines must be whole in it)
-IXBUF   = $CE00                         ; the piece (above the overlay's code, not part of its image)
+IXBUF   = $D000 - IXP                   ; the piece (above the overlay's code, not part of its image ; 26f-U : was $CE00)
 IXREL   = (IXBUF - TEXT) & $FFFF        ; next_line works on TEXT + offset : the piece as an offset
 ; the V24 temporaries of the clipboard / undo overlays (never at the same time)
 XPOS    = cl_lo                         ; the running place
@@ -24,6 +24,7 @@ XG      = ug                            ; a place inside the piece
 
 pf_tmp: .byte 0
 ix_tick:
+        jsr pg_upd                      ; (26f-U : the page in the status bar)
         lda theme                       ; 26f-U : the Prefs a key changes (theme, fonts, HUN keys, key click, overwrite) :
         asl                             ; a snapshot ; changed : saved as the picture position (150 frames after)
         asl
@@ -96,7 +97,7 @@ ix_tick:
         ad24 c_cap
         sb24 u_cap
 @r2:    sb24 XBASE
-        ldx #3
+        ldx #4                          ; (26f-U : 16 bytes an entry : the page state too)
 @m8:    lsr a24+2
         ror a24+1
         ror a24
@@ -194,7 +195,12 @@ ixt_ng:    lda ix_rs                       ; start again (after a change)
         bne @go
         z24 XPOS
         z24 XLINE
+        lda #1                          ; (26f-U : page 1, empty)
+        sta XPC
         lda #0
+        sta XPC+1
+        sta XPF
+        sta XPF+1
         sta xa_st
         sta xa_pad
         sta xa_band
@@ -238,15 +244,17 @@ ixt_ng:    lda ix_rs                       ; start again (after a change)
         lda #1
         ldy #0
         jsr add24w
-@t1:    lda a24
+@t1:    mvw pg_tot, XPC                 ; (26f-U : the pages)
+        lda a24
         sta ix_tot
         lda a24+1
         sta ix_tot+1
         lda a24+2
         sta ix_tot+2
-        uidirty UI_STAT
         lda #0
         sta ix_go
+        jsr pg_upd                      ; (26f-U : the pages known now ; UI_STAT in it or here)
+        uidirty UI_STAT
         rts
 @more:  lda ix_n
         cmp ix_mx
@@ -314,7 +322,8 @@ ix_adv: ld24 XPOS
         bcs @ok
         jmp @e
 @ok:    lda xa_rec                      ; a checkpoint : ix_n < ix_max and g >= ix_n * 2048 (not between an image and
-        beq @nl                         ; its empty lines)
+        bne *+5                         ; its empty lines)
+        jmp @nl
         lda xa_pad
         ora xa_band
         bne @nl
@@ -357,9 +366,14 @@ ix_adv: ld24 XPOS
         sta xa_e+3
         lda xa_st
         sta xa_e+7
+        ldx #3                          ; 26f-U : the pages so far, the current page's fill
+@e2:    lda XPC,x
+        sta xa_e+8,x
+        dex
+        bpl @e2
         jsr ix_addr
         ldw r0, xa_e
-        ldw r2, 8
+        ldw r2, 16
         lda #$90
         jsr reu_move
         incw ix_n
@@ -400,6 +414,7 @@ ix_adv: ld24 XPOS
         sty xa_band
         ldy nl_bw
         sty xa_bw
+        jsr pg_acc                      ; (26f-U : on paper)
         lda xa_pad                      ; an empty line : no progress, a line all the same
         ldy nl_pad
         sty xa_pad
@@ -439,9 +454,14 @@ ix_get: lda ix_k
         pla
         sta ix_k
         ldw r0, xa_e
-        ldw r2, 8
+        ldw r2, 16
         lda #$91
         jsr reu_move
+        ldx #3
+@g2:    lda xa_e+8,x
+        sta XPC,x
+        dex
+        bpl @g2
         ldx #2
 @g:     lda xa_e,x
         sta XPOS,x
@@ -455,7 +475,7 @@ ix_get: lda ix_k
         sta xa_pad
         sta xa_band
         rts
-; a24 = ix_base + ix_n * 8
+; a24 = ix_base + ix_n * 16
 ix_addr:
         lda ix_n
         sta a24
@@ -463,7 +483,7 @@ ix_addr:
         sta a24+1
         lda #0
         sta a24+2
-        ldx #3
+        ldx #4
 @s:     asl a24
         rol a24+1
         rol a24+2
@@ -508,6 +528,8 @@ st_save:
         sta ix_band
         lda xa_bw
         sta ix_bw
+        mvw ix_pc, XPC
+        mvw ix_pf, XPF
         rts
 st_load:
         ldx #2
@@ -525,6 +547,8 @@ st_load:
         sta xa_band
         lda ix_bw
         sta xa_bw
+        mvw XPC, ix_pc
+        mvw XPF, ix_pf
         rts
 cu_save:
         ldx #2
@@ -585,7 +609,271 @@ xa_rec: .byte 0
 xa_n:   .word 0
 xa_p:   .word 0
 xa_dl:  .word 0
-xa_e:   .res 8
+xa_e:   .res 16
+; 26f-U : pages on paper (the classic's graphics print, estimated : a screen line 304 px, a print line 354 px in the same font ;
+; a paragraph's last line, a table line : a whole print line ; a picture : 2 n + 1 lines, never cut ; 64 units a print line)
+PG_U    = 64 * 88                       ; a page
+PG_R    = 55                            ; a full screen line (64 * 304 / 354)
+PG_RW   = 58                            ; a line of unknown kind (between a checkpoint and the cursor)
+XPC:    .word 0                         ; the pages so far (from 1)
+XPF:    .word 0                         ; the current page's fill
+ix_pc:  .word 0                         ; (the build's own)
+ix_pf:  .word 0
+pg_tot: .word 0
+pg_buf: .res 16
+s_pgt:  .byte "Page ~", 0
+s_pg:   .byte "Page "
+pg_tl:  .byte <1000, <100, <10
+pg_th:  .byte >1000, >100, >10
+; r7 more units : on a new page if they do not fit on this one (a page never empty)
+pg_add: lda XPF
+        clc
+        adc r7
+        sta t0
+        lda XPF+1
+        adc r7+1
+        sta t1
+        lda XPF
+        ora XPF+1
+        beq @in
+        lda #<PG_U
+        cmp t0
+        lda #>PG_U
+        sbc t1
+        bcs @in
+        inc XPC
+        bne :+
+        inc XPC+1
+:       mvw XPF, r7
+        rts
+@in:    lda t0
+        sta XPF
+        lda t1
+        sta XPF+1
+        rts
+; the line xa_p .. r0 of the piece (ix_adv, xa_pad still the old one) on paper
+pg_acc: lda xa_pad                      ; an empty line under an image : nothing
+        bne @x
+        lda #<IXBUF
+        clc
+        adc xa_p
+        sta p3
+        lda #>IXBUF
+        adc xa_p+1
+        sta p3+1
+        ldy #0
+        lda (p3),y
+        cmp #$BE                        ; a table line : a whole line
+        beq @one
+        cmp #$BF
+        beq @one
+        cmp #$0B                        ; an alignment code first ?
+        beq @al
+        cmp #$0C
+        beq @al
+        cmp #$09
+        bne @np
+@al:    iny
+        lda (p3),y
+@np:    cmp #$0A                        ; a picture : its strips (2 n + 1 lines) at once
+        bne @tx
+        iny
+        iny
+        lda (p3),y
+        sec
+        sbc #$20
+        beq @tx
+        lsr                             ; 64 (2 n + 1) = 128 n + 64
+        sta r7+1
+        lda #0
+        ror
+        ora #64
+        sta r7
+        jsr pg_add
+@tx:    lda #<(IXBUF - 1)               ; its last byte a CR : a whole line, else a full line on screen
+        clc
+        adc r0
+        sta p3
+        lda #>(IXBUF - 1)
+        adc r0+1
+        sta p3+1
+        ldy #0
+        lda (p3),y
+        ldx #PG_R
+        cmp #13
+        bne :+
+@one:   ldx #64
+:       stx r7
+        ldy #0
+        sty r7+1
+        jmp pg_add
+@x:     rts
+; r7 as decimal -> pg_buf, X
+pg_dec: lda #0
+        sta t0
+        ldy #0
+@nx:    lda #0
+        sta t1
+@sub:   lda r7
+        sec
+        sbc pg_tl,y
+        sta t2
+        lda r7+1
+        sbc pg_th,y
+        bcc @put
+        sta r7+1
+        lda t2
+        sta r7
+        inc t1
+        bne @sub
+@put:   lda t1
+        ora t0
+        beq @sk
+        lda t1
+        ora #'0'
+        sta pg_buf,x
+        inx
+        sta t0
+@sk:    iny
+        cpy #3
+        bne @nx
+        lda r7
+        ora #'0'
+        sta pg_buf,x
+        inx
+        rts
+; "Page n/m" (the cursor's page, all of them) -> PG_STR for the status bar's table field (out of the tables) ;
+; "Page ~" until the index has got to the end and the line is exact
+pg_upd: lda ix_n
+        ora ix_n+1
+        beq @tl
+        lda ix_tot
+        ora ix_tot+1
+        ora ix_tot+2
+        beq @tl
+        lda lines_exact
+        bne @c
+@tl:    ldx #0
+:       lda s_pgt,x
+        sta pg_buf,x
+        inx
+        cmp #0
+        bne :-
+        jmp @cmp
+@c:     ld24 win_base                   ; the cursor's place : its checkpoint (not after it)
+        lda cursor
+        ldy cursor+1
+        jsr add24w
+        st24 XG
+        jsr ix_k11
+        lda ix_k
+        cmp ix_n
+        lda ix_k+1
+        sbc ix_n+1
+        bcc @k
+        lda ix_n
+        sec
+        sbc #1
+        sta ix_k
+        lda ix_n+1
+        sbc #0
+        sta ix_k+1
+@k:     jsr ix_get
+        ld24 XPOS
+        cp24 XG
+        beq @ok
+        bcc @ok
+        lda ix_k
+        ora ix_k+1
+        beq @ok
+        lda ix_k
+        bne :+
+        dec ix_k+1
+:       dec ix_k
+        jsr ix_get
+@ok:    mvw r0, cursor                  ; the lines from there to the cursor's line (0..255)
+        jsr line_of
+        ld24 lines_before
+        txa
+        ldy #0
+        jsr add24w
+        sb24 XLINE
+        lda a24+2
+        bmi @z
+        ora a24+1
+        beq @d
+        lda #255
+        bne @d2
+@z:     lda #0
+        beq @d2
+@d:     lda a24
+@d2:    sta t0
+        lda XPF                         ; fill = XPF + d * PG_RW ; the page : XPC on
+        sta r7
+        lda XPF+1
+        sta r7+1
+        ldx #PG_RW
+@m:     lda r7
+        clc
+        adc t0
+        sta r7
+        bcc :+
+        inc r7+1
+:       dex
+        bne @m
+        mvw r6, XPC
+@p:     lda r7
+        cmp #<(PG_U + 1)
+        lda r7+1
+        sbc #>(PG_U + 1)
+        bcc @s
+        lda r7+1
+        sec
+        sbc #>PG_U
+        sta r7+1
+        inc r6
+        bne @p
+        inc r6+1
+        jmp @p
+@s:     ldx #0                          ; ("Page n/m" ; 100 pages or more : "n/m" : 12 bytes at most)
+        ldy #0
+        lda pg_tot+1
+        bne @nop
+        lda pg_tot
+        cmp #100
+        bcs @nop
+:       lda s_pg,y
+        sta pg_buf,x
+        inx
+        iny
+        cpy #5
+        bne :-
+@nop:
+        mvw r7, r6
+        jsr pg_dec
+        lda #'/'
+        sta pg_buf,x
+        inx
+        mvw r7, pg_tot
+        jsr pg_dec
+        lda #0
+        sta pg_buf,x
+@cmp:   ldx #0                          ; changed : shown
+:       lda pg_buf,x
+        cmp PG_STR,x
+        bne @w
+        inx
+        cmp #0
+        bne :-
+        rts
+@w:     ldx #0
+:       lda pg_buf,x
+        sta PG_STR,x
+        inx
+        cmp #0
+        bne :-
+        uidirty UI_STAT
+        rts
 
 ; ======================================================================================
 ; The case LEDs as the theme (26d led.s) : the Ultimate Command Interface's HTTP target calls the machine's own

@@ -80,14 +80,15 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         jsr ovl_use
         jsr u_refresh
 @ed:    jsr gl_ed                       ; (the next key does not wait for it)
-@nu:    lda ix_go                       ; idle : the line index on (one piece a frame), the case LEDs
+@nu:    lda idle                        ; idle : the line index on (one piece a frame), the case LEDs
+        cmp #17                         ; (the spelling before it ; not between two repeats of a key)
+        bcc @ni
+        beq @ix                         ; (26f-U : once each time it is idle : the page in the status bar)
+        lda ix_go
         ora led_go
         ora p_dirty
         beq @ni
-        lda idle                        ; (the spelling before it ; not between two repeats of a key)
-        cmp #17
-        bcc @ni
-        lda #OV_IX
+@ix:    lda #OV_IX
         jsr ovl_use
         jsr ix_tick
 @ni:    lda sp_on                       ; spelling : keys and view at rest for 16 frames (after an edit : 2) ; sp_tick

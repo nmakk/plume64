@@ -729,9 +729,14 @@ numbuf: .res 9
 ; the cursor's table cell and the table's size ("B3 from A1-F3") in its field ; empty out of the tables ; drawn only
 ; when it changed
 st_cell:
-        ldy #0
         jsr tb_curt
-        beq :+
+        beq :++
+        ldy #11                         ; 26f-U : out of the tables : the page (ix.s pg_upd ; 12 bytes at most)
+:       lda PG_STR,y
+        sta sc_new,y
+        dey
+        bpl :-
+        ldy #11
         jmp @put
 :       mvw r0, cursor
         jsr line_of

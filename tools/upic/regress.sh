@@ -16,6 +16,8 @@ for i in 0 1 2 3 4 5 6 7; do run menu$i menutest.py $i; done
 for i in 1 2 3 4; do run menusel$i menutest.py $i sel; done
 run align3k aligntest.py 3000
 run index ixtest.py 12000
+run pages pgcount.py 60000
+run pageslong pgcount.py 60000 long
 run undo undotest.py
 run imgscroll imgscroll.py
 run imgrel1 imgrelfuzz.py 1 60
