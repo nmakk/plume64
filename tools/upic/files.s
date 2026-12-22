@@ -326,7 +326,7 @@ spl_c:  ldx sp_on
         beq @sv
 @off:   lda sp_was
         beq spl_x
-@sv:    ocall OV_IX, pf_save            ; (26f-U : by the Upic itself)
+@sv:    ocall OV_MS, pf_save            ; (26f-U : by the Upic itself)
         rts
 spl_x:  rts
 sp_was: .byte 0

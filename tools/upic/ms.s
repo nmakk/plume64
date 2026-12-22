@@ -1085,3 +1085,72 @@ sm_rest:
 @n2:    jmp redraw_sel
 sm_nc:  .word 0
 sm_oa:  .word 0
+
+; 26f-U : the settings record and plumeu.cfg (moved from ix.s : the line index needed the room)
+        .segment "OV_MS"
+        .scope fu
+sp_cb:  .res 32
+        .include "uci.inc"
+        .endscope
+; the settings record pf_rec (4 bytes) from the variables
+pf_build:
+        lda p_first                     
+        ldx ss_rr
+        cpx #RR
+        beq :+
+        ora #$80
+:       ldx md_on
+        beq :+
+        ora #$40
+:       sta pf_rec
+        lda sp_on
+        cmp #1
+        lda p_ph
+        bcc :+
+        ora #$80
+:       sta pf_rec+1
+        lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
+        sta pf_rec+2
+        lda hun_on
+        asl
+        ora snd_off
+        asl
+        ora overwrite
+        asl
+        asl
+        ora d_small
+        eor #$08                        ; (bit 3 : the key click on : 0 in an old record)
+        sta pf_rec+3
+        rts
+; 26f-U : the settings (pf_rec) -> /Flash/config/plumeu.cfg by the Upic itself : no classic, the screen stays
+pf_save:
+        jsr pf_build
+        jsr fu::sp_ult
+        bcs @x
+        ldx #pf_on-pf_open-1
+@c:     lda pf_open,x
+        sta fu::sp_cb,x
+        dex
+        bpl @c
+        lda #pf_on-pf_open
+        sta fu::sp_cl
+        jsr fu::sp_send
+        bcs @x
+        lda #5                          ; WRITE_DATA : the 4 bytes
+        sta fu::sp_cb+1
+        lda #0
+        sta fu::sp_cb+2
+        sta fu::sp_cb+3
+        ldx #3
+@d:     lda pf_rec,x
+        sta fu::sp_cb+4,x
+        dex
+        bpl @d
+        lda #8
+        sta fu::sp_cl
+        jsr fu::sp_send
+        jmp fu::sp_close
+@x:     rts
+pf_open: .byte 1, 2, $0A, "/Flash/config/plumeu.cfg"      ; (OPEN_FILE : write, made anew)
+pf_on:
+pf_rec: .res 4
