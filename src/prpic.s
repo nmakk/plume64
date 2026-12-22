@@ -10,6 +10,7 @@
         .import _text, _img_bank, _reu_addr, _reu_c64, _reu_len, _reu_fetch
         .importzp ptr1, ptr2, ptr3, tmp1, tmp2, tmp3, tmp4
         .export _pic_
+        .import _pg_k
 PLEFT   = 71
 PWIDTH  = 354
 NE      = 376                           ; an error line : 1 + 373 (160 pixels : 372 dots)
@@ -133,7 +134,14 @@ pass:   jsr draw
         adc #8
         sta y0
         bcc strip
-done:   lda #10                         ; (a gap before the text)
+done:   lda y0                          ; 26f-U : its lines on paper for the page count : the strips + the gap
+        lsr
+        lsr
+        lsr
+        sec
+        adc #0
+        sta _pg_k
+        lda #10                         ; (a gap before the text)
 out1:   pha
         ldx #4
         jsr CKOUT

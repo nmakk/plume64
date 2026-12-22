@@ -25,6 +25,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - New: an Amiga-style 3-colour mouse pointer (red, black below, light grey above ; 11 x 11).
 - New: CTRL pressed and released alone is Tab (as CTRL+I) : the next table cell, four spaces in text. CTRL with another key works as before.
 - Fix: after Insert table, the screen could show text from the wrong place (stale rows, or the view shifted when the document is long) until it was scrolled.
+- New: printing counts the pages first, then asks which pages to print (From / To with the cursor keys) and shows the estimated time. Graphics pages hold 88 whole lines (no line cut by a page end) ; the last page is ejected after every print.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)

@@ -3823,6 +3823,20 @@ static unsigned char rows[14][PRINT_CARDS];
 #endif
 /* Mode texte de l'imprimante : lettre de base des codes 128 a 180 (oe -> O ; guillemets, degre, euro -> espace). */
 static const char accent_base[] = "aaaceeeeiioouuuAACEEEEIIOUUU      aoaAOAaAiIoOuUoOuUO";
+#ifdef CMDMODE
+/* 26f-U : pages on paper. A counting pass (pg_dry : nothing sent) gives the pages, then pages pg_from .. pg_to are sent.
+   Graphics : PG_LPP lines a page, never cut by its end (the rest of the page fed : the virtual printer's page holds PG_ROWS
+   rows of 1/216") ; text : the printer's own 60 lines. The last page ejected after the print (print_flush). */
+#define PG_ROWS 2143
+extern unsigned pg_n, pg_from, pg_to, pg_r;   /* (src/reu.s : resident, the two print overlays use them) */
+extern unsigned char pg_l, pg_prev, pg_lpp, pg_dry, pg_any, pg_stop, pg_k;
+unsigned char __fastcall__ pg_line(unsigned char k);  /* k lines next : 1 send them, 2 a page ended before them (pg_prev its lines) */
+unsigned char __fastcall__ pg_line13(unsigned char k);    /* (the same in OVERLAY13 : src/pgline13.s) */
+#else
+#define pg_line(k) 1
+#define pg_dry 0
+#define pg_stop 0
+#endif
 #ifdef REU
 #ifdef REU
 #pragma code-name (push, "OVERLAY2")           /* toute l'impression est dans l'overlay 2 */
@@ -3875,6 +3889,15 @@ static void emit_pass(void)
     pr_send(outbuf, (unsigned)(o - outbuf));
     pending -= 7;
     memmove(rows[0], rows[7], pending * PRINT_CARDS);
+#ifdef CMDMODE
+    pg_r += 21;                                 /* (7 dots : 21 rows of 1/216") */
+#endif
+}
+static void pass_pad(void)                      /* the rows so far, blank below them : a pass (none so far : a blank one) */
+{
+    memset(rows[pending], 0, (7 - pending) * PRINT_CARDS);
+    pending = 7;
+    emit_pass();
 }
 
 #ifdef REU
@@ -3948,7 +3971,7 @@ extern unsigned char pr_pict;                   /* it found a picture : pr_pic p
 static void print_graphics(void)
 {
     unsigned p = 0, n, q, x;
-    unsigned char r, card, st = 0, c;
+    unsigned char r, card, st = 0, c, g;
     pending = 0;
     wrap_width = PRINT_W;
     PA_INIT();
@@ -3958,6 +3981,14 @@ static void print_graphics(void)
         pg_add(PGB(n - p));
 #endif
         PA_LINE(q, x, r, 1, c);
+#ifdef CMDMODE
+        g = pg_line(1);
+        if (pg_stop) break;
+        if (g & 2) {                            /* the page's end : the paper on to the next one (passes through outbuf : */
+            do pass_pad(); while (pg_r < PG_ROWS);     /* before the strip, outbuf too, is drawn ; the rows so far first) */
+            pg_r -= PG_ROWS;
+        }
+#endif
         memset(strip, 0, PRINT_CARDS * 8);      /* nem sizeof : REU-ban az outbuf mutato */
         gbase = (unsigned)strip;
         x = PRINT_LEFT + PA_OFF;
@@ -3965,9 +3996,11 @@ static void print_graphics(void)
         q = pr_spec(p);                         /* 26f-U : a table line, a picture strip : drawn there */
         if (q) n = q - 1;
         else
+#else
+        g = 1;
 #endif
         {
-        for (q = p; q < n; ++q) {
+        if (g & 1) for (q = p; q < n; ++q) {
             c = text[q];
             if (IS_MARK(c)) { st = STATE(c); continue; }
             if (c < ' ') continue;
@@ -3981,11 +4014,13 @@ static void print_graphics(void)
         PA_END();
         st = next_style;
         }
+        if (g & 1) {
         for (r = 0; r < 8; ++r) {
             for (card = 0; card < PRINT_CARDS; ++card) rows[pending + r][card] = strip[card * 8 + r];
         }
         pending += 8;
         while (pending >= 7) emit_pass();
+        }
 #ifdef REU
         if (n >= doclen) {
             if (!print_more()) break;
@@ -3997,13 +4032,11 @@ static void print_graphics(void)
 #endif
     }
     wrap_width = TEXT_W;
-    if (pending) {
-        memset(rows[pending], 0, (7 - pending) * PRINT_CARDS);
-        pending = 7;
-        emit_pass();
-    }
+    if (pending) pass_pad();
+#ifndef CMDMODE
     pr_byte(8);
     for (r = 0; r < TEAR_GRAPH; ++r) pr_byte(CR);
+#endif
     pr_byte(15);
 }
 
@@ -4024,6 +4057,10 @@ static unsigned char to_printer(unsigned char c)
     return c;
 }
 
+static void t_out(unsigned char n)              /* a line of the text print (26f-U : only on the chosen pages) */
+{
+    if (pg_line(1) & 1) { pr_send(outbuf, n); pr_byte(CR); }
+}
 static void print_text(unsigned char wide)
 {
     unsigned char limit = wide ? WIDE_COLS : TEXT_COLS, left = wide ? WIDE_LEFT : TEXT_LEFT, n, k;
@@ -4033,7 +4070,7 @@ static void print_text(unsigned char wide)
     memset(line, ' ', left);
     n = left;
 #ifdef REU
-    while (print_ok && !stop_pressed()) {
+    while (print_ok && !pg_stop && !stop_pressed()) {
         if (p >= doclen) {
             if (!print_more()) break;
             p = 0;
@@ -4045,7 +4082,7 @@ static void print_text(unsigned char wide)
         if (IS_MARK(text[p]) || (text[p] < ' ' && text[p] != CR)) { ++p;
             continue; }
         if (text[p] == CR) {
-            pr_send(line, n); pr_byte(CR); n = left; ++p;
+            t_out(n); n = left; ++p;
 
             continue;
         }
@@ -4056,10 +4093,10 @@ static void print_text(unsigned char wide)
             ++w;
             if (text[word] == ' ') { ++word; break; }
         }
-        if (n - left + w > limit && n > left) { pr_send(line, n); pr_byte(CR); n = left; }
+        if (n - left + w > limit && n > left) { t_out(n); n = left; }
         for (q = p; q < word; ++q) {
             if (IS_MARK(text[q])) continue;
-            if (n - left == limit) { pr_send(line, n); pr_byte(CR); n = left; }
+            if (n - left == limit) { t_out(n); n = left; }
             line[n++] = to_printer(text[q]);
         }
 #ifdef REU
@@ -4067,8 +4104,10 @@ static void print_text(unsigned char wide)
 #endif
         p = word;
     }
-    if (n > left) { pr_send(line, n); pr_byte(CR); }
+    if (n > left) t_out(n);
+#ifndef CMDMODE
     for (k = 0; k < TEAR_TEXT; ++k) pr_byte(CR);
+#endif
     if (wide) pr_byte(15);
 }
 
@@ -4136,6 +4175,16 @@ static void print_flush(void)
 #pragma code-name (pop)
 #endif
 
+#ifdef CMDMODE
+static void print_body(unsigned char mode)      /* 26f-U : the printer opened by pr_open (OVERLAY14) */
+{
+    print_begin();
+    pg_begin("", doc_total() * PGK);
+    if (mode == 0) print_graphics(); else print_text(mode == 2);
+    pg_end();
+    print_end();
+}
+#else
 static void print_doc(unsigned char mode)
 {
     dialog(5, S_MENU3);
@@ -4159,6 +4208,7 @@ static void print_doc(unsigned char mode)
     dialog_close();
     if (!print_ok) message(S_MENU3, S_NOPRINTER, 0, 0);
 }
+#endif
 #ifdef REU
 #pragma rodata-name (pop)
 #pragma code-name (pop)
@@ -4166,10 +4216,9 @@ static void print_doc(unsigned char mode)
 /* Szines nyomtatas az Ultimate virtualis nyomtatojan (PNG COLOR). Ha a dokumentumban van szin vagy RVS, a nyomtato beallitasait az
    Ultimate REST API-ja allitja at a led-modulon at (src/led.s -D PR, 63. bank), a nyomtatas pedig tintaszint valt (ESC r n).
    A grafikus mod Epson FX-80 emulaciot hasznal (8 tu = egy szovegsor : nincs sorok kozti atfedes), a szoveges a Commodore MPS-t. */
-static unsigned char pr_col;                    /* a legutobbi nyomtatas szines volt (az Ultimate beallitasai at vannak allitva) */
 #ifdef CMDMODE
 void pic_(void);                                /* src/prpic.s (OVERLAY4) */
-void pr_pic(void) { ovl_load(4); pic_(); ovl_load(13); }       /* (resident : OVERLAY13 calls it) */
+void pr_pic(void) { ovl_load(4); pic_(); ovl_load(13); }       /* (its strips : pg_k, set there) */       /* (resident : OVERLAY13 calls it) */
 #endif
 #pragma code-name (push, "OVERLAY13")
 #pragma rodata-name (push, "OVERLAY13")
@@ -4237,7 +4286,7 @@ static unsigned char c_color_doc(void)
 static void c_graphics(void)
 {
     unsigned p = 0, n, q, x, k, i, e;
-    unsigned char r, c, st = 0, pc, cur = 0, m, b, hdr[4];
+    unsigned char r, c, st = 0, pc, cur = 0, m, b, hdr[4], g;
     unsigned char *cc = (unsigned char *)rows, *db = (unsigned char *)rows + 480;
     c_send(init, 5);
     c_ink(0);
@@ -4252,11 +4301,27 @@ static void c_graphics(void)
         gbase = (unsigned)strip;
         x = PRINT_LEFT + PA_OFF;
         q = pr_spec13(p);                       /* 26f-U : a table line, a picture */
+        k = 1;                                  /* (a picture : two lines a screen line at most) */
+        if (pr_pict) { for (i = p; text[i] != 0x0A; ++i) ; k = (text[i + 2] - 0x20) * 2; }
+        g = pg_line13((unsigned char)k);
+        if (pg_stop) break;
+        if (g & 2) {                            /* the page's end : the paper on to the next one (ESC J n : n/216") */
+            for (e = PG_ROWS - 24 * pg_prev; e; e -= hdr[2]) {
+                hdr[0] = 27; hdr[1] = 'J'; hdr[2] = e > 255 ? 255 : (unsigned char)e;
+                c_send(hdr, 3);
+            }
+        }
+        if (!(g & 1)) {                         /* not on a chosen page */
+            if (pr_pict) { pr_pict = 0; n = q - 1; }
+            else if (q) n = q - 1;
+            else { PA_END(); st = next_style; }
+        } else
         if (pr_pict) {
             pr_pic();                           /* (text[] was its work area ; OVERLAY13 fresh : pr_pict 0) */
             doc_read(text, print_g, doclen);
             cur = 255;
             n = q - 1;
+            pg_l = pg_l - (unsigned char)k + pg_k;     /* (its real strips) */
         } else {
         if (q) n = q - 1;
         else for (q = p; q < n; ++q) {
@@ -4313,42 +4378,133 @@ static void c_graphics(void)
     }
     wrap_width = TEXT_W;
     c_ink(0);
-    for (r = 0; r < TEAR_GRAPH; ++r) c_byte(10);
     c_byte(27); c_byte('@');
 }
-static void c_doc(void)                         /* (26f-U : graphics only ; Text, Wide text : b&w, the room for tables and pictures) */
+static void c_body(void)                        /* (26f-U : graphics only ; the printer opened by pr_open) */
 {
-    dialog(5, S_MENU3);
-    put_text(DLG_X + 16, DLG_ROW + 2, S_PRINTING, 0);
-    led_theme(8);                               /* PNG COLOR + Epson az Ultimate beallitasaiban */
-    pr_col = 1;
-    print_ok = 1;
-    cbm_open(4, 4, 0, "");
-    if (cbm_k_readst() & 0x80) print_ok = 0;
-    if (print_ok) {
-        c_begin();
-        pg_begin("", doc_total() * PGK);
-        c_graphics();
-        pg_end();
-        c_end();
+    c_begin();
+    pg_begin("", doc_total() * PGK);
+    c_graphics();
+    pg_end();
+    c_end();
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+static unsigned char pr_col, pr_mode, pr_st, pa_f;      /* 26f-U : the print's state (print_run, pr_step, pr_key) */
+static unsigned pa_x, pa_a, pa_b;
+#pragma code-name (push, "OVERLAY18")
+#pragma rodata-name (push, "OVERLAY18")
+static const char pa_cnt[] = "Counting the pages...";
+/* 26f-U : the print, a step at a time (print_run loads the overlay it names) : the pages counted (pg_dry : nothing sent),
+   the dialog (19 : drawn, then 14 : its keys), the pages asked for printed ; 0 : done. The printer opened for each pass (the counting one : the
+   Ultimate's printer settings left). */
+static unsigned char pr_step(void)
+{
+    if (pr_st & 1) {                            /* 1 : counted, 3 : printed : the printer closed */
+        cbm_close(4);
+        dialog_close();
+        if (!print_ok) message(S_MENU3, S_NOPRINTER, 0, 0);
+        else if (pr_st == 1 && !stop_pressed()) {         /* the dialog : the pages to print */
+            pr_st = 2;
+            pa_a = 1; pa_b = pg_n; pa_f = 1;
+            dialog(10, S_MENU3);
+            button(BTN_OK_X, DLG_ROW + 7, S_MENU3);
+            button(BTN_CANCEL_X, DLG_ROW + 7, S_CANCEL);
+            return 19;
+        }
+        pr_st = 0;
+        nopad = 0;
+        return 0;
     }
-    cbm_close(4);
-    dialog_close();
-    if (!print_ok) message(S_MENU3, S_NOPRINTER, 0, 0);
+    if (pr_st == 2) return 19;                  /* a key in the dialog (pr_key) : drawn again */
+    if (pr_st & 4) {                            /* 4 : print, 6 : cancel */
+        dialog_close();
+        if (pr_st == 6) { pr_st = 0; nopad = 0; return 0; }
+        pg_from = pa_a; pg_to = pa_b;
+        pg_dry = 0;
+        pr_st = 3;
+    } else {
+        nopad = 1;
+        pg_lpp = pr_mode ? 60 : 88;
+        pg_dry = 1;
+        pg_to = 0xFFFF;
+        pr_st = 1;
+    }
+    pg_n = 1; pg_l = 0; pg_r = 0; pg_any = 0; pg_stop = 0;
+    dialog(5, S_MENU3);
+    put_text(DLG_X + 16, DLG_ROW + 2, pg_dry ? pa_cnt : (const char *)S_PRINTING, 0);
+    if (!pg_dry) led_theme(pr_col ? 8 : 10);   /* PNG COLOR + Epson / PNG B&W + Commodore MPS az Ultimate beallitasaiban */
+    print_ok = 1;
+    cbm_open(4, 4, pr_mode ? 7 : 0, "");
+    if (cbm_k_readst() & 0x80) { print_ok = 0; return pr_step(); }
+    return pr_col ? 13 : 2;
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#pragma code-name (push, "OVERLAY14")
+#pragma rodata-name (push, "OVERLAY14")
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#pragma code-name (push, "OVERLAY19")
+#pragma rodata-name (push, "OVERLAY19")
+static const char pa_from[] = "Print pages ";
+static const char pa_to[] = "  to  ";
+static const char pa_of[] = "  of ";
+static const char pa_t[] = "Dot matrix : about ";
+static const char pa_sec[] = " seconds";
+static const char pa_min[] = " minutes";
+static void pa_put(unsigned char row, const char *s, unsigned n, unsigned char st)     /* a text, a number after it */
+{
+    pa_x = put_text(pa_x, DLG_ROW + row, s, 0);
+    utoa_simple((char *)outbuf, n);
+    pa_x = put_text(pa_x, DLG_ROW + row, (char *)outbuf, st);
+}
+static void pa_draw(void)              /* the pages chosen (the one changed by the cursor keys bold, underlined), the time */
+{
+    unsigned t;
+    unsigned char i;
+    for (i = 3; i < 5; ++i) clear_cells(DLG_ROW + i, DLG_X + 8, DLG_W - 16);
+    pa_x = DLG_X + 16; pa_put(3, pa_from, pa_a, pa_f ? 0 : BOLD | UNDERLINE); pa_put(3, pa_to, pa_b, pa_f ? BOLD | UNDERLINE : 0); pa_put(3, pa_of, pg_n, 0);
+    t = (pa_b - pa_a + 1) * pg_lpp / 10 * (pr_mode ? 1 : pr_col ? 11 : 10) + 4;     /* full pages : tenths of a second a line */
+    i = t >= 120;
+    pa_x = DLG_X + 16; pa_put(4, pa_t, i ? (t + 30) / 60 : t, 0);
+    put_text(pa_x, DLG_ROW + 4, i ? pa_min : pa_sec, 0);
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#pragma code-name (push, "OVERLAY14")
+#pragma rodata-name (push, "OVERLAY14")
+/* 26f-U : the print dialog's keys and buttons (pa_draw draws it) : pr_st 2 a change, 4 print, 6 cancel */
+static void pr_key(void)
+{
+    do {
+        poll_mouse();
+        key = read_key();
+        if (key == CR || on_button(BTN_OK_X, DLG_ROW + 7)) { pr_st = 4; return; }
+        if (key == 3 || on_button(BTN_CANCEL_X, DLG_ROW + 7)) { pr_st = 6; return; }
+    } while (!key);
+    if (key == 0x11 || key == 0x91) pa_f ^= 1;
+    else if (key == 0x1D) { if (pa_f) { if (pa_b < pg_n) ++pa_b; } else if (pa_a < pa_b) ++pa_a; }
+    else if (key == 0x9D) { if (pa_f) { if (pa_b > pa_a) --pa_b; } else if (pa_a > 1) --pa_a; }
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
 static void print_run(unsigned char mode)       /* a nyomtatas az aktualis betukeszlettel tordel es rajzol, szoveg-nyujtas nelkul */
 {
-    nopad = 1;
+    unsigned char e;
     ovl_load(13);
-    if (mode == 0 && c_color_doc()) c_doc();
-    else {
-        if (pr_col) { pr_col = 0; led_theme(10); }       /* vissza a fekete-feher / Commodore beallitasra */
-        ovl_load(2);
-        print_doc(mode);
+    pr_col = mode == 0 && c_color_doc();
+    pr_mode = mode;
+    for (;;) {
+        ovl_load(18);
+        e = pr_step();
+        if (!e) break;
+        ovl_load(e);
+        if (e == 19) { pa_draw(); ovl_load(14); pr_key(); }
+        else if (e == 13) c_body();
+        else print_body(mode);
     }
-    nopad = 0;
+    if (pg_any) { ovl_load(7); print_flush(); }        /* the last page out */
 }
 #else
 static void print_run(unsigned char mode) { ovl_load(2); print_doc(mode); }
