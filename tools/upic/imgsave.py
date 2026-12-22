@@ -112,5 +112,14 @@ if len(sh) == 2:
     check('the second : 64 x 48', sh[1][4:6] == ('1536', '1152'), sh[1][4:6])
     check('the second : the file byte for byte', bytes.fromhex(sh[1][6].replace('\n', '')) == pal)
 check('braces balanced', r.count('{') == r.count('}') and r.count('{') > 4)
+pb = ram[L['img_bank']] + 4                           # a big photo : its file does not fit in hex into the raw area : the
+h = pb << 16 | 0x1F40; e.reu[h + 4:h + 7] = (0x1F0000).to_bytes(3, 'little')         # picture as shown, a PNG of the slot
+rtf[0] = None; e.press([K['s'], K['CTRL']]); e.run_frames(60); q = rtf[0] or ''
+sh2 = re.findall(r'\\pngblip\\picwgoal(\d+)\\pichgoal(\d+)\n([0-9a-f\n]+)\}', q, re.S)
+p0 = bytes.fromhex(sh2[0][2].replace('\n', '')) if sh2 else b''
+from PIL import Image
+try: im = Image.open(io.BytesIO(p0)); im.load(); sz = im.size
+except Exception as x: sz = str(x)
+check('a big photo : still in the RTF, as a PNG of the slot', len(sh2) == 2 and p0 != png and len(p0) < 20000 and sz == (133, 100), (len(sh2), len(p0), sz))
 print('failures:', fails)
 sys.exit(1 if fails else 0)

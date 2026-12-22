@@ -3059,6 +3059,20 @@ sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
 @png:   lda #0
         beq @bl
 @r:     rts
+@big:   lda zenc                        ; no room for the file in hex (a big photo) : the picture as shown, a PNG of the slot
+        bne @r                          ; (about 8 KB : counted as 16 KB here)
+        lda HDR
+        cmp #2
+        bne @r
+        lda HDR+7
+        beq @r
+        inc zenc
+        lda #0
+        sta HDR+4
+        sta HDR+6
+        lda #$40
+        sta HDR+5
+        lda #0
 @bl:    sta zblp
         lda HDR+4                       ; room : the text is about 2 x the length + 400 ; the raw area is 2 MB
         asl a
@@ -3074,13 +3088,13 @@ sv_one: lda HDR+5                       ; (2 bytes at least : the signature)
         tax
         tya
         adc zout+2
-        bcs @r
+        bcs @big
         cmp #$20
-        bcs @r
+        bcs @big
         inx                             ; (+1 more page)
         bne :+
         cmp #$1F
-        bcs @r
+        bcs @big
 :       lda zout                        ; the start
         sta zt3
         sta HDR+9

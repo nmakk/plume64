@@ -46,6 +46,6 @@ For the cursor, a picture is a single character. The cursor steps over it with o
 
 - A document can hold up to **95 pictures**.
 - A picture cannot go into a table cell (PlumE says *No pictures in a table.*).
-- Pictures are saved in **PLM** and **RTF** files. Word and LibreOffice show the pictures in an RTF document; the other way round, the pictures inside an RTF file are read by PlumE too.
+- Pictures are saved in **PLM** and **RTF** files. Word and LibreOffice show the pictures in an RTF document; the other way round, the pictures inside an RTF file are read by PlumE too. A very large photo, whose file does not fit into the REU in the form an RTF file needs, is saved as you see it on the screen (a small PNG of at most 160 × 100 pixels).
 - **Quick save** (<kbd>F1</kbd>) does not store the data of a newly inserted picture. After inserting a picture, save once with **File > Save** (<kbd>CTRL</kbd>+<kbd>S</kbd>).
 - When printed, a picture is never cut in two by the end of a page: if it does not fit, it starts on the next page. Text beside a picture is printed below it.
