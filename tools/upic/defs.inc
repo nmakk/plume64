@@ -43,7 +43,6 @@ C_BAND  = C_DGRY                ; border colour around the picture
 ; ---- memory map
 COLHI   = $0200                 ; column -> page (176 bytes)
 DOCNAME = $02E2                 ; the document name for the title bar (28 bytes, from the classic)
-PG_STR  = $05B4                 ; 26f-U : "Page n/m" for the status bar (12 bytes : after the installer at $0500, before VARS)
 KEYQ    = $02B0                 ; key queue : 16 indices, 16 modifiers
 ROWMAP  = $0300                 ; screen row -> buffer row (scrolling columns)
 PSAVE   = $0400                 ; pointer save-under : (page, row, value) x 85

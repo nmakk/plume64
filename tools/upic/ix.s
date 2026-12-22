@@ -10,7 +10,7 @@ led_wh: .byte 0                 ;   the wheel sensitivity set
 .scope ixr                              ; (a copy of the document reader)
         .include "dread.inc"
 .endscope
-IXP     = 320                           ; a piece of the document
+IXP     = 272                           ; a piece of the document (26f-U : was 320 : the page count needed the room)
 IXM     = 160                           ; kept back at its end (the lines must be whole in it)
 IXBUF   = $D000 - IXP                   ; the piece (above the overlay's code, not part of its image ; 26f-U : was $CE00)
 IXREL   = (IXBUF - TEXT) & $FFFF        ; next_line works on TEXT + offset : the piece as an offset
@@ -104,6 +104,22 @@ ix_tick:
         dex
         bne @m8
         mvw ix_mx, a24
+        dec ix_mx+1                     ; (26f-U : the last 4 KB : the page starts)
+        lda ix_n
+        pha
+        lda ix_n+1
+        pha
+        mvw ix_n, ix_mx
+        jsr ix_addr
+        ldx #2
+:       lda a24,x
+        sta pg_tb,x
+        dex
+        bpl :-
+        pla
+        sta ix_n+1
+        pla
+        sta ix_n
         lda ix_gen                      ; changes in the window since the last look : the checkpoints after its start go
         cmp ix_seen
         beq ixt_ng
@@ -613,16 +629,18 @@ xa_e:   .res 16
 ; 26f-U : pages on paper (the classic's graphics print, estimated : a screen line 304 px, a print line 354 px in the same font ;
 ; a paragraph's last line, a table line : a whole print line ; a picture : 2 n + 1 lines, never cut ; 64 units a print line)
 PG_U    = 64 * 88                       ; a page
-PG_R    = 55                            ; a full screen line (64 * 304 / 354)
-PG_RW   = 58                            ; a line of unknown kind (between a checkpoint and the cursor)
+PG_R    = 52                            ; a full screen line (64 * 304 / 354 = 55 ; 52 : measured on printouts)
 XPC:    .word 0                         ; the pages so far (from 1)
 XPF:    .word 0                         ; the current page's fill
 ix_pc:  .word 0                         ; (the build's own)
 ix_pf:  .word 0
 pg_tot: .word 0
 pg_buf: .res 16
-s_pgt:  .byte "Page ~", 0
-s_pg:   .byte "Page "
+pg_tb:  .res 3                          ; the page starts in the REU (4 bytes a page, after the checkpoints)
+pg_e:   .res 3
+s_pg:   .byte "Page "                   ; (with the ~ after it : "Page ~")
+        .byte "~", 0
+pg_st:  .byte 1                         ; 1 : a page shown (0 : "Page ~" shown : not again while counting)
 pg_tl:  .byte <1000, <100, <10
 pg_th:  .byte >1000, >100, >10
 ; r7 more units : on a new page if they do not fit on this one (a page never empty)
@@ -645,7 +663,23 @@ pg_add: lda XPF
         bne :+
         inc XPC+1
 :       mvw XPF, r7
-        rts
+        lda xa_rec                      ; (the build : this line's place = the page's start)
+        beq @r
+        lda r0
+        pha
+        lda r0+1
+        pha
+        mvw r6, XPC
+        jsr pg_addr
+        ldw r0, XG
+        ldw r2, 3
+        lda #$90
+        jsr reu_move
+        pla
+        sta r0+1
+        pla
+        sta r0
+@r:     rts
 @in:    lda t0
         sta XPF
         lda t1
@@ -742,100 +776,98 @@ pg_dec: lda #0
         sta pg_buf,x
         inx
         rts
-; "Page n/m" (the cursor's page, all of them) -> PG_STR for the status bar's table field (out of the tables) ;
-; "Page ~" until the index has got to the end and the line is exact
-pg_upd: lda ix_n
-        ora ix_n+1
-        beq @tl
-        lda ix_tot
+; a24 = pg_tb + r6 * 4 : page r6's start (its first line's place) in the REU
+pg_addr: lda r6
+        asl
+        sta a24
+        lda r6+1
+        rol
+        sta a24+1
+        lda #0
+        rol
+        sta a24+2
+        asl a24
+        rol a24+1
+        rol a24+2
+        ldx #0
+        clc
+:       lda a24,x
+        adc pg_tb,x
+        sta a24,x
+        inx
+        txa
+        eor #3
+        bne :-
+        rts
+; "Page n/m" (the cursor's page : the last page start not after it ; all of them) -> the status field (OV_UI's sc_new,
+; written into its REU image : no room in the resident memory) ; "Page ~" until the index has got to the end
+pg_upd: lda ix_tot
         ora ix_tot+1
         ora ix_tot+2
-        beq @tl
-        lda lines_exact
         bne @c
-@tl:    ldx #0
-:       lda s_pgt,x
+        lda pg_st                       ; "Page ~" : once
+        bne :+
+        rts
+:       lda #0
+        sta pg_st
+        tax
+:       lda s_pg,x
         sta pg_buf,x
         inx
         cmp #0
         bne :-
-        jmp @cmp
-@c:     ld24 win_base                   ; the cursor's place : its checkpoint (not after it)
+        jmp @out
+@c:     lda #1
+        sta pg_st
+        ld24 win_base                   ; g = the cursor's place
         lda cursor
         ldy cursor+1
         jsr add24w
         st24 XG
-        jsr ix_k11
-        lda ix_k
-        cmp ix_n
-        lda ix_k+1
-        sbc ix_n+1
-        bcc @k
-        lda ix_n
+        lda #1                          ; lo = 1, hi = the pages
+        sta r4
+        lda #0
+        sta r4+1
+        mvw r5, pg_tot
+@b:     lda r4                          ; lo < hi : mid = (lo + hi + 1) / 2
+        cmp r5
+        lda r4+1
+        sbc r5+1
+        bcs @f
+        lda r4
+        sec
+        adc r5
+        sta r6
+        lda r4+1
+        adc r5+1
+        lsr
+        sta r6+1
+        ror r6
+        jsr pg_addr
+        ldw r0, pg_e
+        ldw r2, 3
+        lda #$91
+        jsr reu_move
+        ld24 XG                         ; its start <= g : lo = mid, else hi = mid - 1
+        ldx #2
+:       lda pg_e,x
+        cmp a24,x
+        bne :+
+        dex
+        bpl :-
+        bmi @le
+:       bcc @le
+        lda r6
         sec
         sbc #1
-        sta ix_k
-        lda ix_n+1
+        sta r5
+        lda r6+1
         sbc #0
-        sta ix_k+1
-@k:     jsr ix_get
-        ld24 XPOS
-        cp24 XG
-        beq @ok
-        bcc @ok
-        lda ix_k
-        ora ix_k+1
-        beq @ok
-        lda ix_k
-        bne :+
-        dec ix_k+1
-:       dec ix_k
-        jsr ix_get
-@ok:    mvw r0, cursor                  ; the lines from there to the cursor's line (0..255)
-        jsr line_of
-        ld24 lines_before
-        txa
-        ldy #0
-        jsr add24w
-        sb24 XLINE
-        lda a24+2
-        bmi @z
-        ora a24+1
-        beq @d
-        lda #255
-        bne @d2
-@z:     lda #0
-        beq @d2
-@d:     lda a24
-@d2:    sta t0
-        lda XPF                         ; fill = XPF + d * PG_RW ; the page : XPC on
-        sta r7
-        lda XPF+1
-        sta r7+1
-        ldx #PG_RW
-@m:     lda r7
-        clc
-        adc t0
-        sta r7
-        bcc :+
-        inc r7+1
-:       dex
-        bne @m
-        mvw r6, XPC
-@p:     lda r7
-        cmp #<(PG_U + 1)
-        lda r7+1
-        sbc #>(PG_U + 1)
-        bcc @s
-        lda r7+1
-        sec
-        sbc #>PG_U
-        sta r7+1
-        inc r6
-        bne @p
-        inc r6+1
-        jmp @p
-@s:     ldx #0                          ; ("Page n/m" ; 100 pages or more : "n/m" : 12 bytes at most)
+        sta r5+1
+        jmp @b
+@le:    mvw r4, r6
+        jmp @b
+@f:     ldx #0                          ; ("Page n/m" ; 100 pages or more : "n/m" : 12 bytes at most)
         ldy #0
         lda pg_tot+1
         bne @nop
@@ -848,8 +880,7 @@ pg_upd: lda ix_n
         iny
         cpy #5
         bne :-
-@nop:
-        mvw r7, r6
+@nop:   mvw r7, r4
         jsr pg_dec
         lda #'/'
         sta pg_buf,x
@@ -858,20 +889,18 @@ pg_upd: lda ix_n
         jsr pg_dec
         lda #0
         sta pg_buf,x
-@cmp:   ldx #0                          ; changed : shown
-:       lda pg_buf,x
-        cmp PG_STR,x
-        bne @w
-        inx
-        cmp #0
-        bne :-
-        rts
-@w:     ldx #0
-:       lda pg_buf,x
-        sta PG_STR,x
-        inx
-        cmp #0
-        bne :-
+@out:   ldw r0, pg_buf                  ; -> OV_UI's sc_new in its REU image (dma : the overlay banks)
+        lda #<(sc_new - OVL)
+        sta r1
+        lda ovl_reu+OV_UI
+        clc
+        adc #>(sc_new - OVL)
+        sta r1+1
+        lda ovl_bank+OV_UI
+        sta t0
+        ldw r2, 12
+        lda #$90
+        jsr dma
         uidirty UI_STAT
         rts
 

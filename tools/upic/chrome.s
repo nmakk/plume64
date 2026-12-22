@@ -730,13 +730,8 @@ numbuf: .res 9
 ; when it changed
 st_cell:
         jsr tb_curt
-        beq :++
-        ldy #11                         ; 26f-U : out of the tables : the page (ix.s pg_upd ; 12 bytes at most)
-:       lda PG_STR,y
-        sta sc_new,y
-        dey
-        bpl :-
-        ldy #11
+        beq :+
+        ldy #11                         ; 26f-U : out of the tables : the page, written into sc_new by ix.s pg_upd
         jmp @put
 :       mvw r0, cursor
         jsr line_of

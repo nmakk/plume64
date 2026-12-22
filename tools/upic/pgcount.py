@@ -53,7 +53,12 @@ def check(name, ok, info=''):
     fails += not ok
     print('%-34s %s %s' % (name, 'OK' if ok else 'FAIL', info), flush=True)
 def pgs():
-    a = emu.const("PG_STR"); b = bytes(ram[a:a + 16]); return b[:b.index(0)].decode() if 0 in b else repr(b)
+    off = L['sc_new'] - 0xC000
+    if ram[L['ovl_cur']] == 1: b = bytes(ram[L['sc_new']:L['sc_new'] + 12])
+    else:
+        ra = ram[L['ovl_reu'] + 1] << 8 | ram[L['ovl_bank'] + 1] << 16
+        b = bytes(e.reu[ra + off:ra + off + 12])
+    return b[:b.index(0)].decode('latin-1') if 0 in b else repr(b)
 e.run_frames(60); ram[L['has_cls']] = 1
 key('o', 'CTRL')
 
@@ -61,7 +66,10 @@ f = wait_index(30000)
 e.run_frames(10)
 lines = tot()
 print('lines', lines, 'frames', f, repr(pgs()))
-if LONG: check('long paragraphs : 30 x 31 lines -> 10 pages', pgs() == 'Page 1/10', repr(pgs()))
+if LONG:
+    check('long paragraphs : 30 x 31 lines -> 9 pages', pgs() == 'Page 1/9', repr(pgs()))
+    key('a', 'CTRL'); key('RIGHT'); wait_index(30000); idle(); e.run_frames(30)
+    check('long : the end', pgs() == 'Page 9/9', repr(pgs()))
 if not LONG:
     exp = -(-(N0 // PAR) // 88)
     e.run_frames(30)

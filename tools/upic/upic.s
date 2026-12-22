@@ -495,8 +495,6 @@ init:
         .endif
         lda $D031                       ; the machine's own speed (the classic runs at it)
         sta $02DF
-        lda #0                          ; 26f-U : the page text empty until the index counts it
-        sta PG_STR
         lda #<__BSS_RUN__               ; variables : zero
         sta p0
         lda #>__BSS_RUN__

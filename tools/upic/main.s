@@ -81,9 +81,10 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         jsr u_refresh
 @ed:    jsr gl_ed                       ; (the next key does not wait for it)
 @nu:    lda idle                        ; idle : the line index on (one piece a frame), the case LEDs
+        cmp #40                         ; (26f-U : once each time it is idle for 40 frames : the page in the status bar)
+        beq @ix
         cmp #17                         ; (the spelling before it ; not between two repeats of a key)
         bcc @ni
-        beq @ix                         ; (26f-U : once each time it is idle : the page in the status bar)
         lda ix_go
         ora led_go
         ora p_dirty
