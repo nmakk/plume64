@@ -24,6 +24,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Fixed: tables : bold text measured too narrow (its end cut off unseen) ; after a font change every table row on the screen is rewrapped ; a result too wide for its column wraps (no more "#") ; no spelling marks under formulas.
 - New: an Amiga-style 3-colour mouse pointer (red, black below, light grey above ; 11 x 11).
 - New: CTRL pressed and released alone is Tab (as CTRL+I) : the next table cell, four spaces in text. CTRL with another key works as before.
+- Fix: after Insert table, rows below it could show stale text or a stale table until the view was redrawn.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)

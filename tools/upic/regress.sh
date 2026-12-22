@@ -26,6 +26,8 @@ run tblview tblview.py /tmp/tblview.png
 run tbledit tbledit.py
 run tbltwo tbltwo.py
 run ctrltab ctrltab.py
+run tblins1 tblins.py 1 30
+run tblins3 tblins.py 3 20
 run tblbold tblbold.py
 run tblfont tblfont.py
 run tblsel  tblsel.py

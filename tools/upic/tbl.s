@@ -948,6 +948,7 @@ ti_ins: jsr tb_curt                     ; (not inside a table)
         lda tb_p0+1
         adc #0
         sta cursor+1
+        jsr draw_view                   ; (26f-U : rows drawn while the table was half in : all of them again)
         jmp cursor_moved
 ; a border line : $BE, n, n widths, CR
 tb_bord:
