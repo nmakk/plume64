@@ -4453,6 +4453,7 @@ static const char pa_of[] = "  of ";
 static const char pa_t[] = "Dot matrix : about ";
 static const char pa_sec[] = " seconds";
 static const char pa_min[] = " minutes";
+static const char pa_keys[] = "CRSR up / down : first / last page";
 static void pa_put(unsigned char row, const char *s, unsigned n, unsigned char st)     /* a text, a number after it */
 {
     pa_x = put_text(pa_x, DLG_ROW + row, s, 0);
@@ -4469,6 +4470,7 @@ static void pa_draw(void)              /* the pages chosen (the one changed by t
     i = t >= 120;
     pa_x = DLG_X + 16; pa_put(4, pa_t, i ? (t + 30) / 60 : t, 0);
     put_text(pa_x, DLG_ROW + 4, i ? pa_min : pa_sec, 0);
+    put_text(DLG_X + 16, DLG_ROW + 5, pa_keys, 0);
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
