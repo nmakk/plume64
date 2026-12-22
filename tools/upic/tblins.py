@@ -6,7 +6,7 @@ import emu
 from emu import K
 random.seed(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
 W = 'dog paint dance green of white blue paint a cyan every the screen red lazy quick purple over fox and yellow across word waits brush'.split()
-doc = b''.join(('Paragraph %d: ' % i + ' '.join(random.choice(W) for _ in range(random.randint(30, 70))) + '.\r').encode() for i in range(1, 30))
+doc = b''.join(('Paragraph %d: ' % i + ' '.join(random.choice(W) for _ in range(random.randint(30, 70))) + '.\r').encode() for i in range(1, 60))
 path = '/tmp/tblins_doc.bin'
 with open(path, 'wb') as f_: f_.write(doc)
 emu.DOC0 = path
@@ -38,8 +38,10 @@ def state(tag):
     b_ = e.indices(); d = int((a != b_).sum())
     import numpy as np
     if d: rows = np.nonzero((np.frombuffer(bytes(a),dtype=np.uint8) != np.frombuffer(bytes(b_),dtype=np.uint8)).reshape(256,384).any(1))[0]; print('rows', rows.min(), rows.max())
+    lb = ram[L['lbase']]; s_ok = ram[0xF3] == (w('vp') + lb * 10) % 220 + 24
+    if not s_ok: print('scroll start', ram[0xF3], 'lbase', lb, 'vp', w('vp'))
     print('%-10s lines %3d cur %5d vp %4d layout %s pixels %d' % (tag, n0, w('cursor'), w('vp'), 'same' if same else 'DIFF', d))
-    return same and d == 0
+    return same and d == 0 and s_ok
 for _ in range(int(sys.argv[2]) if len(sys.argv) > 2 else 30): e.press([K['DOWN']], hold=1, idle=1)
 for _ in range(15): e.press([K['RIGHT']], hold=1, idle=1)
 settle()

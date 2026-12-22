@@ -948,6 +948,7 @@ ti_ins: jsr tb_curt                     ; (not inside a table)
         lda tb_p0+1
         adc #0
         sta cursor+1
+        jsr set_r0                      ; (26f-U : the window may have been rebuilt : lbase 0 - the scroll start from it)
         jsr draw_view                   ; (26f-U : rows drawn while the table was half in : all of them again)
         jmp cursor_moved
 ; a border line : $BE, n, n widths, CR
