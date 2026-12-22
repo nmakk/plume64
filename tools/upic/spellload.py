@@ -38,7 +38,14 @@ u = U({'plume-hu.dic': DATA}); u.e.mem.ram[emu.lbl['img_bank']] = 0; u.menu(); c
 if 'ov_cp' in emu.lbl and os.path.exists(os.path.join(HERE, '../../build/spell/plume-hu.dic')):      # the CRT with the list inside
     os.environ['UEMU_CART'] = 'mb'; D = open(os.path.join(HERE, '../../build/spell/plume-hu.dic'), 'rb').read(); u = U({}, there=False); b = (u.v('img_bank') + 4 + 14) << 16
     check('the list inside the cartridge : in the REU after the start', u.e.reu[b:b + SIZE] == D and not u.e.cart_on); u.menu(); check('on at once, no file asked for', u.v('sp_on') > 0 and not opens(u) and not u.dlg())
-    u.menu(); E = open(os.path.join(HERE, '../../build/spell/plume-en.dic'), 'rb').read()
+    def ok():                                           # (files.s sp_ok : in OV_UNDO, else its REU image : bank 3 $A000)
+        a = L['sp_ok']; return u.e.mem.ram[a] if u.v('ovl_cur') == 10 else u.e.reu[0x3A000 + a - 0xC000]
+    def bg(n):                                          # the copy in the background : the main loop goes on (a key typed meanwhile), done
+        f = 0; t = None
+        while ok() < 0x80 and f < 3000:
+            u.e.run_frames(10); f += 10
+        check(n + ' : copied in the background, sp_tick back in the loop', ok() & 0x7F == u.v('sp_en') + 1 and u.e.mem.ram[L['ml_ns'] - 7] == 16 and u.e.mem.ram[L['ml_ns'] - 2] | u.e.mem.ram[L['ml_ns'] - 1] << 8 == L['sp_tick'], (hex(ok()), f))
+    L = emu.lbl; u.menu(); E = open(os.path.join(HERE, '../../build/spell/plume-en.dic'), 'rb').read(); bg('English')
     check('English from the cartridge, no file asked for', u.v('sp_en') == 1 and u.e.reu[b:b + len(E)] == E and not opens(u) and not u.e.cart_on)
-    u.menu(); u.menu(); check('off, Hungarian again from the cartridge', u.v('sp_en') == 0 and u.v('sp_on') > 0 and u.e.reu[b:b + SIZE] == D and not opens(u))
+    u.menu(); u.menu(); bg('Hungarian'); check('off, Hungarian again from the cartridge', u.v('sp_en') == 0 and u.v('sp_on') > 0 and u.e.reu[b:b + SIZE] == D and not opens(u))
 print('failures:', fails); sys.exit(fails > 0)

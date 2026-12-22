@@ -16,7 +16,7 @@ So the first choice always gives the language of your keyboard layout, and the s
 
 Changing the layout later (<kbd>C=</kbd>+<kbd>SPACE</kbd>) does not change the language: you can type formulas with the C64 layout in a Hungarian letter, and the Hungarian checking goes on.
 
-Both word lists are inside the cartridge file; there is nothing to install. Switching to the other language takes a few seconds while its list is copied into the REU (the pointer turns into a little calculator meanwhile). The checker needs the REU set to **16 MB** (otherwise it says *Needs a 16 MB REU.*).
+Both word lists are inside the cartridge file; there is nothing to install. When you switch to the other language, its list is copied into the REU in the background, a little in every moment you are not typing or scrolling: you can go on working, and the red lines appear once the list is in (a few seconds of rest are enough for English, a little more for Hungarian). The checker needs the REU set to **16 MB** (otherwise it says *Needs a 16 MB REU.*).
 
 ### The English list
 

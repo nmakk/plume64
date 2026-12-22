@@ -790,11 +790,12 @@ dic_d:  .word $8000, 0
         .byte 0
         .word $2000
         .byte 0, 0, 0
-        .word dic_1, $A000+sp_ok-$C000  ; (ovl_bank / ovl_reu of OV_UNDO : files.s sp_ok = 1, the Hungarian list)
+        .word dic_1, $A000+sp_ok-$C000  ; (ovl_bank / ovl_reu of OV_UNDO : files.s sp_ok = 1, the Hungarian list ; spc_dic = 1)
         .byte 3
-        .word 1
+        .word 2
         .byte 0, 0
-dic_1:  .byte 1
+dic_1:  .byte 1, 1
+        .assert spc_dic = sp_ok + 1, error, "dic_cp writes both"
 dic_b:  .byte 0
 ov_cp:  sta is_n                        ; A pages from cartridge bank X -> REU bank Y $8000..
         stx is_b

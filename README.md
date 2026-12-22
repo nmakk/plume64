@@ -133,7 +133,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 
 - Choosing the item again moves on: off -> the language of your keyboard layout (HUN: Hungarian, C64: English) -> the other language -> off. Changing the layout later does not change the language.
 - The English list has about 150,000 words in American and British spelling (*color* and *colour* are both right). Words with an apostrophe are checked in parts (*don't*, *Peter's*).
-- Switching the language takes a few seconds: its list is copied from the cartridge into the REU.
+- Switching the language copies its list from the cartridge into the REU in the background, while you are not typing or scrolling; the red waves appear when it is in.
 
 - The word at the cursor is left alone until the cursor leaves it.
 - Names (a capital letter inside a sentence), abbreviations in capitals, words with digits, web addresses and formulas are not marked.

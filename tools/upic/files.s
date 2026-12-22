@@ -326,7 +326,7 @@ spl_cmd:
         lda sp_en                       ; (0 Hungarian, 1 English ; hun_on 1 : the HUN layout)
         eor hun_on
         beq @of                         ; (the other one : off)
-        ocall OV_UNDO, spl_off
+        jsr spl_off
         lda sp_en
         eor #1
         bpl @set
@@ -335,14 +335,17 @@ spl_cmd:
 @set:   sta sp_en
         ocall OV_UNDO, spl_on
         jmp spl_c
-@of:    ocall OV_UNDO, spl_off
+@of:    jsr spl_off
         jmp spl_c
 spl_a:  lda sp_on                       ; Add word : spelling on first (in its language)
         bne @a
         ocall OV_UNDO, spl_on
         lda sp_on
         beq spl_c
-@a:     ocall OV_SPL, sp_add
+@a:     lda ml_ov                       ; (the list still being copied : not yet)
+        cmp #OV_SPL
+        bne spl_c
+        ocall OV_SPL, sp_add
 spl_c:  ocall OV_UNDO, spl_lbl
         jsr spl_st
         cmp sp_was
@@ -355,13 +358,14 @@ spl_st: lda sp_on                       ; -> $80 on | the language
 :       ora sp_en
         rts
 sp_was: .byte 0
-        .segment "OV_UNDO"               ; (26f-U : the room is there)
-sp_ok:  .byte 0                         ; the list in the REU : 0 none, 1 Hungarian, 2 English ; + $80 : its own words added
 spl_off:
         lda #0
         sta sp_on
         jsr cur_hide                    ; (the waves away)
         jmp draw_view
+        .segment "OV_UNDO"               ; (26f-U : the room is there)
+sp_ok:  .byte 0                         ; the list in the REU : 0 none, 1 Hungarian, 2 English ; + $80 : its own words added
+spc_dic: .byte 0                        ; 1 : the lists are in the cartridge (upic.s dic_cp writes both : 1, 1)
 ; spelling on in the language sp_en : its list into the REU (the cartridge, else the file), then its own words
 spl_on: lda img_bank
         bne @r
@@ -372,30 +376,30 @@ spl_on: lda img_bank
         txa
         eor sp_ok
         and #$7F
-        beq @h
-        jsr spl_busy
+        beq spl_ow
         ocall OV_SPL, sp_lng
-        jsr sp_cart
-        bcc @l
+        jsr spc_go                      ; (the cartridge : copied in the background, spc_step ; sp_on meanwhile $FF)
+        bcc spl_z
+        jsr spl_busy
         ocall OV_SPL, sp_load
-@l:     jsr spl_idle
+        jsr spl_idle
         ldx sp_en
         inx
         bcc @k
         ldx #0
 @k:     stx sp_ok
-        bcc @h
+        bcc spl_ow
         lda #MSG_SPNF
 @m:     ocall OV_DLG, dlg_show
         rts
-@h:     lda sp_ok
-        bmi @z
+spl_ow: lda sp_ok                       ; the list is there : its own words, once
+        bmi spl_z
         ora #$80
         sta sp_ok
         jsr spl_busy
         ocall OV_SPL, ow_load
         jsr spl_idle
-@z:     lda #$FF                        ; (the whole view to look at)
+spl_z:  lda #$FF                        ; (the whole view to look at)
         sta sp_on
         rts
 spl_busy:
@@ -434,10 +438,10 @@ spl_lbl:
 spl_lt: .byte "  HUEN"
         .ifdef CRT
 ; the list sp_en from the cartridge (bank DIC_MARK : "PLUMEDIC", then "H" / "E" : which lists are there) -> the REU as dic_cp
-; puts it ; in 1 KB pieces in the free time (the picture undisturbed : 2 KB took longer than the free time) ; C = 1 : not there
+; puts it, in the background : 1 KB pieces in the free time of the frames while nothing else happens (2 KB took longer than the
+; free time : flicker) ; C = 1 : not there ; C = 1 : not there
 DIC_EN0 = 200
-sp_cart:
-        ldx sp_en
+spc_go: ldx sp_en
         lda spc_b0,x
         sta spc_b
         lda spc_e0,x
@@ -446,28 +450,42 @@ sp_cart:
         clc
         adc #SP_BANK0+4
         sta spc_k
+        lda #$80
+        sta spc_a
         lda #0
         sta spc_h
+        sta sp_ok
+        lda spc_dic
+        beq @x
         jsr spc_on
         lda #DIC_MARK
         sta $DE00
-        ldx #7
-@m:     lda $8000,x
-        cmp spc_mk,x
-        bne @no
-        dex
-        bpl @m
         ldx sp_en
         lda $8008,x
         cmp spc_l,x
         bne @no
         jsr spc_of
-@b:     lda #$80
-        sta spc_a
+        lda #OV_UNDO                    ; the main loop calls spc_step instead of sp_tick (each frame while idle)
+        ldx #<spc_step
+        ldy #>spc_step
+        bne spc_hk                      ; (always)
+@no:    jsr spc_of
+@x:     sec
+        rts
+spc_hk: sta ml_ov
+        stx ml_tk
+        sty ml_tk+1
+        clc
+        rts
+; from the main loop (sp_on >= 2, idle 16) : 1 KB pieces while the free time lasts, then again in the next frame
+spc_step:
 @p:     jsr lines_left
         cmp #22                         ; (1 KB : 16 lines at the bus speed a cartridge is read with, + room)
-        bcc @p
-        jsr spc_on
+        bcs @go
+        lda #15                         ; (again in the next frame, unless a key or the mouse comes)
+        sta idle
+        rts
+@go:    jsr spc_on
         lda spc_b
         sta $DE00
         lda #0
@@ -498,19 +516,23 @@ sp_cart:
         sta spc_a
         cmp #$A0
         bne @p
+        lda #$80
+        sta spc_a
         inc spc_b
         lda spc_b
         cmp spc_e
-        bne @b
-        clc
-        rts
-@no:    jsr spc_of
-        sec
-        rts
-spc_on: php                             ; the cartridge in at $8000 (the ROMs too : no interrupt)
-        pla
-        sta spc_i
-        sei
+        bne @p
+        lda #OV_SPL                     ; all of it : sp_tick again, the own words, the whole view
+        ldx #<sp_tick
+        ldy #>sp_tick
+        jsr spc_hk
+        ldx sp_en
+        inx
+        stx sp_ok
+        lda #15
+        sta idle
+        jmp spl_ow
+spc_on: sei                             ; the cartridge in at $8000 (the ROMs too : no interrupt ; always called with I = 0)
         lda $01
         sta spc_1
         lda #$37
@@ -522,11 +544,8 @@ spc_of: lda #$82
         sta $DE02
         lda spc_1
         sta $01
-        lda spc_i
-        pha
-        plp
+        cli
         rts
-spc_mk: .byte "PLUMEDIC"
 spc_l:  .byte "HE"
 spc_b0: .byte DIC_BANK0, DIC_EN0
 spc_e0: .byte DIC_BANK0+SP_BANKS*8, <(DIC_EN0+SP_BANKS_EN*8)
@@ -535,11 +554,9 @@ spc_e:  .byte 0
 spc_k:  .byte 0
 spc_h:  .byte 0
 spc_a:  .byte 0
-spc_i:  .byte 0
 spc_1:  .byte 0
         .else
-sp_cart:
-        sec
+spc_go: sec
         rts
         .endif
         .segment "OV_FILE"

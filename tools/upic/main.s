@@ -94,14 +94,16 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         jsr ix_tick
 @ni:    lda sp_on                       ; spelling : keys and view at rest for 16 frames (after an edit : 2) ; sp_tick
         cmp #2                          ; holds idle there until it is done
-        bcc @ns
+        bcc ml_ns
         lda idle
         cmp #16
-        bne @ns
+        bne ml_ns
+ml_ov   = * + 1                         ; (files.s spc_go : OV_UNDO, spc_step while a word list is copied in)
         lda #OV_SPL
         jsr ovl_use
+ml_tk   = * + 1
         jsr sp_tick
-@ns:    jsr cur_blink
+ml_ns:    jsr cur_blink
         jsr cur_show
         jsr ptr_refresh
         jmp loop
