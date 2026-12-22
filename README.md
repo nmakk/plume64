@@ -2,6 +2,8 @@
 
 **A graphical word processor for the C64 Ultimate: pictures, tables that calculate, and colour printing, at 64 MHz.**
 
+> 📖 **[Read the User's Manual (PDF)](https://github.com/nmakk/plume64/blob/upic/docs/manual/PlumE-26fU-Manual.pdf)**: 78 pages, from setting up to pictures, tables, formulas and printing, step by step with examples. Also as [chapters on GitHub](docs/manual/README.md).
+
 PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) draws every pixel with the CPU at 64 MHz: sixteen colours per pixel, smooth scrolling and no colour clash. It opens and saves RTF, plain text and its own PLM format from SD card, USB, Flash, FTP and disk, and it boots straight from a cartridge file.
 
 ![PlumE 26f-U: a picture with text beside it and a table with formulas](docs/images/upic-26f-hero.png)
@@ -19,8 +21,6 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer; choose the pages, see the time needed, and the page number in the status bar.
 - **Mouse and scrolling:** smooth scrolling (or, with *Soft scroll* off, instant jumps), exact page up / down, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
 - **Prefs menu:** every setting in one place, remembered between starts. The menus grey out what the document's format cannot hold.
-
-**The user's manual:** [PlumE 26f-U User's Manual (PDF)](docs/manual/PlumE-26fU-Manual.pdf), from setting up to tables, formulas and printing, with examples ([chapters on GitHub](docs/manual/README.md)).
 
 The history of the changes is in [CHANGES.md](CHANGES.md).
 
