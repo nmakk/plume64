@@ -4395,6 +4395,7 @@ static unsigned pa_x, pa_a, pa_b, pa_mid;
 #pragma code-name (push, "OVERLAY18")
 #pragma rodata-name (push, "OVERLAY18")
 static const char pa_cnt[] = "Counting the pages...";
+static const char pa_title[] = "Select pages to print";
 /* 26f-U : the print, a step at a time (print_run loads the overlay it names) : the pages counted (pg_dry : nothing sent),
    the dialog (19 : drawn, then 14 : its keys), the pages asked for printed ; 0 : done. The printer opened for each pass (the counting one : the
    Ultimate's printer settings left). */
@@ -4407,7 +4408,7 @@ static unsigned char pr_step(void)
         else if (pr_st == 1 && !stop_pressed()) {         /* the dialog : the pages to print */
             pr_st = 2;
             pa_a = 1; pa_b = pg_n; pa_f = 1;
-            dialog(10, S_MENU3);
+            dialog(10, pa_title);
             button(BTN_OK_X, DLG_ROW + 7, S_MENU3);
             button(BTN_CANCEL_X, DLG_ROW + 7, S_CANCEL);
             return 19;
@@ -4447,15 +4448,15 @@ static unsigned char pr_step(void)
 #pragma code-name (pop)
 #pragma code-name (push, "OVERLAY19")
 #pragma rodata-name (push, "OVERLAY19")
-static const char pa_sel[] = "SELECT PAGES TO PRINT:";
 static const char pa_from[] = "FROM: ";
 static const char pa_to[] = "   ->   TO: ";
 static const char pa_of[] = "   (of ";
 static const char pa_par[] = ")";
-static const char pa_t[] = "Dot matrix : about ";
-static const char pa_sec[] = " seconds";
-static const char pa_min[] = " minutes";
-static const char pa_keys[] = "CRSR left/right: FROM/TO  up/down: page";
+static const char pa_t[] = "Time needed: ";
+static const char pa_sec[] = " sec";
+static const char pa_min[] = " min";
+static const char pa_k1[] = "left/right: from/to";
+static const char pa_k2[] = "up/down: -/+";
 static void pa_put(unsigned char row, const char *s, unsigned n, unsigned char st)     /* a text, a number after it */
 {
     pa_x = put_text(pa_x, DLG_ROW + row, s, 0);
@@ -4466,17 +4467,17 @@ static void pa_draw(void)              /* the pages chosen (the one changed by t
 {
     unsigned t;
     unsigned char i;
-    clear_cells(DLG_ROW + 3, DLG_X + 8, DLG_W - 16);
-    clear_cells(DLG_ROW + 5, DLG_X + 8, DLG_W - 16);
-    put_text(DLG_X + 16, DLG_ROW + 2, pa_sel, 0);
-    pa_x = DLG_X + 16; pa_put(3, pa_from, pa_a, pa_f ? 0 : BOLD | UNDERLINE);
+    clear_cells(DLG_ROW + 2, DLG_X + 8, DLG_W - 16);
+    clear_cells(DLG_ROW + 4, DLG_X + 8, 120);
+    pa_x = DLG_X + 16; pa_put(2, pa_from, pa_a, pa_f ? 0 : BOLD | UNDERLINE);
     pa_mid = pa_x + 8;                          /* a click right of it : TO */
-    pa_put(3, pa_to, pa_b, pa_f ? BOLD | UNDERLINE : 0); pa_put(3, pa_of, pg_n, 0); put_text(pa_x, DLG_ROW + 3, pa_par, 0);
+    pa_put(2, pa_to, pa_b, pa_f ? BOLD | UNDERLINE : 0); pa_put(2, pa_of, pg_n, 0); put_text(pa_x, DLG_ROW + 2, pa_par, 0);
     t = (pa_b - pa_a + 1) * pg_lpp / 10 * (pr_mode ? 1 : pr_col ? 11 : 10) + 4;     /* full pages : tenths of a second a line */
     i = t >= 120;
-    put_text(DLG_X + 16, DLG_ROW + 4, pa_keys, 0);
-    pa_x = DLG_X + 16; pa_put(5, pa_t, i ? (t + 30) / 60 : t, 0);
-    put_text(pa_x, DLG_ROW + 5, i ? pa_min : pa_sec, 0);
+    pa_x = DLG_X + 16; pa_put(4, pa_t, i ? (t + 30) / 60 : t, 0);      /* the time left, the keys right */
+    put_text(pa_x, DLG_ROW + 4, i ? pa_min : pa_sec, 0);
+    put_text(DLG_X + 144, DLG_ROW + 4, pa_k1, 0);
+    put_text(DLG_X + 144, DLG_ROW + 5, pa_k2, 0);
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
@@ -4490,12 +4491,12 @@ static void pr_key(void)
         key = read_key();
         if (key == CR || on_button(BTN_OK_X, DLG_ROW + 7)) { pr_st = 4; return; }
         if (key == 3 || on_button(BTN_CANCEL_X, DLG_ROW + 7)) { pr_st = 6; return; }
-        if (clicked && mouse_y / 8 == DLG_ROW + 3) { pa_f = mouse_x >= pa_mid; return; }     /* FROM or TO clicked */
+        if (clicked && mouse_y / 8 == DLG_ROW + 2) { pa_f = mouse_x >= pa_mid; return; }     /* FROM or TO clicked */
     } while (!key);
-    if (key == 0x1D) pa_f = 1;                  /* right : TO, left : FROM ; up : a page more, down : a page less */
+    if (key == 0x1D) pa_f = 1;                  /* right : TO, left : FROM ; down : a page more, up : a page less */
     else if (key == 0x9D) pa_f = 0;
-    else if (key == 0x91) { if (pa_f) { if (pa_b < pg_n) ++pa_b; } else if (pa_a < pa_b) ++pa_a; }
-    else if (key == 0x11) { if (pa_f) { if (pa_b > pa_a) --pa_b; } else if (pa_a > 1) --pa_a; }
+    else if (key == 0x11) { if (pa_f) { if (pa_b < pg_n) ++pa_b; } else if (pa_a < pa_b) ++pa_a; }
+    else if (key == 0x91) { if (pa_f) { if (pa_b > pa_a) --pa_b; } else if (pa_a > 1) --pa_a; }
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
