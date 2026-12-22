@@ -9,7 +9,6 @@ OW_HI   = $10
 OW_MAX  = $E0                           ; pages read at most
 ow_u2:  .byte $A1, $A9, $AD, $B3, $B6, $91, $BA, $BC, $B1       ; the accented letters' second UTF-8 bytes (the first : $C5 for
         .byte $81, $89, $8D, $93, $96, $90, $9A, $9C, $B0       ; $90 / $91 / $B0 / $B1, else $C3), then the capitals'
-ow_ok:  .byte 0                         ; the file was read
 ow_st:  .byte 0                         ; Add word : 1 looking for the word, 2 added, 3 was there already, 4 added, not saved
 ow_set: .byte 0                         ; sp_hit sets the bits
 ow_new: .byte 0
@@ -19,13 +18,7 @@ ow_ld:  .byte 0
 ow_bad: .byte 0
 
 ; ---------------- Edit > Add word : the word at the cursor ----------------
-sp_add: lda sp_on
-        bne @on
-        jsr sp_toggle
-        lda sp_on
-        bne @on
-        rts                             ; (no list : the message was shown)
-@on:    lda #1
+sp_add: lda #1                          ; (spelling is on : files.s spl_cmd)
         sta ow_st
         mvw r0, cursor
         jsr line_of
@@ -77,8 +70,12 @@ ow_load:
         bcs @x
         jsr ow_read
         bcs @x
-        lda #0                          ; (ow_pos, ow_ld, ow_bad : still 0, the file is read once)
+        lda #0                          ; (again for each list : the language changed)
         sta sp_n
+        sta ow_pos
+        sta ow_pos+1
+        sta ow_ld
+        sta ow_bad
 @l:     lda ow_pos
         cmp ow_len
         lda ow_pos+1

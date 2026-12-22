@@ -46,6 +46,7 @@ run spellown spellown.py
 run spellcfg spellcfg.py
 run prefscfg prefscfg.py
 run spellwave spellwave.py
+[ -f ../../build/spell/plume-en.dic ] && run spellen spellwave.py en 1 ../../build/spell/plume-en.dic $OUT/spellen.png spellen.txt   # (the English list, a text)
 run spellwave2 spellwave.py 2
 run scroll1 spellwave.py long 1
 run scroll2 spellwave.py long 2

@@ -42,6 +42,7 @@ A document of 5.5 MB is well over a thousand printed pages: more than most peopl
 - **The Hungarian edition and keyboard**: mkckOner.
 - **The unscii font**: viznut.
 - **The Hungarian word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), checked against the Hunspell dictionary of Magyar Ispell by László Németh and Ferenc Godó.
+- **The English word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), checked against the Hunspell dictionaries en_US (SCOWL, Kevin Atkinson) and en_GB (Marco A. G. Pinto, LGPL).
 
 PlumE is free software under the MIT licence.
 

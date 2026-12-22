@@ -16,7 +16,7 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Pictures:** PNG, JPEG, Koala and Art Studio files, fitted into 160 x 100 pixels in the 16 C64 colours, with the text flowing beside them.
 - **Tables:** up to 10 columns; rows and columns can be inserted and deleted, and the cells wrap their text and grow.
 - **Formulas:** `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`, with `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT`, `ROUND`, `INT`, `ABS`, `SIGN`, `MOD`, percentages and powers, up to 3600 billion.
-- **Hungarian spell checker:** a red wave under the words it does not know; you can add your own words. The word list is inside the cartridge file.
+- **Hungarian and English spell checker:** a red wave under the words it does not know; you can add your own words. Both word lists are inside the cartridge file.
 - **Files:** RTF, plain text, Markdown (the basic set) and its own PLM format. Pictures, tables and formulas are saved for Word and read back. *Show plain text* shows the codes behind the formatting (the RTF source, the Markdown) to edit them directly.
 - **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer; choose the pages, see the time needed, and the page number in the status bar.
 - **Mouse and scrolling:** smooth scrolling (or, with *Soft scroll* off, instant jumps), exact page up / down, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
@@ -127,14 +127,18 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 - `?` means an error: a mistake in the formula, a division by 0, a number that is too large, or cells that refer to each other. `#` means that the result is too wide for its column.
 - Word's `IF`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `DEFINED` and comparisons are not supported: they show `?`.
 
-### Spelling (Hungarian)
+### Spelling (Hungarian and English)
 
-**Edit > Spelling** switches the checker on and off; the program remembers it. Words that are not in the list get a **red wave**. The check runs while you are not typing or scrolling.
+**Prefs > Spelling** switches the checker on and chooses its language; the menu shows it on the right (**HU** or **EN**), and the program remembers both. Words that are not in the list get a **red wave**. The check runs while you are not typing or scrolling.
+
+- Choosing the item again moves on: off -> the language of your keyboard layout (HUN: Hungarian, C64: English) -> the other language -> off. Changing the layout later does not change the language.
+- The English list has about 150,000 words in American and British spelling (*color* and *colour* are both right). Words with an apostrophe are checked in parts (*don't*, *Peter's*).
+- Switching the language takes a few seconds: its list is copied from the cartridge into the REU.
 
 - The word at the cursor is left alone until the cursor leaves it.
 - Names (a capital letter inside a sentence), abbreviations in capitals, words with digits, web addresses and formulas are not marked.
 - **Edit > Learn word** (`CTRL`+`W`) adds the word at the cursor to your own words. Only that form is added: after `kukutyin`, `kukutyinban` is still marked.
-- Your words are in `/Flash/config/plume-words.txt`, a text file with one word a line. You can edit it with PlumE; a word you delete is forgotten at the next start.
+- Your words are in `/Flash/config/plume-words.txt` (English: `plume-words-en.txt`), a text file with one word a line. You can edit it with PlumE; a word you delete is forgotten at the next start.
 - It is a word list, not a grammar checker: rare but correct words can be marked, and a wrong word that happens to be another word is not.
 
 ### Files: which format to use
@@ -268,7 +272,7 @@ Known problems:
 
 ## Building
 
-You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt` (without the word list) and, if `build/spell/plume-hu.dic` exists, `build/plume-upic-hu-dic.crt` (with it, the released one; [how the list is made](tools/spell/README.md)): the Upic editor, the picture decoder and the classic PlumE, which does files and printing. `tools/upic/regress.sh` runs the emulator tests (they need `py65` and `numpy`). Design notes: [Upic](docs/UPIC-DESIGN.md), [pictures](docs/IMAGES-DESIGN.md), [tables](docs/TABLES-DESIGN.md).
+You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `build/plume-upic-hu.crt` (without the word list) and, if `build/spell/plume-hu.dic` exists, `build/plume-upic-hu-dic.crt` (with it and, if `build/spell/plume-en.dic` exists, the English list too: the released one; [how the list is made](tools/spell/README.md)): the Upic editor, the picture decoder and the classic PlumE, which does files and printing. `tools/upic/regress.sh` runs the emulator tests (they need `py65` and `numpy`). Design notes: [Upic](docs/UPIC-DESIGN.md), [pictures](docs/IMAGES-DESIGN.md), [tables](docs/TABLES-DESIGN.md).
 
 ## Credits and licence
 
@@ -277,5 +281,6 @@ You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `bu
 - **Hungarian edition and keyboard**: mkckOner.
 - **unscii font**: viznut (public domain).
 - **Hungarian word list**: made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (OpenSubtitles data, CC BY-SA 4.0), filtered with the Hunspell dictionary hu_HU (Magyar Ispell) by László Németh and Ferenc Godó (MPL 2.0).
+- **English word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), filtered with the Hunspell dictionaries en_US (SCOWL, Kevin Atkinson, BSD-style) and en_GB (Marco A. G. Pinto, LGPL).
 
-[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. The word list inside the cartridge file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.
+[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. The word lists inside the cartridge file are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.

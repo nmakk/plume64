@@ -1,6 +1,5 @@
 ; made by tools/spell/mkinc.py
 SP_BANKS = 17
-        .assert SP_BANKS = 17, error, "spell.s multiplies by 17"
 sp_t:
         .byte $2B, $A8, $32, $92, $55, $67, $AC, $5B, $51, $A7, $BF, $E1, $2C, $36, $93, $90
         .byte $65, $41, $DC, $8E, $88, $C7, $0B, $28, $B7, $50, $7A, $7F, $48, $F4, $63, $1D

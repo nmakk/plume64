@@ -1,4 +1,4 @@
-"""spellwave.py [long] [seed] [word list, picture] : the red waves : which tokens get one (against a Python tokenizer and splib), the picture
+"""spellwave.py [long] [en] [seed] [word list, picture, text] : the red waves : which tokens get one (against a Python tokenizer and splib), the picture
 after typing, scrolling, selecting the same as a fresh one, the word at the cursor left alone until the cursor leaves it, off : gone."""
 import sys, os, random, re
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '../spell')]
@@ -6,13 +6,13 @@ import emu, splib, types
 from emu import K
 src = open(os.path.join(HERE, 'mkdoc.py'), encoding='utf8').read(); mkdoc = types.SimpleNamespace(); ns = {}     # (its codes only : importing it writes doc0.bin)
 exec(src[src.index('lat1 = ['):src.index('B, I, U = ')], ns); mkdoc.code, mkdoc.mark = ns['code'], ns['mark']
-args = [a for a in sys.argv[1:] if a != 'long']; LONG = 'long' in sys.argv; seed = int(args[0]) if args else 1; rnd = random.Random(seed); fails = 0
+args = [a for a in sys.argv[1:] if a not in ('long', 'en')]; LONG = 'long' in sys.argv; EN = 'en' in sys.argv; seed = int(args[0]) if args else 1; rnd = random.Random(seed); fails = 0
 def check(n, ok, info=''):
     global fails; fails += not ok
     if n or not ok: print('%-62s %s %s' % (n[:62], 'OK' if ok else 'FAIL', '' if ok else info))
 good = 'alma körte szilva a az és nagyon jó volt ház asztal kis nagy fekete fehér Péter ült olvasott könyvet szép idő mert tegnap'.split()
 bad = 'almma körtte szillva naygon hzá asztall fekette fehréb olvasótt könyvvet szpé tegnpa Xaver Zorka'.split()
-if len(args) > 1: D = splib.Dic(open(args[1], 'rb').read())
+if len(args) > 1: D = splib.Dic(open(args[1], 'rb').read(), banks=splib.BANKS_EN if EN else splib.BANKS)
 else:
     D = splib.Dic()
     for w in good: D.add(w.lower(), splib.NAME if w[0].isupper() else splib.WORD)
@@ -59,6 +59,10 @@ step.t = None; step.sp = 0
 e.step = step
 e.run_frames(60); e.run_until('loop'); os.remove(fn)
 b = (ram[L['img_bank']] + 4 + 0x0E) << 16; e.reu[b:b + len(D.b)] = D.b
+if EN:                                                  # (the English list : its size in OV_SPL's sp_nb, there or in its REU image)
+    ram[L['sp_en']] = 1; a = L['sp_nb']
+    if ram[L['ovl_cur']] == 16: ram[a] = 7
+    else: e.reu[0x35000 + a - 0xC000] = 7
 w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
 TX = emu.const('TEXT'); text = lambda: bytes(ram[TX:TX + w('doclen')])
 def call(addr):

@@ -13,7 +13,7 @@ for o in range(0xC0, 0x100):
     k = code(chr(o))
     if k != 63 and not let[k] and o not in (0xD7, 0xF7): let[k] = 0x40
 with open(os.path.join(HERE, '../upic/spell.inc'), 'w') as f:
-    f.write('; made by tools/spell/mkinc.py\nSP_BANKS = %d\n        .assert SP_BANKS = 17, error, "spell.s multiplies by 17"\n' % splib.BANKS)
+    f.write('; made by tools/spell/mkinc.py\nSP_BANKS = %d\n' % splib.BANKS)
     f.write('sp_t:\n' + rows(splib.T))
     f.write('sp_seed:                                ; a word, a name, a stem, a suffix (5 each)\n' + rows([x for k in (splib.WORD, splib.NAME, splib.STEM, splib.SUFF) for x in splib.start(k)], 5))
     f.write('sp_let:\n' + rows(let))

@@ -56,7 +56,15 @@ crt $ROOT/build/plume-upic-hu.crt md
 DIC=$ROOT/build/spell/plume-hu.dic              # (tools/spell/mkdic.py) : the same program with the word list inside : a Megabyter, banks 64..199
 if [ -f $DIC ]; then
     [ $(wc -c < $DIC) -eq 1114112 ] || { echo "plume-hu.dic : size"; exit 1; }
-    printf PLUMEDIC > $ROOT/build/cls/dicmark.bin
-    crt $ROOT/build/plume-upic-hu-dic.crt mb 32=$ROOT/build/cls/dicmark.bin 64=$DIC
+    DEN=$ROOT/build/spell/plume-en.dic          # (tools/spell/mkdic_en.py) : the English list, banks 200..255 ; the mark : "H", "E" (files.s sp_cart)
+    if [ -f $DEN ]; then
+        [ $(wc -c < $DEN) -eq 458752 ] || { echo "plume-en.dic : size"; exit 1; }
+        printf PLUMEDICHE > $ROOT/build/cls/dicmark.bin
+        EN="200=$DEN"
+    else
+        printf PLUMEDICH > $ROOT/build/cls/dicmark.bin
+        EN=
+    fi
+    crt $ROOT/build/plume-upic-hu-dic.crt mb 32=$ROOT/build/cls/dicmark.bin 64=$DIC $EN
 fi
 ls -l $ROOT/build/plume-upic-hu*.crt

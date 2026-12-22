@@ -79,8 +79,10 @@ class Emu:
                 self.cart = {23 + k // 0x2000: o[k:k + 0x2000].ljust(0x2000, b'\0') for k in range(0, len(o), 0x2000)}
                 df = os.path.join(HERE, '../../build/spell/plume-hu.dic')
                 if self.mb and os.path.exists(df):                      # the word list inside
-                    w = open(df, 'rb').read(); self.cart[32] = b'PLUMEDIC'.ljust(0x2000, b'\xff')
+                    w = open(df, 'rb').read(); de = df.replace('-hu.', '-en.'); en = os.path.exists(de)
+                    self.cart[32] = (b'PLUMEDICH' + b'E' * en).ljust(0x2000, b'\xff')      # (mkcart.sh : "E" : the English list too)
                     self.cart.update({64 + k // 0x2000: w[k:k + 0x2000] for k in range(0, len(w), 0x2000)})
+                    if en: w = open(de, 'rb').read(); self.cart.update({200 + k // 0x2000: w[k:k + 0x2000] for k in range(0, len(w), 0x2000)})
             else:                                                       # else straight into the REU (ovl_bank / ovl_reu)
                 for n in range(len(o) // 0x1000):
                     a = (0x8000 + n * 0x1000) if n < 8 else (0x38000 + (n - 8) * 0x1000) if n < 16 else 0x35000

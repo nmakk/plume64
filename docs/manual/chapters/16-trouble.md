@@ -27,7 +27,7 @@ Every computer has its moods. This chapter lists the messages PlumE may show, an
 | *No pictures in a table.* | Put the picture before or after the table. |
 | *Images need a 16 MB REU.* | Set the REU to 16 MB in the Ultimate's menu. |
 | *The picture cannot be read.* | The file is not a PNG, JPEG, Koala or Art Studio picture, or it is a progressive JPEG or interlaced PNG. Save it again on the PC. |
-| *The word list cannot be read. Copy plume-hu.dic to USB or SD.* | The spelling list was not found. The released `.crt` file has it inside; with another build, copy `plume-hu.dic` to the USB stick or SD card. |
+| *The word list cannot be read. Copy plume-hu/en.dic to USB or SD.* | The spelling list was not found. The released `.crt` file has both lists inside; with another build, copy `plume-hu.dic` (Hungarian) or `plume-en.dic` (English) to the USB stick or SD card. |
 | *Needs a 16 MB REU.* | The spelling checker needs the REU set to 16 MB. |
 | *No word at the cursor.* | *Learn word* needs the cursor on a word. |
 | *The word is in the list already.* | Nothing to learn. |

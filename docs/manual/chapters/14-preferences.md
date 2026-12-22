@@ -17,7 +17,7 @@ The **Prefs** menu holds every setting of PlumE in one place. A tick shows what 
 | **Themes** | <kbd>CTRL</kbd>+<kbd>←</kbd> | the next of the four colour themes (chapter 7) |
 | **Small font** | | the small font; not ticked, the big one (chapter 7) |
 | **Fixed width** | | every letter as wide as the others (chapter 7) |
-| **Spelling** | | the Hungarian spelling checker (chapter 11) |
+| **Spelling** | | the spelling checker: off, Hungarian (HU) or English (EN); see chapter 11 |
 | **Overwrite** | <kbd>SHIFT</kbd>+<kbd>INST/DEL</kbd> | typing replaces the letters instead of pushing them aside (chapter 6) |
 | **Autosave** | | a quick save by itself, 30 seconds after you stop (chapter 12) |
 
@@ -30,4 +30,4 @@ With **Soft scroll** ticked, the page moves a pixel at a time, as smoothly as on
 The settings are kept in `/Flash/config/plumeu.cfg` on the Ultimate, together with the screen position. You never need to touch this file.
 
 > [!NOTE]
-> Your own spelling words are kept separately, in `/Flash/config/plume-words.txt` (chapter 11).
+> Your own spelling words are kept separately, in `/Flash/config/plume-words.txt` and `plume-words-en.txt` (chapter 11).

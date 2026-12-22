@@ -1,0 +1,2 @@
+The spelling checker underlines what is wrong. Yesterday Peter went to London and bought a kilo of aples.
+I don't think it's a problem: the colour and the color are both right, but recieve is not. Teh end.

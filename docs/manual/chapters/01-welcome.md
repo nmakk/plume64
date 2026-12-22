@@ -14,7 +14,7 @@ PlumE grew out of *Plume*, a word processor for the C64 by LABBEJ27. The edition
 - the page glides smoothly up and down, a pixel at a time;
 - pictures from a PC or a camera (PNG and JPEG) can be put into a document;
 - tables can calculate, like a small spreadsheet;
-- a Hungarian spelling checker underlines the words it does not know;
+- a Hungarian and English spelling checker underlines the words it does not know;
 - documents of several megabytes can be written and searched.
 
 > [!NOTE]

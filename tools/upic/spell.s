@@ -10,7 +10,8 @@ K_WORD  = 0                     ; sp_seed offsets
 K_NAME  = 5
 K_STEM  = 10
 K_SUFF  = 15
-SP_MAX  = 64                    ; (a longer token is taken as right)
+SP_MAX  = 64
+SP_BANKS_EN = 7                 ; (the English list : tools/spell/mkdic_en.py)                    ; (a longer token is taken as right)
 
 ; sp_w (sp_n bytes : sp_let codes, bit 7 a capital), sp_1st (<> 0 : starts a sentence) -> C = 1 : wrong
 ow_add: inc ow_set                      ; (spellown.s : what is not right yet goes into the list ; ow_new <> 0 : there was some)
@@ -157,21 +158,20 @@ sp_step:
         rts
 
 ; the state's 6 bits -> C = 0 : all set
-sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        sta sp_bk
-        lda sp_h+1
-        asl a
-        asl a
-        asl a
-        asl a
+sp_hit: lda sp_h+1                      ; the bank : h1 * sp_nb / 256 (17 Hungarian, 7 English)
+        sta sp_by
+        lda #0
+        ldx #8
+        lsr sp_by
+@mu:    bcc :+
         clc
-        adc sp_h+1
-        lda sp_bk
-        adc #SP_BANK0+4                 ; (C = 0 after it ; + 4 : the Upic's own banks)
+        adc sp_nb
+:       ror a
+        ror sp_by
+        dex
+        bne @mu
+        clc
+        adc #SP_BANK0+4                 ; (+ 4 : the Upic's own banks)
         adc img_bank
         sta sp_bk
         lda sp_h+3
@@ -240,37 +240,32 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * 17 / 256
 @nf:    io_off
         sec
         rts
-; ---------------- Edit > Spelling : on / off, the first time with the word list read into the REU ----------------
-sp_toggle:
-        lda sp_on
-        beq @on
-        lda #0
-        sta sp_on
-        jsr cur_hide                    ; (the waves away)
-        jmp draw_view
-@on:    lda sp_ok
-        bne @y
-        lda img_bank
-        bne @r
-        lda #MSG_SPRE
-        bne @m
-@r:     jsr sp_busy
-        jsr sp_load
-        jsr sp_idle
-        bcc @l
-        lda #MSG_SPNF
-@m:     ocall OV_DLG, dlg_show
+; ---------------- the language sp_en (0 Hungarian, 1 English) : the list's size, its file, the own words' file (files.s : spl_on) ----------------
+sp_lng: ldx sp_en
+        lda sp_nbt,x
+        sta sp_nb
+        sta sp_lrow+8
+        lda sp_c1,x
+        sta sp_name+6
+        lda sp_c2,x
+        sta sp_name+7
+        txa
+        asl a
+        asl a
+        asl a
+        tax
+        ldy #0
+@c:     lda ow_sx,x
+        sta ow_name+OW_SFX,y
+        inx
+        iny
+        cpy #8
+        bne @c
         rts
-@l:     inc sp_ok
-@y:     lda ow_ok                       ; the own words, once
-        bne @z
-        inc ow_ok
-        jsr sp_busy
-        jsr ow_load
-        jsr sp_idle
-@z:     lda #$FF                        ; (the whole view to look at)
-        sta sp_on
-        rts
+sp_nbt: .byte SP_BANKS, SP_BANKS_EN
+sp_c1:  .byte "he"
+sp_c2:  .byte "un"
+ow_sx:  .byte ".txt", 0, 0, 0, 0, "-en.txt", 0
 
 sp_busy:
         ocall OV_IX, led_stop           ; (a LED command half done on the UCI)
@@ -298,7 +293,7 @@ sp_load:
         jsr sp_reu
         bcs @nx
         lda ow_len+2                    ; all of it came ?
-        cmp #SP_BANKS
+        cmp sp_nb
         bne @nx
         lda ow_len
         ora ow_len+1
@@ -386,11 +381,12 @@ ow_lrow: .byte 1, $21, 0, OW_HI, OW_BANK+4, 0, 0, OW_MAX, 0, 0
 sp_lrow: .byte 1, $21, 0, 0, SP_BANK0+4, 0, 0, 0, SP_BANKS, 0
 sp_name: .byte "plume-hu.dic"
 sp_nend:
-ow_name: .byte "/Flash/config/plume-words.txt", 0
+ow_name: .byte "/Flash/config/plume-words.txt", 0, 0, 0, 0       ; (sp_lng : English "-en.txt" from OW_SFX on)
+OW_SFX  = 25
 sp_dirs: .byte 0, "/Usb0/", 0, "/Usb1/", 0, "/Usb2/", 0, "/SD/", 0, "/Flash/", 0, $FF      ; (first : the Ultimate's working folder)
 
         .include "uci.inc"
-sp_ok:  .byte 0                         ; the word list is in the REU
+sp_nb:  .byte SP_BANKS                  ; the list's 64 KB banks (sp_lng)
 sp_cb   = NEWBUF                        ; (136 bytes : a word's letters may be 2 bytes each) 26f-U : the relayout's buffer,
         .assert 136 <= 192, error, "sp_cb in NEWBUF"   ; free while a command goes to the Ultimate (not part of the overlay)
 sp_bit: .byte 1, 2, 4, 8, 16, 32, 64, 128

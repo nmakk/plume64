@@ -722,7 +722,7 @@ init:
         jmp go2
         .ifdef CRT
 ; the word list in the cartridge (a Megabyter CRT : DIC_BANK0.., DIC_MARK says so) -> the image store, as sp_load puts it ; sp_ok set in
-; the spelling overlay's REU image. A Magic Desk CRT has none : Edit > Spelling reads the file.
+; the undo overlay's REU image. A Magic Desk CRT has none : Edit > Spelling reads the file.
 DIC_MARK  = 32
 DIC_BANK0 = 64
 dic_cp: lda img_bank
@@ -790,7 +790,7 @@ dic_d:  .word $8000, 0
         .byte 0
         .word $2000
         .byte 0, 0, 0
-        .word dic_1, $5000+sp_ok-$C000  ; (ovl_bank / ovl_reu of OV_SPL)
+        .word dic_1, $A000+sp_ok-$C000  ; (ovl_bank / ovl_reu of OV_UNDO : files.s sp_ok = 1, the Hungarian list)
         .byte 3
         .word 1
         .byte 0, 0

@@ -305,31 +305,244 @@ file_cmd:
 @sr:    lda #$FF                        ; 26f-U : the Prefs as the file holds them now (ix_tick : a new snapshot)
         sta pf_snap
         lda sp_rst                      ; at start : Spelling on as it was left
-        beq spl_x
-        dec sp_rst
-        lda #1                          ; (cannot be : saved as off, the message comes once)
+        bne :+
+        rts
+:       dec sp_rst
+        jsr spl_st
+        ora #$80                        ; (as on : saved only when the list is not there, the message comes once)
         sta sp_was
-        bne spl_t
-; Edit > Spelling (A = 13), Add word (14) : on or off now ? kept in plumeu.cfg
+        ocall OV_UNDO, spl_on
+        jmp spl_c
+; Prefs > Spelling (A = 13) : off -> the keyboard layout's language -> the other one -> off ; Add word (14) ; kept in plumeu.cfg
 spl_cmd:
-        ldx sp_on
-        stx sp_was
+        pha
+        jsr spl_st
+        sta sp_was
+        pla
         cmp #14
         beq spl_a
-spl_t:  ocall OV_SPL, sp_toggle
+        lda sp_on
+        beq @ly
+        lda sp_en                       ; (0 Hungarian, 1 English ; hun_on 1 : the HUN layout)
+        eor hun_on
+        beq @of                         ; (the other one : off)
+        ocall OV_UNDO, spl_off
+        lda sp_en
+        eor #1
+        bpl @set
+@ly:    lda hun_on
+        eor #1
+@set:   sta sp_en
+        ocall OV_UNDO, spl_on
         jmp spl_c
-spl_a:  ocall OV_SPL, sp_add
-spl_c:  ldx sp_on
-        beq @off
-        lda sp_was
-        bne spl_x
-        beq @sv
-@off:   lda sp_was
+@of:    ocall OV_UNDO, spl_off
+        jmp spl_c
+spl_a:  lda sp_on                       ; Add word : spelling on first (in its language)
+        bne @a
+        ocall OV_UNDO, spl_on
+        lda sp_on
+        beq spl_c
+@a:     ocall OV_SPL, sp_add
+spl_c:  ocall OV_UNDO, spl_lbl
+        jsr spl_st
+        cmp sp_was
         beq spl_x
-@sv:    ocall OV_MS, pf_save            ; (26f-U : by the Upic itself)
-        rts
+        ocall OV_MS, pf_save            ; (26f-U : by the Upic itself)
 spl_x:  rts
+spl_st: lda sp_on                       ; -> $80 on | the language
+        beq :+
+        lda #$80
+:       ora sp_en
+        rts
 sp_was: .byte 0
+        .segment "OV_UNDO"               ; (26f-U : the room is there)
+sp_ok:  .byte 0                         ; the list in the REU : 0 none, 1 Hungarian, 2 English ; + $80 : its own words added
+spl_off:
+        lda #0
+        sta sp_on
+        jsr cur_hide                    ; (the waves away)
+        jmp draw_view
+; spelling on in the language sp_en : its list into the REU (the cartridge, else the file), then its own words
+spl_on: lda img_bank
+        bne @r
+        lda #MSG_SPRE
+        bne @m
+@r:     ldx sp_en
+        inx
+        txa
+        eor sp_ok
+        and #$7F
+        beq @h
+        jsr spl_busy
+        ocall OV_SPL, sp_lng
+        jsr sp_cart
+        bcc @l
+        ocall OV_SPL, sp_load
+@l:     jsr spl_idle
+        ldx sp_en
+        inx
+        bcc @k
+        ldx #0
+@k:     stx sp_ok
+        bcc @h
+        lda #MSG_SPNF
+@m:     ocall OV_DLG, dlg_show
+        rts
+@h:     lda sp_ok
+        bmi @z
+        ora #$80
+        sta sp_ok
+        jsr spl_busy
+        ocall OV_SPL, ow_load
+        jsr spl_idle
+@z:     lda #$FF                        ; (the whole view to look at)
+        sta sp_on
+        rts
+spl_busy:
+        ocall OV_IX, led_stop           ; (a LED command half done on the UCI)
+        ocall OV_FILE, cc_on            ; (the pointer a little calculator meanwhile)
+        rts
+spl_idle:                               ; (C kept)
+        php
+        ocall OV_FILE, cc_off
+        plp
+        rts
+; Prefs > Spelling's right column : the language (OV_MENU's REU image)
+spl_lbl:
+        lda sp_on
+        beq @w
+        lda sp_en
+        asl a
+        adc #2                          ; (C = 0)
+@w:     clc
+        adc #<spl_lt
+        sta r0
+        lda #>spl_lt
+        adc #0
+        sta r0+1
+        lda #<(ml_spl - OVL)
+        sta r1
+        lda ovl_reu+OV_MENU
+        clc
+        adc #>(ml_spl - OVL)
+        sta r1+1
+        lda ovl_bank+OV_MENU
+        sta t0
+        ldw r2, 2
+        lda #$90
+        jmp dma
+spl_lt: .byte "  HUEN"
+        .ifdef CRT
+; the list sp_en from the cartridge (bank DIC_MARK : "PLUMEDIC", then "H" / "E" : which lists are there) -> the REU as dic_cp
+; puts it ; in 2 KB pieces in the free time (the picture undisturbed) ; C = 1 : not there
+DIC_EN0 = 200
+sp_cart:
+        ldx sp_en
+        lda spc_b0,x
+        sta spc_b
+        lda spc_e0,x
+        sta spc_e
+        lda img_bank
+        clc
+        adc #SP_BANK0+4
+        sta spc_k
+        lda #0
+        sta spc_h
+        jsr spc_on
+        lda #DIC_MARK
+        sta $DE00
+        ldx #7
+@m:     lda $8000,x
+        cmp spc_mk,x
+        bne @no
+        dex
+        bpl @m
+        ldx sp_en
+        lda $8008,x
+        cmp spc_l,x
+        bne @no
+        jsr spc_of
+@b:     lda #$80
+        sta spc_a
+@p:     jsr lines_left
+        cmp #19
+        bcc @p
+        jsr spc_on
+        lda spc_b
+        sta $DE00
+        lda #0
+        sta $DF02
+        sta $DF04
+        sta $DF07
+        sta $DF0A
+        lda spc_a
+        sta $DF03
+        lda spc_h
+        sta $DF05
+        lda spc_k
+        sta $DF06
+        lda #8
+        sta $DF08
+        lda #$90
+        sta $DF01
+        jsr spc_of
+        lda spc_h
+        clc
+        adc #8
+        sta spc_h
+        bne :+
+        inc spc_k
+:       lda spc_a
+        clc
+        adc #8
+        sta spc_a
+        cmp #$A0
+        bne @p
+        inc spc_b
+        lda spc_b
+        cmp spc_e
+        bne @b
+        clc
+        rts
+@no:    jsr spc_of
+        sec
+        rts
+spc_on: php                             ; the cartridge in at $8000 (the ROMs too : no interrupt)
+        pla
+        sta spc_i
+        sei
+        lda $01
+        sta spc_1
+        lda #$37
+        sta $01
+        lda #0
+        sta $DE02
+        rts
+spc_of: lda #$82
+        sta $DE02
+        lda spc_1
+        sta $01
+        lda spc_i
+        pha
+        plp
+        rts
+spc_mk: .byte "PLUMEDIC"
+spc_l:  .byte "HE"
+spc_b0: .byte DIC_BANK0, DIC_EN0
+spc_e0: .byte DIC_BANK0+SP_BANKS*8, <(DIC_EN0+SP_BANKS_EN*8)
+spc_b:  .byte 0
+spc_e:  .byte 0
+spc_k:  .byte 0
+spc_h:  .byte 0
+spc_a:  .byte 0
+spc_i:  .byte 0
+spc_1:  .byte 0
+        .else
+sp_cart:
+        sec
+        rts
+        .endif
+        .segment "OV_FILE"
 ; the settings record pos_t (4 bytes) from the variables
 pos_build:
         lda p_first                     
@@ -349,7 +562,11 @@ pos_build:
 :       sta pos_t+1
         lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
         sta pos_t+2
-        lda hun_on
+        lda sp_en                       ; (bit 6 : English spelling, bit 5 : Autosave off)
+        asl
+        ora au_off
+        asl
+        ora hun_on
         asl
         ora snd_off
         asl
@@ -992,8 +1209,13 @@ pf_read:                                ; 26f-U, at start : the Prefs from plume
         txa                             ; (26f-U : bit 5 : Autosave off)
         lsr
         lsr
+        tay
         and #1
         sta au_off
+        tya                             ; (bit 6 : English spelling)
+        lsr
+        and #1
+        sta sp_en
         lda pos_t+2
         and #3
         ora #$80

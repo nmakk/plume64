@@ -472,7 +472,7 @@ dg_tab: .word st_quit, st_lose, 0, 0
         .byte 0
 st_spl:   .byte "Spelling", 0
 st_sp1:   .byte "The word list cannot be read.", 0
-st_sp2:   .byte "Copy plume-hu.dic to USB or SD.", 0
+st_sp2:   .byte "Copy plume-hu/en.dic to USB or SD.", 0
 st_sp3:   .byte "Needs a 16 MB REU.", 0
 st_spa:   .byte "Add word", 0
 st_sp4:   .byte "No word at the cursor.", 0

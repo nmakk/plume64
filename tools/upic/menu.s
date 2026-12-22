@@ -762,7 +762,7 @@ mn_mark:
         lsr
         lsr
         and #7
-        jmp @cc
+        bpl @cc
 @c0:    lda #0
 @cc:    cmp mn_i
         beq @y
@@ -786,7 +786,7 @@ mn_mark:
         bne @h0
         lsr
 @f1:    and #1
-        jmp @nz
+        bpl @nz
 @h0:    lda sp_on
         cpx #9
         beq @nz
@@ -1025,7 +1025,9 @@ ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U:
 ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
           .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
 ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Soft scroll", 0, 0, "Screen position...", 0, 0, "Show plain text", 0, 0
-          .byte "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, "Spelling", 0, 0, "Overwrite", 0, "SHIFT+DEL", 0, "Autosave", 0, 0, $FF
+          .byte "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, "Spelling", 0
+ml_spl:   .byte "  ", 0                  ; (files.s spl_lbl : the language)
+          .byte "Overwrite", 0, "SHIFT+DEL", 0, "Autosave", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
 mn_kb:  .byte 0

@@ -1441,3 +1441,4 @@ s_ovr:  .byte "O", 0
         .segment "CODE"
         .segment "CODE"
 au_off: .byte 0                         ; 26f-U : Prefs > Autosave : 0 on (the default), 1 off (resident : menus, ix, settings)
+sp_en:  .byte 0                         ; 26f-U : the spelling language : 0 Hungarian, 1 English (files.s spl_cmd ; spell.s)

@@ -1,12 +1,26 @@
 # Spelling
 
-PlumE can check your Hungarian spelling as you write. Words it does not know get a **red wavy line** underneath, so you can see a typing mistake at a glance.
+PlumE can check your spelling as you write, in **Hungarian** or in **English**. Words it does not know get a **red wavy line** underneath, so you can see a typing mistake at a glance.
 
-## Switching it on
+## Switching it on, choosing the language
 
-Choose **Prefs > Spelling**. A tick appears next to it, and the checker starts its work. PlumE remembers the choice, so it is still on the next time you start.
+Choose **Prefs > Spelling**. A tick appears next to it, the language shows on the right of the item (**HU** or **EN**), and the checker starts its work. Choosing the item again moves on:
 
-The Hungarian word list is inside the cartridge file; there is nothing to install. The checker needs the REU set to **16 MB** (otherwise it says *Needs a 16 MB REU.*).
+| Each time you choose it | With the HUN keyboard layout | With the C64 layout |
+|---|---|---|
+| first | Hungarian | English |
+| second | English | Hungarian |
+| third | off | off |
+
+So the first choice always gives the language of your keyboard layout, and the second the other language. PlumE remembers both the switch and the language, so they are the same the next time you start.
+
+Changing the layout later (<kbd>C=</kbd>+<kbd>SPACE</kbd>) does not change the language: you can type formulas with the C64 layout in a Hungarian letter, and the Hungarian checking goes on.
+
+Both word lists are inside the cartridge file; there is nothing to install. Switching to the other language takes a few seconds while its list is copied into the REU (the pointer turns into a little calculator meanwhile). The checker needs the REU set to **16 MB** (otherwise it says *Needs a 16 MB REU.*).
+
+### The English list
+
+The English list knows about 150,000 words, in **both American and British spelling**: *color* and *colour*, *organize* and *organise* are all right. A word with an apostrophe is checked in its parts, so *don't*, *it's* and *Peter's* are fine.
 
 ## How it works
 
@@ -21,8 +35,8 @@ A rare word, a technical term, a word from your own dialect: some correct words 
 
 Only that exact form is learned. After teaching it *kukutyin*, the word *kukutyinban* is still marked; teach it too if you need it.
 
-Your words are kept in a plain text file, `/Flash/config/plume-words.txt`, one word to a line. You can open it with PlumE itself to correct or remove a word; a removed word is forgotten at the next start.
+Your words are kept in a plain text file, one word to a line: Hungarian words in `/Flash/config/plume-words.txt`, English words in `/Flash/config/plume-words-en.txt`. A word is learned for the language that is on. You can open the files with PlumE itself to correct or remove a word; a removed word is forgotten at the next start.
 
 ## What it cannot do
 
-The checker compares each word with its list; it does not understand grammar. A rare but correct word may be marked, and a mistyped word that happens to be another real word (*kör* instead of *kor*) is not noticed. It is a helpful eye, not a teacher.
+The checker compares each word with its list; it does not understand grammar. A rare but correct word may be marked, and a mistyped word that happens to be another real word (*kör* instead of *kor*, *form* instead of *from*) is not noticed. It is a helpful eye, not a teacher.

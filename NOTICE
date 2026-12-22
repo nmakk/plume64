@@ -11,4 +11,8 @@ Third-party components:
   Hermit Dave (https://github.com/hermitdave/FrequencyWords, from OpenSubtitles data, CC BY-SA 4.0); changed: only the word
   forms accepted by the Hunspell dictionary hu_HU are kept, with names, stems and endings added, stored as a Bloom filter
   (tools/spell). Hunspell hu_HU: Magyar Ispell, Laszlo Nemeth and Ferenc Godo, MPL 2.0 (or LGPL 3+).
+- The English word list inside the same file (cartridge banks 200-255) is a separate work under the same CC BY-SA 4.0
+  licence, made from FrequencyWords by Hermit Dave (en_full, CC BY-SA 4.0); changed: only the word forms accepted by the
+  Hunspell dictionaries en_US or en_GB are kept, with their base words added, split at apostrophes, stored as a Bloom filter
+  (tools/spell/mkdic_en.py). Hunspell en_US: SCOWL by Kevin Atkinson (BSD-style licence); en_GB: Marco A. G. Pinto (LGPL).
 - The small font of PlumE REU (tools/mkfont_small.py) is original work for this project, MIT License.
