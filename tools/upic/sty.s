@@ -1209,15 +1209,7 @@ font_togg:                              ; A = 2 : Fixed width (26d font_fix : ev
         jsr ft_mark
         pla
         sta d_small
-        jsr font_load
-        ldx #4                          ; other line breaks : the line index again (26d font_fix)
-        lda #0
-@z:     sta ix_n,x                      ; (ix_n, ix_tot)
-        dex
-        bpl @z
-        lda #1
-        sta ix_rs
-        sta ix_go
+        ocall OV_DLG, ft_load            ; (26f-U : the font, the line index again)
         ocall OV_DOC, tl_inval          ; (the paragraph line table : the old font's breaks)
         lda #$FF
         sta g_pen

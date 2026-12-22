@@ -673,3 +673,16 @@ rv_e:   .word 0
 rv_d:   .word 0
 rv_l:   .byte 0
 rv_in:  .byte 0
+
+; 26f-U : font_togg (OV_STY) : A = d_small : the font loaded, the line index again (26d font_fix : other line breaks)
+ft_load:
+        jsr dlu::font_load
+        ldx #4
+        lda #0
+@z:     sta ix_n,x                      ; (ix_n, ix_tot)
+        dex
+        bpl @z
+        lda #1
+        sta ix_rs
+        sta ix_go
+        rts

@@ -548,38 +548,6 @@ use_dfont:
         ora f_tmp
         sta g_fsm
         rts
-; fonts from the REU (bank 0) : A = d_small : 1 small, 0 normal, +2 fixed width (r0..r2, t0 kept)
-font_small_in:
-        lda #1
-font_load:
-        tay
-        ldx #5
-@s:     lda r0,x
-        pha
-        dex
-        bpl @s
-        lda t0
-        pha
-        lda dm_cmd
-        pha
-        .assert <FONT = 0 .and <REU_FONT = 0, error
-        lda #0
-        sta t0
-        sta r0
-        sta r1
-        lda #>FONT
-        sta r0+1
-        tya                             ; 0 normal $18, 1 small $10, 2, 3 with a fixed width $28, $20
-        eor #1
-        asl
-        asl
-        asl
-        adc #>REU_FONT
-        sta r1+1
-        ldw r2, FLEN
-        lda #$91
-        jsr dma
-        jmp gl_rs
         .segment "OV_UI"
         .include "uidraw.inc"
         .segment "CODE"

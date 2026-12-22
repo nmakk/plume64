@@ -222,9 +222,28 @@ input:  jsr mouse_read
         cpx #8
         bne @fk
         lda #$FF
-        sta k_held
+        sta k_held                      ; (26f-U : CTRL alone, released : Tab as CTRL+I)
+        lda k_mods
+        beq @rel
+        cmp #4
+        bne @sp
+        lda m_btn
+        bne @sp
+        lda ct_s                        ; CTRL alone : armed (0 -> 1 ; spoiled stays)
+        bne @x
+        inc ct_s
         rts
-@got:   ldy #0
+@rel:   lda ct_s
+        ldx #0
+        stx ct_s
+        cmp #1
+        bne @x
+        lda #4
+        sta k_mods
+        lda #33                         ; (I)
+        bne @eq2
+@got:   jsr @sp
+        ldy #0
 @bt:    lsr
         bcs @bi
         iny
@@ -251,8 +270,8 @@ input:  jsr mouse_read
         lda kq_t
         cmp kq_h
         bne @x
-@enq:   ldx kq_t
-        lda k_held
+@enq:   lda k_held
+@eq2:   ldx kq_t
         sta KEYQ,x
         lda k_mods
         sta KEYQ+16,x
@@ -263,6 +282,10 @@ input:  jsr mouse_read
         beq @x                          ; queue full : the key is dropped
         sta kq_t
 @x:     rts
+@sp:    sec                             ; CTRL with another key, a button or a modifier : no Tab
+        ror ct_s
+        rts
+ct_s:   .byte 0
 
 colsel: .byte $FE, $FD, $FB, $F7, $EF, $DF, $BF, $7F
 

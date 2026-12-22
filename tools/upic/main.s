@@ -299,6 +299,7 @@ handle_key:
         sta key
         bne handle_pet
         rts
+hp_t:   .byte 0                         ; (26f-U : Tab's spaces)
 handle_pet:
         lda key_m                       ; C= + cursor : selection
         and #2
@@ -338,7 +339,16 @@ handle_pet:
         bcc @k0
         rts
 @k0:    lda key
-        cmp #13
+        cmp #9                          ; (26f-U : Tab, CTRL alone or CTRL+I, outside a table : four spaces)
+        bne @k0b
+        lda #4
+        sta hp_t
+@t4:    lda #32
+        jsr insert_char
+        dec hp_t
+        bne @t4
+        rts
+@k0b:   cmp #13
         bne @k1
         lda #13
         jmp insert_char
