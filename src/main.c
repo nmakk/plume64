@@ -4455,7 +4455,7 @@ static const char pa_par[] = ")";
 static const char pa_t[] = "Dot matrix : about ";
 static const char pa_sec[] = " seconds";
 static const char pa_min[] = " minutes";
-static const char pa_keys[] = "Change with cursor keys";
+static const char pa_keys[] = "CRSR left/right: FROM/TO  up/down: page";
 static void pa_put(unsigned char row, const char *s, unsigned n, unsigned char st)     /* a text, a number after it */
 {
     pa_x = put_text(pa_x, DLG_ROW + row, s, 0);
@@ -4492,9 +4492,10 @@ static void pr_key(void)
         if (key == 3 || on_button(BTN_CANCEL_X, DLG_ROW + 7)) { pr_st = 6; return; }
         if (clicked && mouse_y / 8 == DLG_ROW + 3) { pa_f = mouse_x >= pa_mid; return; }     /* FROM or TO clicked */
     } while (!key);
-    if (key == 0x11 || key == 0x91) pa_f ^= 1;
-    else if (key == 0x1D) { if (pa_f) { if (pa_b < pg_n) ++pa_b; } else if (pa_a < pa_b) ++pa_a; }
-    else if (key == 0x9D) { if (pa_f) { if (pa_b > pa_a) --pa_b; } else if (pa_a > 1) --pa_a; }
+    if (key == 0x1D) pa_f = 1;                  /* right : TO, left : FROM ; up : a page more, down : a page less */
+    else if (key == 0x9D) pa_f = 0;
+    else if (key == 0x91) { if (pa_f) { if (pa_b < pg_n) ++pa_b; } else if (pa_a < pa_b) ++pa_a; }
+    else if (key == 0x11) { if (pa_f) { if (pa_b > pa_a) --pa_b; } else if (pa_a > 1) --pa_a; }
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
