@@ -26,6 +26,10 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - New: CTRL pressed and released alone is Tab (as CTRL+I) : the next table cell, four spaces in text. CTRL with another key works as before.
 - Fix: after Insert table, the screen could show text from the wrong place (stale rows, or the view shifted when the document is long) until it was scrolled.
 - New: printing counts the pages first, then asks which pages to print (From / To with the cursor keys) and shows the estimated time. Graphics pages hold 88 whole lines (no line cut by a page end) ; the last page is ejected after every print.
+- Printing: black-and-white pictures are never split by a page end (they start on the next page) ; graphics print in the editor's font (small / big, fixed width) ; text printing moved to its own overlay.
+- New: the status bar shows **Page n/m** outside tables (counted while idle, `~` until then), from a model of the print layout ; the page changes exactly where the printout's does.
+- New: **Prefs > Autosave** (on by default): a Quick save after about 30 s without any key, mouse or scrolling, when the document has a name and unsaved changes.
+- Fix: the keyboard LED stayed off for the whole session after one slow answer from the Ultimate ; it now tries again at the next change.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 
 ### Video mode, pointer (2026-12-20)
