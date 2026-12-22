@@ -62,7 +62,7 @@ The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` swit
 
 | Key | In a table |
 |---|---|
-| `CTRL`+`I` | next cell (with `SHIFT`: the previous one) |
+| `CTRL` alone, or `CTRL`+`I` | next cell (with `SHIFT`+`CTRL`+`I`: the previous one) |
 | cursor keys | through the text and from cell to cell |
 | `RETURN` | recalculates if needed, then moves down |
 | `SHIFT`+`HOME` | start of the cell, then its end |
@@ -219,6 +219,8 @@ Time needed: 17 min              left/right: from/to
 
 ## Keys
 
+Two keys depend on the situation: `CTRL` pressed alone is Tab (`CTRL` with another key works as usual), and on the Hungarian keyboard `0` is `0` or `ö` depending on what is before it ([details](#the-hungarian-keyboard)).
+
 | Keys | Function |
 |---|---|
 | `RUN/STOP` | menu bar (every menu works from the keyboard) |
@@ -238,10 +240,11 @@ Time needed: 17 min              left/right: from/to
 | `SHIFT`+`HOME` | start of the line, then its end |
 | `↑` | start of the document, then its end |
 | `SHIFT`+`INST/DEL` | insert / overwrite |
+| `CTRL` alone (pressed and released) | Tab, as `CTRL`+`I`: four spaces in text, the next cell in a table |
 
 ### The Hungarian keyboard
 
-- The `0` key types `0` after a digit (also in `1,05` and `10:05`) and in a formula, and `ö` everywhere else. `C=`+`0` is always `0` (for `0,5`), `C=`+`←` is always `ö`.
+- The `0` key is situation-aware: it types `0` after a digit (also in `1,05` and `10:05`) and in a formula, and `ö` everywhere else. `C=`+`0` is always `0` (for `0,5`), `C=`+`←` is always `ö`.
 - `←` is `í`. `C=`+`£` is `°`.
 - `C=`+`Space` switches to the C64 layout, where `0`, `←` and `↑` type what is printed on them.
 
