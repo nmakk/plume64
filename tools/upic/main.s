@@ -80,7 +80,10 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         jsr ovl_use
         jsr u_refresh
 @ed:    jsr gl_ed                       ; (the next key does not wait for it)
-@nu:    lda idle                        ; idle : the line index on (one piece a frame), the case LEDs
+@nu:    jsr cur_blink                   ; (the cursor drawn before the background work : a pass running into the picture keeps it)
+        jsr cur_show
+        jsr ptr_refresh
+        lda idle                        ; idle : the line index on (one piece a frame), the case LEDs
         cmp #40                         ; (26f-U : once each time it is idle for 40 frames : the page ; not between the clicks of a triple click)
         beq @ix
         cmp #17                         ; (the spelling before it ; not between two repeats of a key)
@@ -103,9 +106,7 @@ ml_ov   = * + 1                         ; (files.s spc_go : OV_UNDO, spc_step wh
         jsr ovl_use
 ml_tk   = * + 1
         jsr sp_tick
-ml_ns:    jsr cur_blink
-        jsr cur_show
-        jsr ptr_refresh
+ml_ns:  jsr cur_show                    ; (sp_tick hides it for its waves)
         jmp loop
 GL_LN   = 14
 

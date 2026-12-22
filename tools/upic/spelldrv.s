@@ -372,6 +372,7 @@ sq_first:
 
 ; the wave under [sq_ts, sq_e) of line sq_L : rows 8 and 9, two pixels up, two down ; over a letter's tail only row 9
 sq_wave:
+        jsr cur_hide                    ; (shown by the main loop before sp_tick : a wave is drawn without it ; cur_geom below)
         mvw sq_cu, cursor               ; (the cursor's own geometry gives the x, in tables and beside images too)
         mvw cursor, sq_ts
         jsr cur_geom
