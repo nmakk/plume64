@@ -688,18 +688,29 @@ ft_load:
         rts
 
 ; 26f-U : Autosave (Prefs, on by default) : called at the 40th idle frame (ix_tick), again every 256 frames while it stays
-; idle (the frame counter then the same as last time). The 7th call in a row (about 30 s) : unsaved changes, a named
+; idle (nothing changed : keys, cursor, view, text ; not the frame count, the loop may take more frames on the
+; machine). The 7th call in a row (about 30 s) : unsaved changes, a named
 ; document, the classic there : F1 (Quick save) into the key queue, as typed. Not again until something happens.
         .segment "OV_DLG"
 au_tick:
-        lda zr_frm
-        sec
-        sbc au_frm
-        ldx zr_frm
-        stx au_frm
-        tax
+        ldy #0                          ; (anything changed since the last call : the count from the start)
+.macro au_chk v, s
+        lda v
+        cmp s
         beq :+
-        lda #0                          ; (something happened between : from the start)
+        iny
+        sta s
+:
+.endmacro
+        au_chk kq_t, au_s
+        au_chk cursor, au_s+1
+        au_chk cursor+1, au_s+2
+        au_chk vp, au_s+3
+        au_chk vp+1, au_s+4
+        au_chk ix_gen, au_s+5
+        tya
+        beq :+
+        lda #0
         sta au_n
 :       inc au_n
         lda au_n
@@ -730,7 +741,7 @@ au_tick:
         beq @x
         sta kq_t
         rts
-au_frm: .byte 0
+au_s:   .res 6
 au_n:   .byte 0
 au_unt: .byte "untitled", 0
 ; Prefs items 10 (Overwrite : as SHIFT+DEL) and 11 (Autosave : on / off)

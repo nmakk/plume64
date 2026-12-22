@@ -1181,7 +1181,8 @@ le_wi2: io_on
         lda #1
         sta le_st
         rts
-; no answer for 8 seconds : not again in this session (26d dead)
+; no answer for 8 seconds : the command aborted, again at the next change (26f-U : 26d gave up for the session ;
+; the Ultimate may be busy for a while just after a load)
 le_time:
         inc le_tmo
         bne @c
@@ -1189,7 +1190,7 @@ le_time:
 @c:     lda le_tmo+1
         cmp #2
         bcc @x
-        inc le_dead
+        jsr led_stop
         lda #0
         sta led_go
 @x:     rts

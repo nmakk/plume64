@@ -61,7 +61,8 @@ def typed_wait(frames, mid_key=False):
             for k in range(6): e.run_frames(100)
             key('RIGHT')
     else:
-        for i in range(frames // 100): e.run_frames(100)
+        for i in range(frames // 100):
+            e.run_frames(100); ram[0xF5] = (ram[0xF5] + 3) & 255     # (zr_frm : the loop takes more frames now and then, as on the machine)
     return [c for c in calls if c == (0, 4)]
 qs = typed_wait(1700)
 check('30 s idle : a quick save', len(qs) == 1, '%s' % calls)
