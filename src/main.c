@@ -4398,6 +4398,7 @@ static const char pa_title[] = "Select pages to print";
 static unsigned char pr_step(void)
 {
     if (pr_st & 1) {                            /* 1 : counted, 3 : printed : the printer closed */
+        font_load(1);                           /* (the classic's own small font again) */
         cbm_close(4);
         dialog_close();
         if (!print_ok) message(S_MENU3, S_NOPRINTER, 0, 0);
@@ -4434,6 +4435,11 @@ static unsigned char pr_step(void)
     print_ok = 1;
     cbm_open(4, 4, pr_mode ? 7 : 0, "");
     if (cbm_k_readst() & 0x80) { print_ok = 0; return pr_step(); }
+    if (!pr_mode) {                             /* graphics : the editor's font (Prefs : small / big, fixed width ; its record +3 bits 0-1) */
+        mb_raw(1, outbuf, 0x0302E3UL, 1);
+        font_load(outbuf[0] & 1);
+        if (outbuf[0] & 2) font_fix();
+    }
     return pr_mode ? 20 : pr_col ? 13 : 2;
 }
 #pragma rodata-name (pop)
