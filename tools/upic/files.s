@@ -434,7 +434,7 @@ spl_lbl:
 spl_lt: .byte "  HUEN"
         .ifdef CRT
 ; the list sp_en from the cartridge (bank DIC_MARK : "PLUMEDIC", then "H" / "E" : which lists are there) -> the REU as dic_cp
-; puts it ; in 2 KB pieces in the free time (the picture undisturbed) ; C = 1 : not there
+; puts it ; in 1 KB pieces in the free time (the picture undisturbed : 2 KB took longer than the free time) ; C = 1 : not there
 DIC_EN0 = 200
 sp_cart:
         ldx sp_en
@@ -465,7 +465,7 @@ sp_cart:
 @b:     lda #$80
         sta spc_a
 @p:     jsr lines_left
-        cmp #19
+        cmp #22                         ; (1 KB : 16 lines at the bus speed a cartridge is read with, + room)
         bcc @p
         jsr spc_on
         lda spc_b
@@ -481,20 +481,20 @@ sp_cart:
         sta $DF05
         lda spc_k
         sta $DF06
-        lda #8
+        lda #4
         sta $DF08
         lda #$90
         sta $DF01
         jsr spc_of
         lda spc_h
         clc
-        adc #8
+        adc #4
         sta spc_h
         bne :+
         inc spc_k
 :       lda spc_a
         clc
-        adc #8
+        adc #4
         sta spc_a
         cmp #$A0
         bne @p
