@@ -989,6 +989,11 @@ pf_read:                                ; 26f-U, at start : the Prefs from plume
         lsr
         and #1
         sta hun_on
+        txa                             ; (26f-U : bit 5 : Autosave off)
+        lsr
+        lsr
+        and #1
+        sta au_off
         lda pos_t+2
         and #3
         ora #$80

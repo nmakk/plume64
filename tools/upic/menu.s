@@ -803,12 +803,13 @@ mn_mark:
         lda hun_on
         cpx #1
         beq @nz
+        lda au_off                      ; Autosave : on when 0
+        cpx #11
+        beq @z
         cpx #5                          ; Show plain text : on, or a text file
         bne @n
-        lda d_cl
-        cmp #2
-        beq @y
-        bne @n
+        lda d_cl                        ; (0, 1, 2 -> 0, 0, 1)
+        lsr
 @nz:    cmp #1                          ; (C = 1 : not 0)
         rts
 @z:     cmp #1                          ; (0 : on - the cpx above changed Z)
@@ -1024,7 +1025,7 @@ ml_print: .byte "Graphics", 0, "CTRL+P", 0, "Text", 0, 0, "Wide text", 0, 0, "U:
 ml_table: .byte "Insert table...", 0, 0, "Row above", 0, 0, "Row below", 0, 0, "Delete row", 0, 0, "Column left", 0, 0
           .byte "Column right", 0, 0, "Delete column", 0, 0, "Delete table", 0, 0, "Recalculate", 0, 0, $FF
 ml_help:  .byte "About PlumE", 0, 0, "HUN / C64 keys", 0, "C=+SPACE", 0, "Key click", 0, 0, "Soft scroll", 0, 0, "Screen position...", 0, 0, "Show plain text", 0, 0
-          .byte "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, "Spelling", 0, 0, "Overwrite", 0, "SHIFT+DEL", 0, $FF
+          .byte "Themes", 0, "CTRL+", 181, 0, "Small font", 0, 0, "Fixed width", 0, 0, "Spelling", 0, 0, "Overwrite", 0, "SHIFT+DEL", 0, "Autosave", 0, 0, $FF
 s_mstar:  .byte "*", 0
 mn_m:   .byte 0
 mn_kb:  .byte 0

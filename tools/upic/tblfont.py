@@ -25,7 +25,7 @@ def check(name, ok, info=''):
     global fails; fails += not ok; print('%-62s %s %s' % (name, 'OK' if ok else 'FAIL', '' if ok else info))
 def small():                                        # Prefs > Small font
     e.press([K['STOP']]); e.run_frames(4); e.press([K['LSHIFT'], K['RIGHT']]); e.run_frames(2)
-    for _ in range(4): e.press([K['LSHIFT'], K['DOWN']]); e.run_frames(2)
+    for _ in range(5): e.press([K["LSHIFT"], K["DOWN"]]); e.run_frames(2)
     e.press([K['RET']]); e.run_frames(60)
 if ram[L['d_small']] != 1: small()
 e.run_until('loop'); p = txt().index(b'After') + 3; setw('cursor', p); setw('anchor', p); e.run_frames(5)

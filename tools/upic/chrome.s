@@ -1207,11 +1207,7 @@ help_cmd:                               ; (26f-U : from menu.s cm_help)
 @h7:    bcs @ow
         ocall OV_STY, style_cmd         ; Themes, Small font, Fixed width (6-8 there too)
         jmp @sv
-@ow:    lda #$FB                        ; Overwrite : as SHIFT+DEL
-        sta key
-        lda #0
-        sta key_m
-        ocall OV_ED, handle_pet
+@ow:    ocall OV_DLG, pr_more           ; Overwrite (as SHIFT+DEL), Autosave
 @sv:    ocall OV_MS, pf_save          ; (26f-U : the Upic writes plumeu.cfg itself : the screen stays)
         rts
 @s2:    ldx has_cls

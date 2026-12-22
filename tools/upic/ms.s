@@ -1111,7 +1111,9 @@ pf_build:
 :       sta pf_rec+1
         lda theme                       ; 26f-U : the Prefs : the theme ; fonts (bits 0-1), HUN keys, key click off, overwrite
         sta pf_rec+2
-        lda hun_on
+        lda au_off                      ; (26f-U : bit 5 : Autosave off)
+        asl
+        ora hun_on
         asl
         ora snd_off
         asl

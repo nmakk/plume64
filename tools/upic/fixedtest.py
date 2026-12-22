@@ -28,8 +28,8 @@ def press(k, *mods, n=3):
 def style(item):                                        # the menu command : Small font 7, Fixed width 8
     rcall(L['cur_hide']); rcall(L['ovl_use'], 4); rcall(L['style_cmd'], item); rcall(L['ovl_use']); rest()
 def menu(item):                                         # the same with the keys : RUN/STOP, the Style menu, down to the item, RETURN
-    press('STOP'); press('RIGHT', 'LSHIFT')                 # (26f-U : the Prefs menu, the last : 11 items)
-    for _ in range(11 - item): press('DOWN', 'LSHIFT')
+    press('STOP'); press('RIGHT', 'LSHIFT')                 # (26f-U : the Prefs menu, the last : 12 items)
+    for _ in range(12 - item): press('DOWN', 'LSHIFT')
     frames(10); global MX0, MX1; MX0 = w('mn_x') + 24; MX1 = MX0 + w('mn_w'); s = e.indices().copy(); snap('fix-menu%d' % ram[L['d_small']]); press('RET'); rest(); return s
 font = lambda: bytes(ram[F:F + FNG * 9])
 out = sys.argv[1] if len(sys.argv) > 1 else None

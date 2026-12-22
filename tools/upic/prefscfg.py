@@ -14,7 +14,7 @@ for want in ((1, 0, 0, 0, 0), (0, 2, 1, 0, 0), (3, 3, 0, 1, 1), (2, 1, 1, 1, 0))
     check('   saved back the same', u.cfg == cfg, (u.cfg, cfg))
 def prefs(u, item):                                     # with the keys : RUN/STOP, left to Prefs, up from its end to the item, RETURN
     e = u.e; e.press([K['STOP']]); e.run_frames(4); e.press([K['LSHIFT'], K['RIGHT']]); e.run_frames(2)
-    for _ in range(11 - item): e.press([K['LSHIFT'], K['DOWN']]); e.run_frames(2)
+    for _ in range(12 - item): e.press([K['LSHIFT'], K['DOWN']]); e.run_frames(2)
     e.press([K['RET']]); e.run_frames(120)
 u = start(None); f0 = u.v('d_small'); s0 = u.saves
 prefs(u, 7); f1 = u.v('d_small')

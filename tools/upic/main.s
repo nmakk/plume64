@@ -1439,3 +1439,5 @@ s_c64:  .byte "C64", 0
 s_ins:  .byte "I", 0
 s_ovr:  .byte "O", 0
         .segment "CODE"
+        .segment "CODE"
+au_off: .byte 0                         ; 26f-U : Prefs > Autosave : 0 on (the default), 1 off (resident : menus, ix, settings)

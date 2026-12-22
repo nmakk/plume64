@@ -18,6 +18,7 @@ run align3k aligntest.py 3000
 run index ixtest.py 12000
 run pages pgcount.py 60000
 run pageslong pgcount.py 60000 long
+run autosave autosave.py
 run undo undotest.py
 run imgscroll imgscroll.py
 run imgrel1 imgrelfuzz.py 1 60

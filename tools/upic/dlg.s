@@ -686,3 +686,64 @@ ft_load:
         sta ix_rs
         sta ix_go
         rts
+
+; 26f-U : Autosave (Prefs, on by default) : called at the 40th idle frame (ix_tick), again every 256 frames while it stays
+; idle (the frame counter then the same as last time). The 7th call in a row (about 30 s) : unsaved changes, a named
+; document, the classic there : F1 (Quick save) into the key queue, as typed. Not again until something happens.
+        .segment "OV_DLG"
+au_tick:
+        lda zr_frm
+        sec
+        sbc au_frm
+        ldx zr_frm
+        stx au_frm
+        tax
+        beq :+
+        lda #0                          ; (something happened between : from the start)
+        sta au_n
+:       inc au_n
+        lda au_n
+        cmp #7
+        bne @x
+        lda au_off                      ; (off : no)
+        bne @x
+        lda has_cls                     ; (no classic : no)
+        beq @x
+        lda dirty
+        beq @x
+        ldx #8                          ; "untitled" : no
+:       lda DOCNAME,x
+        cmp au_unt,x
+        bne @f1
+        dex
+        bpl :-
+@x:     rts
+@f1:    ldx kq_t                        ; F1 (matrix index 4), no modifier
+        lda #4
+        sta KEYQ,x
+        lda #0
+        sta KEYQ+16,x
+        inx
+        txa
+        and #15
+        cmp kq_h
+        beq @x
+        sta kq_t
+        rts
+au_frm: .byte 0
+au_n:   .byte 0
+au_unt: .byte "untitled", 0
+; Prefs items 10 (Overwrite : as SHIFT+DEL) and 11 (Autosave : on / off)
+pr_more:
+        cmp #11
+        bne @ow
+        lda au_off
+        eor #1
+        sta au_off
+        rts
+@ow:    lda #$FB
+        sta key
+        lda #0
+        sta key_m
+        ocall OV_ED, handle_pet
+        rts

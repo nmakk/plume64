@@ -10,7 +10,7 @@ led_wh: .byte 0                 ;   the wheel sensitivity set
 .scope ixr                              ; (a copy of the document reader)
         .include "dread.inc"
 .endscope
-IXP     = 272                           ; a piece of the document (26f-U : was 320 : the page count needed the room)
+IXP     = 256                           ; a piece of the document (26f-U : was 320 : the page count, Autosave needed the room)
 IXM     = 160                           ; kept back at its end (the lines must be whole in it)
 IXBUF   = $D000 - IXP                   ; the piece (above the overlay's code, not part of its image ; 26f-U : was $CE00)
 IXREL   = (IXBUF - TEXT) & $FFFF        ; next_line works on TEXT + offset : the piece as an offset
@@ -25,6 +25,11 @@ XG      = ug                            ; a place inside the piece
 pf_tmp: .byte 0
 ix_tick:
         jsr pg_upd                      ; (26f-U : the page in the status bar)
+        lda idle                        ; (26f-U : Autosave : at the 40th idle frame, every 256 frames while idle)
+        cmp #40
+        bne :+
+        ocall OV_DLG, au_tick
+:
         lda theme                       ; 26f-U : the Prefs a key changes (theme, fonts, HUN keys, key click, overwrite) :
         asl                             ; a snapshot ; changed : saved as the picture position (150 frames after)
         asl
@@ -742,8 +747,7 @@ pg_acc: lda xa_pad                      ; an empty line under an image : nothing
         bne :+
 @one:   ldx #64
 :       stx r7
-        ldy #0
-        sty r7+1
+        sty r7+1                        ; (Y 0)
         jmp pg_add
 @x:     rts
 ; r7 as decimal -> pg_buf, X
@@ -856,11 +860,12 @@ pg_upd: lda ix_tot
         ldx #2
 :       lda pg_e,x
         cmp a24,x
-        bne :+
+        bne @ne
         dex
         bpl :-
-        bmi @le
-:       bcc @le
+@le:    mvw r4, r6                      ; (equal : not after it)
+        jmp @b
+@ne:    bcc @le
         lda r6
         sec
         sbc #1
@@ -868,8 +873,6 @@ pg_upd: lda ix_tot
         lda r6+1
         sbc #0
         sta r5+1
-        jmp @b
-@le:    mvw r4, r6
         jmp @b
 @f:     ldx #0                          ; ("Page n/m" ; 100 pages or more : "n/m" : 12 bytes at most)
         ldy #0
