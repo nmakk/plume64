@@ -30,6 +30,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - New: the status bar shows **Page n/m** outside tables (counted while idle, `~` until then), from a model of the print layout ; the page changes exactly where the printout's does.
 - New: **Prefs > Autosave** (on by default): a Quick save after about 30 s without any key, mouse or scrolling, when the document has a name and unsaved changes.
 - Fix: the keyboard LED stayed off for the whole session after one slow answer from the Ultimate ; it now tries again at the next change.
+- Fix: the cursor blinks by the frames (16 on, 16 off), not by the main loop's passes : it was faster when a pass was short, slower or skipped when one took two frames.
 - New: **English spelling**. *Prefs > Spelling* goes off -> the keyboard layout's language -> the other one -> off ; the menu shows HU or EN, and the language is saved in the config (bit 6 of the fourth byte). The English list (about 150,000 words, American and British spelling, 448 KB) is in cartridge banks 200-255 (the `.crt` is now 1.9 MB) ; one list is in the REU at a time, copied from the cartridge in the background (1 KB pieces in the free time of the idle frames : the editor goes on, no flicker) when the language changes. English own words: `/Flash/config/plume-words-en.txt`.
 - *Save as* MD from another format: a warning (colours, tables, pictures are lost) with Cancel.
 

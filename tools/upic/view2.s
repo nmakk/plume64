@@ -1099,20 +1099,20 @@ has_selection:                          ; C = 1 if a non-empty selection
         rts
 
 ; blink : every 20 frames
-cur_blink:
-        dec cur_bl
-        bne @x
-        lda #20
-        sta cur_bl
+cur_blink:                              ; by the frames (zr_frm), not the loop's passes : a pass may take two frames, or two
+        lda zr_frm                      ; passes one (gl_rdy) ; 16 frames visible, 16 not, from cur_wake on (C : +- 1 frame)
+        sbc cur_bl
+        and #16
+        eor #16                         ; (16 : visible)
+        cmp cur_vis
+        beq @x
+        sta cur_vis
         jsr cur_hide
-        lda cur_vis
-        eor #1
-        sta cur_vis
 @x:     rts
-cur_wake:                               ; after a key : visible, full period
-        lda #1
+cur_wake:                               ; after a key : visible, a whole phase
+        lda #16
         sta cur_vis
-        lda #30
+        lda zr_frm
         sta cur_bl
         rts
 

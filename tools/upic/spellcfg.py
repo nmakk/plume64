@@ -28,7 +28,7 @@ def start(cfg, files=None):
     call(u, 'file_cmd', 14); e.run_frames(60); return u
 def call(u, n, a):                                      # a command of OV_FILE called from the main loop, as at the start
     e = u.e; m = e.mpu; ram = e.mem.ram; r = L['loop'] - 1
-    for pc, v in ((L['ovl_use'], OVF), (L[n], a)):
+    for pc, v in ((L['cur_hide'], 0), (L['ovl_use'], OVF), (L[n], a)):     # (the loop hides the cursor first)
         e.run_until('loop'); ram[0x100 + m.sp] = r >> 8; ram[0xFF + m.sp] = r & 255; m.sp -= 2; m.pc = pc; m.a = v
 OVF = 9                                                # (ovl.s OV_FILE)
 u = start(None); v = u.v; pos = bytes([v('p_first'), v('p_ph')])
