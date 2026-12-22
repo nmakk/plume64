@@ -629,7 +629,7 @@ xa_e:   .res 16
 ; 26f-U : pages on paper (the classic's graphics print, estimated : a screen line 304 px, a print line 354 px in the same font ;
 ; a paragraph's last line, a table line : a whole print line ; a picture : 2 n + 1 lines, never cut ; 64 units a print line)
 PG_U    = 64 * 88                       ; a page
-PG_R    = 52                            ; a full screen line (64 * 304 / 354 = 55 ; 52 : measured on printouts)
+PG_R    = 52                            ; a full screen line (64 * 304 / 354 = 55 ; measured on printouts : 52 small font, 53 big)
 XPC:    .word 0                         ; the pages so far (from 1)
 XPF:    .word 0                         ; the current page's fill
 ix_pc:  .word 0                         ; (the build's own)
@@ -731,9 +731,13 @@ pg_acc: lda xa_pad                      ; an empty line under an image : nothing
         lda #>(IXBUF - 1)
         adc r0+1
         sta p3+1
-        ldy #0
+        ldx #PG_R                       ; (the big font : one more, measured)
+        lda d_small
+        lsr
+        bcs :+
+        inx
+:       ldy #0
         lda (p3),y
-        ldx #PG_R
         cmp #13
         bne :+
 @one:   ldx #64
