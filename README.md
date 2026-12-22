@@ -16,7 +16,7 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Formulas:** `=B2*C2`, `=SUM(ABOVE)`, `=ROUND(D6*27%;0)`, with `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT`, `ROUND`, `INT`, `ABS`, `SIGN`, `MOD`, percentages and powers, up to 3600 billion.
 - **Hungarian spell checker:** a red wave under the words it does not know; you can add your own words. The word list is inside the cartridge file.
 - **Files:** RTF, plain text, Markdown (the basic set) and its own PLM format. Pictures, tables and formulas are saved for Word and read back. *Show plain text* shows the codes behind the formatting (the RTF source, the Markdown) to edit them directly.
-- **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer.
+- **Printing:** text, tables and pictures, in colour on the Ultimate's virtual printer; choose the pages, see the time needed, and the page number in the status bar.
 - **Mouse and scrolling:** smooth scrolling (or, with *Soft scroll* off, instant jumps), exact page up / down, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
 - **Prefs menu:** every setting in one place, remembered between starts. The menus grey out what the document's format cannot hold.
 
@@ -148,7 +148,7 @@ Start a cell with `=`. Columns are A to J and rows are counted from 1, as in a s
 - A file with another ending (`.doc`, `.log`, ...) keeps its name and is saved as plain text.
 - *Save as* TXT warns that the formatting is lost; *Save as* MD from another format warns that colours, tables and pictures are lost. Both can be cancelled.
 - In RTF a table is a real table and a formula is a Word field. A table made in another program is read with columns of equal width.
-- **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one.
+- **Quick save** (`F1`) writes only the changes to a `.bck` file next to the document, and they are restored when you open it. It does not hold the data of newly inserted pictures: use *Save* after inserting one. *Prefs > Autosave* does a quick save by itself when you pause.
 - Files come from the Ultimate's file system (SD, USB, Flash, FTP) or from disk drives 8 to 11. Recent files are in the *File* menu.
 
 ### Markdown
@@ -166,10 +166,11 @@ The **extended syntax** (tables, fenced code blocks, footnotes, strikethrough, t
 
 ### Menus and preferences
 
-- **Prefs** menu: About, HUN / C64 keys, Key click, **Soft scroll**, Screen position, **Show plain text**, Themes, Small font, Fixed width, Spelling, Overwrite. Every setting is saved in `/Flash/config/plumeu.cfg` and comes back at the next start, also when it was changed with a key.
+- **Prefs** menu: About, HUN / C64 keys, Key click, **Soft scroll**, Screen position, **Show plain text**, Themes, Small font, Fixed width, Spelling, Overwrite, **Autosave**. Every setting is saved in `/Flash/config/plumeu.cfg` and comes back at the next start, also when it was changed with a key.
 - **Soft scroll** (on at first start): smooth gliding. Off: page up / down, the scroller and the wheel jump at once, and the cursor's line steps are instant.
 - **Show plain text**: the codes behind the formatting as plain text - the RTF source of an RTF document, the Markdown of an `.md` - which you can edit and save as they are; off, the formatting comes back. For a TXT file it is always on.
 - The menus follow the document's format: PLM, RTF and a new document can use everything; Markdown only bold and italic; plain text no formatting. What is not possible is greyed out, and its keys do nothing.
+- **Autosave** (on at first start): about 30 seconds after the last key, click or scroll, a document with a name and unsaved changes gets a *Quick save* (the classic screen shows for a moment). An *untitled* document is never saved by itself.
 - *Edit > Learn word* (`CTRL`+`W`) adds the word at the cursor to your own word list.
 
 ### Printing
@@ -182,11 +183,32 @@ The **extended syntax** (tables, fenced code blocks, footnotes, strikethrough, t
 |---|---|
 | **Graphics** (`CTRL`+`P`) | the page with its fonts, styles, alignment, tables and pictures |
 | **Text**, **Wide text** | fast text with the printer's own letters, always black and white |
-| **U: Eject page** | finishes the page on the Ultimate's virtual printer, so its file is written |
+| **U: Eject page** | finishes the page on the Ultimate's virtual printer, so its file is written (each print now does this by itself at the end) |
 
-- Documents with colours or pictures print **in colour** on the Ultimate's virtual printer (PNG). Real printers (Commodore MPS-803 / 801) print in black and white.
+**Choosing the pages.** A print first counts the pages, then asks which ones to print:
+
+```
+Select pages to print
+FROM: 1   ->   TO: 12   (of 12)
+Time needed: 17 min              left/right: from/to
+                                 up/down: -/+
+```
+
+- `←` / `→` (or a click) chooses FROM or TO; `↓` increases the chosen number, `↑` decreases it. `RETURN` or *OK* prints, `RUN/STOP` or *Cancel* stops.
+- The time is an estimate for the chosen pages: about 1 second a line for graphics in black and white, a little more in colour, and a tenth of a second for *Text*.
+
+**How a page is laid out.**
+- *Graphics*: 88 lines a page. No line is cut by a page end, and a picture is never split: if it does not fit, it starts on the next page.
+- *Text* and *Wide text*: 60 lines a page.
+- Graphics print in the editor's font: *Small font* or the big one, and *Fixed width*, as set in *Prefs*.
+- Documents with colours or pictures print **in colour** on the Ultimate's virtual printer (PNG, one file a page). Real printers (Commodore MPS-803 / 801) print in black and white.
 - A picture takes time: a page with a photo took 82 seconds in a test. `RUN/STOP` stops the print.
 - Text beside a picture is printed below it.
+
+**Pages in the editor.** Outside a table, the status bar shows **Page 5/12**: the page of the cursor and the total, as *Graphics* prints them (inside a table the same field shows the cell, as before).
+- The count is made while you are not typing, so it costs no speed; until it is ready the field shows `Page ~`. After a change it is counted again.
+- The editor does not print to find it: it works the pages out from the lines on the screen. A full screen line is a little less than a printed one (the page is wider than the screen), a paragraph's last line, a table row and each strip of a picture count as whole printed lines, and a picture is moved whole to the next page, as in the print.
+- The page changes at the same line going down and going up. Measured against real printouts the count was exact (35 pages with the small font, 50 with the big one); in other documents it may differ by a page.
 
 ### Scrolling and the mouse
 
