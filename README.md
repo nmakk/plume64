@@ -20,6 +20,8 @@ PlumE 26f-U is the edition for the **C64 Ultimate only**. Its own engine (Upic) 
 - **Mouse and scrolling:** smooth scrolling (or, with *Soft scroll* off, instant jumps), exact page up / down, the wheel, selecting by double and triple click, and a scroll bar that follows the real height of the document.
 - **Prefs menu:** every setting in one place, remembered between starts. The menus grey out what the document's format cannot hold.
 
+**The user's manual:** [PlumE 26f-U User's Manual (PDF)](docs/manual/PlumE-26fU-Manual.pdf), from setting up to tables, formulas and printing, with examples ([chapters on GitHub](docs/manual/README.md)).
+
 The history of the changes is in [CHANGES.md](CHANGES.md).
 
 ## Quick start

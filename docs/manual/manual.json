@@ -1,0 +1,14 @@
+{
+  "edition": "26f-U",
+  "subtitle": "Edition 26f-U for the Commodore 64 Ultimate",
+  "cover_foot": "A graphical word processor \u00b7 pictures, tables that calculate, colour printing",
+  "imprint": "PlumE 26f-U \u00b7 December 2026<br>\u00a9 2026 Norbert Makk \u2013 NST Software<br>Based on Plume by LABBEJ27 \u00b7 MIT licence<br>Hungarian edition and keyboard: mkckOner",
+  "pdf": "PlumE-26fU-Manual.pdf",
+  "chapters": [
+    "01-welcome.md", "02-getting-started.md", "03-the-screen.md", "04-first-letter.md",
+    "05-moving-and-selecting.md", "06-editing.md", "07-formatting.md", "08-pictures.md",
+    "09-tables.md", "10-formulas.md", "11-spelling.md", "12-files.md", "13-printing.md",
+    "14-preferences.md", "15-keyboard.md", "16-trouble.md",
+    "a1-keys.md", "a2-limits.md"
+  ]
+}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170mm" height="240mm" viewBox="0 0 170 240">
+<defs><radialGradient id="h" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#8f8a80"/><stop offset=".6" stop-color="#47433d"/><stop offset="1" stop-color="#25221f"/></radialGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6d6d6"/><stop offset=".55" stop-color="#7a7a7a"/><stop offset="1" stop-color="#a8a8a8"/></linearGradient></defs>
+<g transform="translate(9 18.0)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 38.4)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 58.8)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 79.2)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 99.6)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 120.0)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 140.4)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 160.8)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 181.2)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 201.6)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g><g transform="translate(9 222.0)">
+<circle r="3.1" fill="#e6dcc4"/><circle r="2.7" fill="url(#h)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="2.1" rx="1" fill="url(#w)"/>
+<rect x="-9.5" y="-1.05" width="10.2" height="0.6" rx="0.3" fill="#ffffff" opacity=".45"/></g></svg>
