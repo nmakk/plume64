@@ -2,13 +2,18 @@
 ; 26f-U : pages on paper (src/main.c print_run : a counting pass, then the pages asked for).
 ; unsigned char __fastcall__ pg_line(unsigned char k) : k printer lines next (a picture : its estimate) ; returns 1 : send
 ; them, +2 : a page ended before them (pg_prev : its lines ; graphics only, text pages are the printer's own).
-; In both print overlays (src/pgline13.s : pg_line13 in OVERLAY13) ; the variables resident.
+; In the print overlays (src/pgline13.s : pg_line13 in OVERLAY13, src/pgline20.s : pg_line20 in OVERLAY20) ; the variables resident.
 ; ======================================================================================
 .ifdef OV13
         .segment "OVERLAY13"
         .export _pg_line13
         .import _pg_n, _pg_from, _pg_to, _pg_l, _pg_prev, _pg_lpp, _pg_dry, _pg_any, _pg_stop, pg_t
 _pg_line13:
+.elseif .defined(OV20)
+        .segment "OVERLAY20"
+        .export _pg_line20
+        .import _pg_n, _pg_from, _pg_to, _pg_l, _pg_prev, _pg_lpp, _pg_dry, _pg_any, _pg_stop, pg_t
+_pg_line20:
 .else
         .export _pg_line, _pg_n, _pg_from, _pg_to, _pg_r
         .export _pg_l, _pg_prev, _pg_lpp, _pg_dry, _pg_any, _pg_stop, _pg_k, pg_t

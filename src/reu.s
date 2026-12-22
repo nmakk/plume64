@@ -279,6 +279,9 @@ _ovl_load:
         cmp #OVL_BANK0 + 11     ; les overlays 11... sont dans les banques 40... (49-58 : 1-10)
         bcc :+
         sbc #19
+        cmp #49                 ; (26f-U : overlay 20 in bank 39)
+        bne :+
+        lda #39
 :       ldx #ovl_end - ovl - 1
         pha                     ; banque
 @i:     lda ovl_img,x

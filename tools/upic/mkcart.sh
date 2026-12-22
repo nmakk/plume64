@@ -10,7 +10,7 @@ mkdir -p $ROOT/build/hu-cmd $ROOT/build/cls
 rm -f $ROOT/build/plumecmd-hu.prg                 # (never a stale classic : its REU layout must match the Upic's)
 ( cd $ROOT && cl65 -t c64 -C plume-reu.cfg -Wl -D,__OVERLAYSIZE__=4352 -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE --asm-define CMDMODE \
     -g -Ln build/plumecmd-hu.lbl -o build/plumecmd-hu.prg -m build/plumecmd-hu.map --obj-path build/hu-cmd \
-    src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s src/prspec.s src/prspec13.s src/pgline.s src/pgline13.s src/prpic.s src/mdfix.s >build/plumecmd-hu.log 2>&1 ) \
+    src/main.c src/gfx.s src/font.s src/reu.s src/hunkey.s src/prspec.s src/prspec13.s src/pgline.s src/pgline13.s src/pgline20.s src/prpic.s src/mdfix.s >build/plumecmd-hu.log 2>&1 ) \
     || { grep -v "Warning" $ROOT/build/plumecmd-hu.log; echo "CLASSIC BUILD FAILED"; exit 1; }
 ( cd $ROOT && cc65 -t c64 -O -Or -Cl -DREU -DLANG_EN -DKBD_HU -DCMDMODE -o build/hu-cmd/chk.s src/main.c 2>/dev/null && python3 -I tools/upic/chkovl.py build/hu-cmd/chk.s ) \
     || { echo "CLASSIC BUILD FAILED (overlay data)"; exit 1; }
@@ -46,7 +46,7 @@ EXTRA=""
 i=0
 for f in $ROOT/build/cls/cls*.bin; do EXTRA="$EXTRA $((8+i))=$f"; i=$((i+1)); done
 for i in 0 1 2 3 4 5 6 7 8; do EXTRA="$EXTRA $((23+i))=$ROOT/build/cls/ov$i.bin"; done
-for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n > 10 ? n + 29 : 48 + n))=$f"; done
+for f in $CLS.[0-9]*; do n=${f##*.}; [ -s $f ] && EXTRA="$EXTRA $((n == 20 ? 39 : n > 10 ? n + 29 : 48 + n))=$f"; done
 python3 - <<PY                                   # the four document fonts, 2 KB each (small, normal, the same with a fixed width)
 with open("$ROOT/build/ufonts.bin", "wb") as f: f.write(b"".join(open(n + ".bin", "rb").read().ljust(2048, b"\0") for n in ("fsmall", "fnormal", "fsmallw", "fnormalw")))
 PY

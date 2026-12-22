@@ -16,6 +16,7 @@ _rows   = _text + 3200 - 14 * 60         ; (rows in src/main.c : text + PMAX ; M
         .importzp ptr1
 .else
         .export _pr_spec
+        .export _pr_pion
 .endif
 STRIP   = $0540
 PLEFT   = 71
@@ -773,7 +774,8 @@ pt_w:   .res 10
 pt_f:   .res 10
 pe_l:   .res 11
 pe_h:   .res 11
-pi_on:  .byte 0
+pi_on:
+_pr_pion: .byte 0
 pi_left: .byte 0
 pi_row: .byte 0
 pi_slot: .byte 0

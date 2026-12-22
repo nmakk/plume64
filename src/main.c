@@ -3962,6 +3962,7 @@ static void print_end(void)
 #endif
 #ifdef CMDMODE
 unsigned __fastcall__ pr_spec(unsigned p);      /* src/prspec.s (OVERLAY2) : tables, pictures on paper */
+extern unsigned char pr_pion;                   /* (its picture under way : 1) */
 unsigned __fastcall__ pr_spec13(unsigned p);    /* (the same in OVERLAY13 : the colour print) */
 #if MAXDOC != 3200u
 #error "src/prspec.s knows the place of rows : MAXDOC"
@@ -3970,8 +3971,8 @@ extern unsigned char pr_pict;                   /* it found a picture : pr_pic p
 #endif
 static void print_graphics(void)
 {
-    unsigned p = 0, n, q, x;
-    unsigned char r, card, st = 0, c, g;
+    unsigned p = 0, n, q, x, i;
+    unsigned char r, card, st = 0, c, g, k;
     pending = 0;
     wrap_width = PRINT_W;
     PA_INIT();
@@ -3982,7 +3983,13 @@ static void print_graphics(void)
 #endif
         PA_LINE(q, x, r, 1, c);
 #ifdef CMDMODE
-        g = pg_line(1);
+        k = 1;                                  /* a picture : all its strips (and the line after them) at its first : never cut by a page end */
+        if (pr_pion) k = 0;
+        else {
+            for (i = p; text[i] == 0x0B || text[i] == 0x0C || text[i] == 0x09; ++i) ;
+            if (text[i] == 0x0A && img_bank && text[i + 2] > 0x20) k = (text[i + 2] - 0x20) * 2 + 1;
+        }
+        g = pg_line(k);
         if (pg_stop) break;
         if (g & 2) {                            /* the page's end : the paper on to the next one (passes through outbuf : */
             do pass_pad(); while (pg_r < PG_ROWS);     /* before the strip, outbuf too, is drawn ; the rows so far first) */
@@ -4040,76 +4047,9 @@ static void print_graphics(void)
     pr_byte(15);
 }
 
-/* Mode texte de l'imprimante : lettre de base des codes 128 à 180
-   (œ Œ -> O ; « » ° € -> espace). */
-
-static unsigned char to_printer(unsigned char c)
-{
-    if (c >= 182) return "\"\"\"''--*"[c - 182];                /* tipografiai jelek : ASCII kozelites */
-    if (c >= 128) {
-        c -= 128;
-        if (c == 28 || c == 29) return 'O';
-        if (c < sizeof accent_base - 1) c = (unsigned char)accent_base[c];
-        else return ' ';
-    }
-    if (c >= 'a' && c <= 'z') return c - 0x20;
-    if (c >= 'A' && c <= 'Z') return c + 0x80;
-    return c;
-}
-
-static void t_out(unsigned char n)              /* a line of the text print (26f-U : only on the chosen pages) */
-{
-    if (pg_line(1) & 1) { pr_send(outbuf, n); pr_byte(CR); }
-}
-static void print_text(unsigned char wide)
-{
-    unsigned char limit = wide ? WIDE_COLS : TEXT_COLS, left = wide ? WIDE_LEFT : TEXT_LEFT, n, k;
-    unsigned p = 0, word, w, q;
-    unsigned char *line = outbuf;              /* tampon graphique, libre en mode texte */
-    if (wide) pr_byte(14);
-    memset(line, ' ', left);
-    n = left;
-#ifdef REU
-    while (print_ok && !pg_stop && !stop_pressed()) {
-        if (p >= doclen) {
-            if (!print_more()) break;
-            p = 0;
-            continue;
-        }
-#else
-    while (p < doclen && print_ok && !stop_pressed()) {
-#endif
-        if (IS_MARK(text[p]) || (text[p] < ' ' && text[p] != CR)) { ++p;
-            continue; }
-        if (text[p] == CR) {
-            t_out(n); n = left; ++p;
-
-            continue;
-        }
-        /* longueur visible du mot suivant (espace comprise) */
-        w = 0;
-        for (word = p; word < doclen && text[word] != CR; ++word) {
-            if (IS_MARK(text[word])) continue;
-            ++w;
-            if (text[word] == ' ') { ++word; break; }
-        }
-        if (n - left + w > limit && n > left) { t_out(n); n = left; }
-        for (q = p; q < word; ++q) {
-            if (IS_MARK(text[q])) continue;
-            if (n - left == limit) { t_out(n); n = left; }
-            line[n++] = to_printer(text[q]);
-        }
-#ifdef REU
-        pg_add(PGB(word - p));
-#endif
-        p = word;
-    }
-    if (n > left) t_out(n);
 #ifndef CMDMODE
-    for (k = 0; k < TEAR_TEXT; ++k) pr_byte(CR);
+#include "prtext.h"
 #endif
-    if (wide) pr_byte(15);
-}
 
 #ifdef CMDMODE
 #pragma code-name (push, "OVERLAY7")           /* (26f-U : its own overlay : the room of overlay 2 for tables and pictures) */
@@ -4176,13 +4116,69 @@ static void print_flush(void)
 #endif
 
 #ifdef CMDMODE
-static void print_body(unsigned char mode)      /* 26f-U : the printer opened by pr_open (OVERLAY14) */
+static void print_body(void)                    /* 26f-U : the B&W graphics print (the printer opened by pr_step) */
 {
     print_begin();
     pg_begin("", doc_total() * PGK);
-    if (mode == 0) print_graphics(); else print_text(mode == 2);
+    print_graphics();
     pg_end();
     print_end();
+}
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+/* 26f-U : the text print (Text / Wide) in its own overlay (20) : overlay 2's room for the graphics ; the few helpers copied */
+#pragma code-name (push, "OVERLAY20")
+#pragma rodata-name (push, "OVERLAY20")
+unsigned char __fastcall__ pg_line20(unsigned char k);
+static void tx_send(const void *d, unsigned n)
+{
+    if (!print_ok || !n) return;
+    cbm_write(4, d, n);
+    if (cbm_k_readst() & 0x80) print_ok = 0;
+}
+static void tx_byte(unsigned char b)
+{
+    tx_send(&b, 1);
+}
+static unsigned char tx_more(void)
+{
+    dpos n;
+    unsigned k;
+    print_g += doclen;
+    n = doc_total() - print_g;
+    if (!n) return 0;
+    k = n > PMAX ? PMAX : (unsigned)n;
+    doc_read(text, print_g, k);
+    if (k < n) {
+        while (k && text[k - 1] != CR) --k;
+        if (!k) k = n > PMAX ? PMAX : (unsigned)n;
+    }
+    doclen = k;
+    return 1;
+}
+#define pr_send tx_send
+#define pr_byte tx_byte
+#define print_more tx_more
+#define pg_line pg_line20
+#include "prtext.h"
+#undef pr_send
+#undef pr_byte
+#undef print_more
+#undef pg_line
+static void tx_body(unsigned char mode)
+{
+    print_win = doclen;
+    reu_move(0, text, suf_end, doclen);
+    win_in_reu = 1;
+    print_g = 0;
+    doclen = 0;
+    tx_more();
+    pg_begin("", doc_total() * PGK);
+    print_text(mode == 2);
+    pg_end();
+    win_in_reu = 0;
+    doclen = print_win;
+    reu_move(1, text, suf_end, doclen);
 }
 #else
 static void print_doc(unsigned char mode)
@@ -4438,7 +4434,7 @@ static unsigned char pr_step(void)
     print_ok = 1;
     cbm_open(4, 4, pr_mode ? 7 : 0, "");
     if (cbm_k_readst() & 0x80) { print_ok = 0; return pr_step(); }
-    return pr_col ? 13 : 2;
+    return pr_mode ? 20 : pr_col ? 13 : 2;
 }
 #pragma rodata-name (pop)
 #pragma code-name (pop)
@@ -4513,7 +4509,7 @@ static void print_run(unsigned char mode)       /* a nyomtatas az aktualis betuk
         ovl_load(e);
         if (e == 19) { pa_draw(); ovl_load(14); pr_key(); }
         else if (e == 13) c_body();
-        else print_body(mode);
+        else if (e == 20) tx_body(pr_mode); else print_body();
     }
     if (pg_any) { ovl_load(7); print_flush(); }        /* the last page out */
 }
