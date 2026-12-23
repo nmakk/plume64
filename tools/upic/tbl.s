@@ -474,7 +474,21 @@ tbl_cur:
         jsr tu_adv
         incw r0
         jmp @l
-@w:     lda tu_x
+@w:     ldx tc_i                        ; (fix47 : at most the cell's right edge : a one-line row's text clipped there,
+        inx                             ; its spelling waves too)
+        cpx tc_n
+        bcc :+
+        ldx tc_n
+:       lda tc_el,x
+        cmp tu_x
+        lda tc_eh,x
+        sbc tu_x+1
+        bcs :+
+        lda tc_el,x
+        sta tu_x
+        lda tc_eh,x
+        sta tu_x+1
+:       lda tu_x
         sta cur_cx
         lda tu_x+1
         sta cur_cx+1
@@ -2490,7 +2504,10 @@ tbl_rowin:
         lda #0
         sta tb_ins
         ocall OV_FIX, tbl_fix
-        mvw r0, cursor                  ; (the row's text as it is now : a change from here)
+        cmp #$FF                        ; (fix47 : not whole in the window : again at the next key)
+        bne :+
+        sta tr_g+2
+:       mvw r0, cursor                  ; (the row's text as it is now : a change from here)
         jsr line_of
 @u2:    dex
         cpx #$FF
@@ -2796,8 +2813,8 @@ tbl_fix:
 :       stx tf_r0                       ; the row : its content lines tf_r0 .. tf_r1
 @up:    ldx tf_r0
         dex
-        cpx #$FF
-        beq @dn
+        cpx #$FF                        ; (fix47 : line 0 in the row : its top above the window, not whole : left)
+        beq @part
         jsr tb_isc
         bne @dn
         stx tf_r0
@@ -2806,10 +2823,14 @@ tbl_fix:
         stx tf_r1
 @d1:    ldx tf_r1
         inx
+        cpx nlines                      ; (fix47 : the window ends in the row : its other lines still in the REU, left ;
+        bcs @part                       ; a big document. tbl_rowin tries again at the next key)
         jsr tb_isc
         bne @rg
         stx tf_r1
         jmp @d1
+@part:  lda #$FF                        ; (A = $FF : not done)
+        rts
 @rg:    ldx tf_r0
         jsr tbl_geom
         lda #0                          ; the cells' texts : cell c of every line, one after the other
@@ -3142,17 +3163,6 @@ tf_addw:
         bcc :+
         inc tf_x+1
 :       rts
-; CTB[tf_i] -> A
-tf_get: lda #<CTB
-        clc
-        adc tf_i
-        sta p1
-        lda #>CTB
-        adc tf_i+1
-        sta p1+1
-        ldy #0
-        lda (p1),y
-        rts
 
 ; the new row into NB : tf_K lines, each : n x ($BF + the piece) + CR ; the new cursor ; then the changed middle replaced
 tf_emit:
@@ -3448,18 +3458,26 @@ tf_cur: lda #0
         sta jr_blk
         mvw cursor, tf_nc
         jmp cursor_moved
-; NB[tf_p] -> A ; NB[tf_i] -> A
+; NB[tf_p] -> A ; NB[tf_i] -> A ; CTB[tf_i] -> A
 tf_nb:  lda tf_p
         ldx tf_p+1
-        jmp :+
-tf_nbi: lda tf_i
-        ldx tf_i+1
-:       clc
+        clc
         adc #<NB
         sta p1
         txa
         adc #>NB
-        sta p1+1
+        jmp tf_ixh
+tf_get: lda #<CTB
+        ldx #>CTB
+        bne tf_ix
+tf_nbi: lda #<NB
+        ldx #>NB
+tf_ix:  clc
+        adc tf_i
+        sta p1
+        txa
+        adc tf_i+1
+tf_ixh: sta p1+1
         ldy #0
         lda (p1),y
         rts

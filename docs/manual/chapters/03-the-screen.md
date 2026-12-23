@@ -33,7 +33,7 @@ The bottom line tells you where you are and how the keyboard is set.
 
 - **(8) Line 1/9**: the line the cursor is on, and how many lines the document has. In a long document, the total is counted while you rest; until then a `~` stands before it.
 - **(9) 226 chars**: the number of characters in the document.
-- **(10) Page 1/1**: the page the cursor is on, and how many pages the document will have when printed (chapter 13 explains how this is counted). When the cursor is inside a table, this field shows the table cell instead, for example `B3 from A1-C4`.
+- **(10) Page 1/1**: the page the cursor is on, and how many pages the document will have when printed (chapter 13 explains how this is counted). When the cursor is inside a table, this field shows the table cell instead, for example `B3 in A1-C4`.
 - **(11) I or O**: **I**nsert or **O**verwrite. In insert mode, which is normal, what you type pushes the rest of the line to the right. In overwrite mode it replaces the letters under the cursor. <kbd>SHIFT</kbd>+<kbd>INST/DEL</kbd> switches between them.
 - **(12) HUN or C64**: the keyboard layout. **HUN** gives the Hungarian letters on the keys; **C64** types what is printed on the keys. <kbd>C=</kbd>+<kbd>SPACE</kbd> switches between them (see chapter 15).
 

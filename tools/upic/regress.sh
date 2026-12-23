@@ -36,6 +36,7 @@ run tblbold tblbold.py
 run tblfont tblfont.py
 run tblsel  tblsel.py
 run tblload tblload.py
+run tblwin tblwin.py
 run tblcalc tblcalc.py
 run tblfunc tblfunc.py
 run tblfunc2 tblfunc.py 2

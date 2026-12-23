@@ -23,7 +23,7 @@ A table puts information in rows and columns: a price list, a timetable, a house
 | <kbd>SHIFT</kbd>+<kbd>HOME</kbd> | the start of the cell, then its end |
 | a mouse click | straight into any cell |
 
-While the cursor is in a table, the status line shows which cell it is in: `B3 from A1-C4` means *column B, row 3, in a table that goes from A1 to C4*. Columns are lettered A to J from the left, rows numbered from 1 at the top, as in a spreadsheet.
+While the cursor is in a table, the status line shows which cell it is in: `B3 in A1-C4` means *column B, row 3, in a table that goes from A1 to C4*. Columns are lettered A to J from the left, rows numbered from 1 at the top, as in a spreadsheet.
 
 ## Example: a shopping list
 

@@ -753,7 +753,10 @@ st_cell:
         inc sc_c
 :       incw r0
         jmp @c
-@t0:    ldx sc_x                        ; the table's first line
+@t0:    lda sc_c                        ; (fix47 : the cursor before the line's first $BF, a continued row's line start :
+        bpl :+                          ; column A, was "@")
+        inc sc_c
+:       ldx sc_x                        ; the table's first line
 @u:     dex
         cpx #$FF
         beq @u1
@@ -786,6 +789,12 @@ st_cell:
         cpx nlines
         bcc @b
 @be:    dec sc_rr
+        lda sc_rr                       ; (fix47 : a table past the window's end : at least the cursor's row)
+        cmp sc_r
+        bcs :+
+        lda sc_r
+        sta sc_rr
+:
         ldy #0                          ; "B3 from A1-F3"
         lda sc_c
         jsr sc_let
@@ -823,7 +832,7 @@ st_cell:
         ldw r0, 192
         ldw r1, 76
         jsr st_field
-        ldw p0, sc_new
+        ldw p0, sc_new                  ; (fix47 : " in A1-" : "J255 in A1-J255" fits ; " from A1-" drew over the next fields)
         jmp utext
 ; Z = 1 : line X is a table line
 sc_tl:  jsr tb_isc
@@ -873,7 +882,7 @@ sc_num: ldx #0
         sta sc_new,y
         iny
         rts
-s_from: .byte " from A1-", 0
+s_from: .byte " in A1-", 0                       ; (fix47 : was " from A1-" : too wide for the field)
 sc_x:   .byte 0
 sc_c:   .byte 0
 sc_t0:  .byte 0

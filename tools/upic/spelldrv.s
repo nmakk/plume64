@@ -390,6 +390,7 @@ sq_wave:
         lda cur_cx+1
         sbc #0
         lsr a
+        bne @no                         ; (fix47 : x >= 512 : off the screen, it wrapped round)
         lda sq_t
         ror a
         sta sq_c1

@@ -72,7 +72,7 @@ The menus are in English and the keyboard layout is Hungarian; `C=`+`Space` swit
 - Text wraps inside its cell and the row grows with it, up to 24 lines.
 - The *Table* menu inserts and deletes rows and columns, and deletes the table.
 - A selection that starts in a cell stays in that cell: cut, copy, paste and colours act on that cell only.
-- The status bar shows where you are: `B3 from A1-F3` is cell B3 of a table that goes from A1 to F3.
+- The status bar shows where you are: `B3 in A1-F3` is cell B3 of a table that goes from A1 to F3.
 
 ### Formulas
 
