@@ -23,8 +23,24 @@ XBASE   = ura                           ; ix_base
 XG      = ug                            ; a place inside the piece
 
 pf_tmp: .byte 0
+ta_sig: .byte $FF
 ix_tick:
         jsr pg_upd                      ; (26f-U : the page in the status bar)
+        lda doclen                      ; (fix47) the tables' rows rewrapped where wider than their cells (an RTF's rows :
+        eor doclen+1                    ; one line each) : when the window changed (its text, its place, the font) since
+        eor win_base                    ; the last time all was done
+        eor win_base+1
+        eor suf_len
+        eor suf_len+1
+        eor d_small
+        cmp ta_sig
+        beq @ta
+        pha
+        ocall OV_DLG, tb_auto
+        pla
+        bcc @ta
+        sta ta_sig
+@ta:
         lda idle                        ; (26f-U : Autosave : at the 40th idle frame, every 256 frames while idle)
         cmp #40
         bne :+

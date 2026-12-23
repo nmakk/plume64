@@ -2503,10 +2503,22 @@ tbl_rowin:
         bpl :-
         lda #0
         sta tb_ins
+        lda dirty                       ; (fix47 : a rewrap is no change : the title and the LEDs as they were)
+        pha
+        lda led_go
+        pha
         ocall OV_FIX, tbl_fix
-        cmp #$FF                        ; (fix47 : not whole in the window : again at the next key)
+        tax
+        pla
+        tay
+        pla
         bne :+
-        sta tr_g+2
+        sta dirty
+        sty led_go
+        uidirty UI_TITLE
+:       cpx #$FF                        ; (fix47 : not whole in the window : again at the next key)
+        bne :+
+        stx tr_g+2
 :       mvw r0, cursor                  ; (the row's text as it is now : a change from here)
         jsr line_of
 @u2:    dex
@@ -2804,7 +2816,8 @@ ts_o:   .word 0
 ; ======================================================================================
         .segment "OV_FIX"
 ; ---------------- the row of the cursor rewrapped (after a key that changed it) ----------------
-TFB     = 790                           ; the cells' text, the new row : at most so many bytes
+TFB     = 680                           ; the cells' text : at most so many bytes (more : the row left as it is)
+NBS     = 870                           ; (fix47) the new row : the text and its codes, K lines x (n + 1) ; more : left
 TFL     = 24                            ; a cell : at most so many lines (the last : the rest, clipped)
 tbl_fix:
         jsr tb_curt
@@ -2985,7 +2998,23 @@ tbl_fix:
         beq @emit
         bcc @emit
         jmp tf_full
-@emit:  jmp tf_emit
+@emit:  mvw tf_x, tf_len                 ; (fix47) the new row in NB : the text + K x (n + 1) codes ; too big : left
+        ldx tc_n
+@nb:    lda tf_x
+        clc
+        adc tf_K
+        sta tf_x
+        bcc :+
+        inc tf_x+1
+:       dex
+        bpl @nb
+        lda tf_x
+        cmp #<(NBS+1)
+        lda tf_x+1
+        sbc #>(NBS+1)
+        bcc :+
+        jmp @part
+:       jmp tf_emit
 
 ; A -> CTB + tf_len (p1 high set by the caller), tf_len + 1
 tf_put: ldy #0
@@ -3558,5 +3587,5 @@ tf_mul: .byte 0, 25, 50, 75, 100, 125, 150, 175, 200, 225
 tf_bkl: .res 250
 tf_bkh: .res 250
 CTB:    .res TFB
-NB:     .res TFB+16
+NB:     .res NBS                        ; (fix47 : was TFB + 16 : a tall row's codes ran past it, onto the text)
         .segment "CODE"

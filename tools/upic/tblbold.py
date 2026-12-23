@@ -1,4 +1,4 @@
-"""tblbold.py : 26f-U tables : a bold cell's long word (a formula) wraps by the bold widths (1 wider a letter, as drawn) :
+"""tblbold.py : 26f-U tables : a bold cell (as loaded, rewrapped while idle)'s long word (a formula) wraps by the bold widths (1 wider a letter, as drawn) :
 no line of it wider than the cell (before : measured plain, its end clipped unseen)."""
 import sys
 sys.path.insert(0, '.')
@@ -9,7 +9,7 @@ def border(ws): return B + bytes([0x20 + len(ws)] + [0x20 + w for w in ws]) + b'
 def content(cells): return b''.join(C + c for c in cells) + b'\r'
 T = [19, 19, 19, 19]
 word = b'=sum(' + b'm' * 30 + b')'                  # (wide letters : plain and bold break apart)
-doc = b'Hi.\r' + border(T) + content([word, b'x', b'y', b'z']) + border(T) + b'After.\r'
+doc = b'Hi.\r' + border(T) + content([b'\x11' + word + b'\x10', b'x', b'y', b'z']) + border(T) + b'After.\r'      # (bold : fix47, rewrapped while idle)
 path = '/tmp/tblbold_doc.bin'
 with open(path, 'wb') as f_: f_.write(doc)
 emu.DOC0 = path
@@ -22,8 +22,7 @@ FW = emu.const('FONT')
 fails = 0
 def check(name, ok, info=''):
     global fails; fails += not ok; print('%-60s %s %s' % (name, 'OK' if ok else 'FAIL', '' if ok else info))
-e.run_until('loop'); p = doc.index(word); setw('anchor', p); setw('cursor', p + len(word))
-e.run_frames(3); e.press([K['F3']]); e.run_frames(20)          # the word selected, Bold : the row rewrapped
+e.run_frames(40)                                               # (idle : the row rewrapped)
 t = txt(); ls = t.split(b'\r')
 row = []
 for l in ls[ls.index(next(l for l in ls if l.startswith(B))) + 1:]:

@@ -577,102 +577,258 @@ dg_btn: .byte 0
         .segment "CODE"
 
 ; ---------------- 26f-U : after a font change : every table row laid out in the window rewrapped (the old font's
-; breaks : the cells too wide or too narrow) ; a row whose top is above the window : left (the cursor rewraps it there) ;
-; the cursor kept : moved by the rows before it, mapped by tbl_fix in its own row
+; breaks : the cells too wide or too narrow) ; fix47 : tb_auto with every row (was its own loop, tb_rewall)
         .segment "OV_DLG"
 tb_rewall:
-        mvw rv_c, cursor
-        ldx #0
-        jsr tb_isc                      ; (line 0 inside a row : its top above, passed)
-        bne @rw
-        jmp @rb
-@rw:    cpx nlines
-        bcc :+
-        jmp @fin
-:       stx rv_l
-        jsr tb_isc
-        beq :+
-        jmp @rn
-:       lda LSL,x                       ; the row : its start, its end (the border under it)
-        sta rv_s
-        lda LSH,x
-        sta rv_s+1
-@e:     inx
-        jsr tb_isc
-        beq @e
-        lda LSL,x
-        sta rv_e
-        lda LSH,x
-        sta rv_e+1
-        mvw rv_d, doclen
-        lda rv_c                        ; the cursor in this row : it, else the row's first cell
-        cmp rv_s
-        lda rv_c+1
-        sbc rv_s+1
-        bcc @o
-        lda rv_c
-        cmp rv_e
-        lda rv_c+1
-        sbc rv_e+1
-        bcs @o
-        mvw cursor, rv_c
         lda #1
-        sta rv_in
-        bne @fx
-@o:     lda rv_s
+        sta ta_all
+        jsr tb_auto
+        lsr ta_all
+        jmp cursor_moved
+
+; ---------------- 26f-U (fix47) : idle (ix_tick, after a change of the window) : a table row in the window whose text is
+; wider than its cell (an RTF's rows come one line each ; another font) rewrapped, one a call. The view and the cursor
+; kept ; the document unchanged for the title and the LEDs (dirty kept) ; its journal records join the edit before them
+; (one undo takes both back, the row is rewrapped again). A row not whole in the window : left (when it comes in).
+; C = 1 : none left that can be done
+tb_auto:
+        lda anchor                      ; (a selection : later)
+        and anchor+1
+        cmp #$FF
+        beq :+
+        clc
+        rts
+:       jsr cur_hide
+        ldx #0
+@l:     cpx nlines
+        bcc :+
+        sec
+        rts
+:       stx ta_l
+        jsr tb_isc
+        bne @nx
+        jsr ta_over
+        bcs @row
+@nx:    ldx ta_l
+        inx
+        bne @l
+@row:   ldx ta_l                        ; the row : ta_r0 .. ta_r1, whole in the window
+@up:    dex
+        cpx #$FF
+        beq @nx
+        jsr tb_isc
+        beq @up
+        inx
+        stx ta_r0
+        ldx ta_l
+@dn:    inx
+        jsr tb_isc
+        beq @dn
+        dex
+        stx ta_r1
+        stx ta_l                        ; (the scan goes on after it)
+        inx
+        cpx nlines
+        bcs @nx
+        mvw ta_c, cursor                ; the cursor in it : tbl_fix maps it ; else one in it for a while
+        mvw r0, cursor
+        jsr line_of
+        lda #0
+        sta ta_t
+        cpx ta_r0
+        bcc @tmp
+        cpx ta_r1
+        beq @go
+        bcc @go
+@tmp:   inc ta_t
+        ldx ta_r0
+        lda LSL,x
         clc
         adc #1
         sta cursor
-        lda rv_s+1
+        lda LSH,x
         adc #0
         sta cursor+1
+@go:    ldx ta_r0
+        lda LSL,x
+        sta ta_rs
+        lda LSH,x
+        sta ta_rs+1
+        mvw ta_dl, doclen
+        mvw ta_vt, vt
+        lda dirty
+        sta ta_d
+        lda led_go
+        sta ta_lg
         lda #0
-        sta rv_in
-@fx:    lda #0
         sta tb_ins
+        lda #1
+        sta jr_blk
         ocall OV_FIX, tbl_fix
-        lda rv_in
-        beq :+
-        mvw rv_c, cursor                ; (its own row : where tbl_fix put it)
-        jmp @nr
-:       lda rv_s                        ; a row before the cursor : the cursor moved by its change
-        cmp rv_c
-        lda rv_s+1
-        sbc rv_c+1
-        bcs @nr
-        lda rv_c
+        lda ta_t
+        beq @c1
+        lda ta_rs                       ; the row before the cursor : the cursor moved by its change
+        cmp ta_c
+        lda ta_rs+1
+        sbc ta_c+1
+        bcs @c0
+        lda ta_c
         clc
         adc doclen
-        sta rv_c
-        lda rv_c+1
+        sta ta_c
+        lda ta_c+1
         adc doclen+1
-        sta rv_c+1
-        lda rv_c
+        sta ta_c+1
+        lda ta_c
         sec
-        sbc rv_d
-        sta rv_c
-        lda rv_c+1
-        sbc rv_d+1
-        sta rv_c+1
-@nr:    mvw r0, cursor                  ; past this row's border
-        jsr line_of
-@rb:    inx
-        cpx nlines
-        bcs @fin
-        jsr tb_isb
-        bne @rb
-        jmp @rw
-@rn:    ldx rv_l
-        inx
-        jmp @rw
-@fin:   mvw cursor, rv_c
-        jmp cursor_moved
-rv_c:   .word 0
-rv_s:   .word 0
-rv_e:   .word 0
-rv_d:   .word 0
-rv_l:   .byte 0
-rv_in:  .byte 0
+        sbc ta_dl
+        sta ta_c
+        lda ta_c+1
+        sbc ta_dl+1
+        sta ta_c+1
+@c0:    mvw cursor, ta_c
+        jsr cursor_moved
+@c1:    mvw vt, ta_vt                   ; (the view stays : cursor_moved's follow undone)
+        lda ta_d
+        bne :+
+        sta dirty
+        lda ta_lg
+        sta led_go
+        uidirty UI_TITLE
+:       lda doclen                      ; nothing changed (left as it is, or as it was) : the next row
+        cmp ta_dl
+        bne @ch
+        lda doclen+1
+        cmp ta_dl+1
+        bne @ch
+        jmp @nx
+@ch:    lda ta_all                      ; (all : the next row)
+        beq :+
+        jmp @nx
+:       lda ta_r0                       ; a row whose top is above the view : the view down by its new lines
+        jsr mul10
+        lda v_t
+        cmp vp
+        lda v_t+1
+        sbc vp+1
+        bcs @in
+        ldx ta_r0
+@n2:    inx
+        jsr tb_isc
+        beq @n2
+        txa
+        sec
+        sbc ta_r1
+        sec
+        sbc #1
+        bmi @in
+        beq @in
+        jsr mul10
+        ldx #0
+        jsr @add
+        ldx #vt-vp
+        jsr @add
+        jsr draw_view
+@in:    clc
+        rts
+@add:   lda vp,x
+        clc
+        adc v_t
+        sta vp,x
+        lda vp+1,x
+        adc v_t+1
+        sta vp+1,x
+        rts
+; line ta_l (a content line) : C = 1 : a piece wider than its cell (its first character and the spaces aside, as tbl_fix
+; breaks)
+ta_over:
+        lda ta_all                      ; (all : every row)
+        beq :+
+        sec
+        rts
+:       jsr tbl_geom
+        ldx ta_l
+        lda LSTY,x
+        sta ta_st
+        lda LSL,x
+        sta r0
+        lda LSH,x
+        sta r0+1
+        lda #$FF
+        sta ta_ci
+@cel:   inc ta_ci
+        ldx ta_ci
+        cpx tc_n
+        bcs @no
+        lda #0
+        sta ta_w
+        sta ta_w+1
+        sta ta_f
+        sta ta_in+1
+        lda tc_wd,x                     ; inner width = 4 w - 6
+        asl a
+        rol ta_in+1
+        asl a
+        rol ta_in+1
+        sec
+        sbc #6
+        sta ta_in
+        bcs @nx
+        dec ta_in+1
+@nx:    incw r0
+        jsr tget
+        cmp #13
+        beq @no
+        cmp #TB_CELL
+        beq @cel
+        jsr mk_dec
+        bcc :+
+        sta ta_st
+        bcs @nx
+:       cmp #32
+        bcc @nx
+        sta ta_ch
+        ldx ta_st
+        jsr cwidth
+        clc
+        adc ta_w
+        sta ta_w
+        bcc :+
+        inc ta_w+1
+:       lda ta_ch
+        cmp #' '
+        beq @nx
+        lda ta_f
+        ldx #1
+        stx ta_f
+        tax
+        beq @nx
+        lda ta_in
+        cmp ta_w
+        lda ta_in+1
+        sbc ta_w+1
+        bcs @nx
+        sec
+        rts
+@no:    clc
+        rts
+ta_l:   .byte 0
+ta_all: .byte 0
+ta_r0:  .byte 0
+ta_r1:  .byte 0
+ta_t:   .byte 0
+ta_d:   .byte 0
+ta_lg:  .byte 0
+ta_st:  .byte 0
+ta_ci:  .byte 0
+ta_f:   .byte 0
+ta_ch:  .byte 0
+ta_c:   .word 0
+ta_rs:  .word 0
+ta_dl:  .word 0
+ta_vt:  .word 0
+ta_w:   .word 0
+ta_in:  .word 0
 
 ; 26f-U : font_togg (OV_STY) : A = d_small : the font loaded, the line index again (26d font_fix : other line breaks)
 ft_load:
