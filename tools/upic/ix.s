@@ -939,18 +939,14 @@ led_tick:
         sta led_go
         rts
 @a:     lda le_st
-        bne *+5
-        jmp le_pick
-        cmp #1
-        bne *+5
-        jmp le_cmd
-        cmp #2
-        bne *+5
-        jmp le_wi
-        cmp #3
-        bne *+5
-        jmp le_wd
-        jmp le_wi2
+        asl
+        tax
+        lda le_jt+1,x
+        pha
+        lda le_jt,x
+        pha
+        rts
+le_jt:  .word le_pick-1, le_cmd-1, le_wi-1, le_wd-1, le_wi2-1
 
 ; what is to set : the theme (lists 0-3), the keyboard light (5 on / 6 off), the wheel (4, once) ; nothing : done
 le_pick:
@@ -1032,7 +1028,6 @@ le_cmd: lda le_lst
         rts
 @s:     lda #0
         sta le_ph
-        jsr le_build
         lda #2
         sta le_st
         rts
@@ -1070,9 +1065,9 @@ le_build:
         lda le_sp+1
         sta p0+1
         ldy #0
-@u:     lda (p0),y                      ; the item : tokens 1..5 (the category paths), then literal bytes
+@u:     lda (p0),y                      ; the item : tokens 1..6 (paths, keys, a value), then literal bytes
         beq @ud
-        cmp #6
+        cmp #7
         bcs @lit
         sty le_y
         asl
@@ -1112,6 +1107,9 @@ le_wi:  io_on
         lda UCI_ST
         and #$30
         bne @w
+        io_off                          ; (fix46 : built now : le_buf is above the overlay's code, any other overlay
+        jsr le_build                    ; loaded since the last frame overwrote it : the Ultimate got junk, no answer)
+        io_on
         ldx #0
 @o:     lda le_buf,x
         sta UCI_CMD
@@ -1173,7 +1171,6 @@ le_wi2: io_on
         lda le_ph
         cmp #3
         beq @nx
-        jsr le_build
         lda #2
         sta le_st
         rts
@@ -1196,24 +1193,25 @@ le_time:
 @x:     rts
 
 le_pre: .byte "127.0.0.1/v1/configs/", 0
-le_tk1: .byte "Keyboard%20Lighting/Fixed%20Color?value=", 0
-le_tk2: .byte "Keyboard%20Lighting/LedStrip%20Mode?value=", 0
-le_tk3: .byte "Keyboard%20Lighting/Color%20tint?value=", 0
-le_tk4: .byte "LED%20Strip%20Settings/Fixed%20Color?value=", 0
-le_tk5: .byte "LED%20Strip%20Settings/LedStrip%20Mode?value=", 0
-le_toks: .word le_tk1, le_tk2, le_tk3, le_tk4, le_tk5
-le_sfix: .byte 5, "Fixed%20Color", 0
-le_soff: .byte 5, "Off", 0
-le_swhite: .byte 4, "White", 0
-le_sroyal: .byte 4, "Royal%20Blue", 0
-le_kfix: .byte 2, "Fixed%20Color", 0
-le_koff: .byte 2, "Off", 0
-le_kchart: .byte 1, "Chartreuse", 0
-le_kindigo: .byte 1, "Indigo", 0
-le_kamber: .byte 1, "Amber", 0
-le_kwhite: .byte 1, "White", 0
-le_ktpure: .byte 3, "Pure", 0
-le_ktbright: .byte 3, "Bright", 0
+le_tk1: .byte "Keyboard%20Lighting/", 0                ; (tokens : an item is a category token, a key token, the value)
+le_tk2: .byte "LED%20Strip%20Settings/", 0
+le_tk3: .byte "Fixed%20Color?value=", 0
+le_tk4: .byte "LedStrip%20Mode?value=", 0
+le_tk5: .byte "Color%20tint?value=", 0
+le_tk6: .byte "Fixed%20Color", 0
+le_toks: .word le_tk1, le_tk2, le_tk3, le_tk4, le_tk5, le_tk6
+le_sfix: .byte 2, 4, 6, 0
+le_soff: .byte 2, 4, "Off", 0
+le_swhite: .byte 2, 3, "White", 0
+le_sroyal: .byte 2, 3, "Royal%20Blue", 0
+le_kfix: .byte 1, 4, 6, 0
+le_koff: .byte 1, 4, "Off", 0
+le_kchart: .byte 1, 3, "Chartreuse", 0
+le_kindigo: .byte 1, 3, "Indigo", 0
+le_kamber: .byte 1, 3, "Amber", 0
+le_kwhite: .byte 1, 3, "White", 0
+le_ktpure: .byte 1, 5, "Pure", 0
+le_ktbright: .byte 1, 5, "Bright", 0
 le_swheel: .byte "U64%20Specific%20Settings/Mouse%20Wheel%20Sensitivity?value=1", 0
 le_tab: .word le_t0, le_t1, le_t2, le_t3, le_t4, le_t5, le_t6
 le_t0:  .word le_sfix, le_swhite, le_kwhite, le_ktpure, 0          ; black on white
@@ -1236,4 +1234,5 @@ le_fb:  .byte 0
 le_gf:  .byte 0
 le_len: .byte 0
 le_tmo: .word 0
-le_buf  = IXBUF                         ; (the command : the line index's piece buffer, never at the same time)
+le_buf  = IXBUF                         ; (the command : the line index's piece buffer ; other overlays overwrite it : built
+                                        ; in le_wi, just before it is sent)
