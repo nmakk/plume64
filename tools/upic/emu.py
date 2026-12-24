@@ -20,6 +20,7 @@ FIXC = COLS - 8
 RING0, BOT0 = TOPB, TOPB + RR
 OFF = (384 - 2 * COLS) // 2
 CPL = 4064                      # cycles per raster line at 64 MHz
+DMA_CYC = int(os.environ.get('UDMA', '0'))      # CPU cycles a DMA byte costs (64 : 1 MHz bus, 64 MHz CPU)
 FIRST = 28; IRQL = FIRST - 3
 WF_LOOP = lbl['wait_frame'] + 2   # its cmp zr_frm / beq loop
 MAIN = lbl['main']
@@ -61,7 +62,7 @@ class Emu:
         data = open(PRG + '.prg', 'rb').read()
         base = data[0] | data[1] << 8
         self.mem.ram[base:base + len(data) - 2] = data[2:]
-        self.reu = bytearray(1 << 24); self.reu_armed = False
+        self.reu = bytearray(1 << 24); self.reu_armed = False; self.dma_bytes = 0
         fs = open(os.path.join(HERE, 'fsmall.bin'), 'rb').read()      # the document fonts, as the cartridge start-up leaves them
         fn = open(os.path.join(HERE, 'fnormal.bin'), 'rb').read()
         self.reu[0x1000:0x1000 + len(fs)] = fs
@@ -128,6 +129,7 @@ class Emu:
         self.reu_armed = False
         g = lambda i: self.mem.io[0xF00 + i]
         cmd = g(1); c64 = g(2) | g(3) << 8; ra = g(4) | g(5) << 8 | g(6) << 16; n = g(7) | g(8) << 8 or 65536
+        if DMA_CYC: self.mpu.processorCycles += n * DMA_CYC; self.dma_bytes += n   # (UDMA=n : the C64U's DMA at the bus speed)
         fix = g(0xA) & 0x80
         io_vis = (self.mem.ram[1] & 3) != 0 and (self.mem.ram[1] & 4)
         if cmd & 3 == 0 and 0x8000 <= c64 < 0xA000 and self.mem.ram[1] & 3 == 3 and self.cart_on and self.cart_bank == 20:

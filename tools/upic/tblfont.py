@@ -10,7 +10,7 @@ def content(cells): return b''.join(C + c for c in cells) + b'\r'
 T = [19, 19, 19, 19]
 doc = (b'Before the table.\r' + border(T) + content([b'sorsz\xa8m', b'122', b'122', b'122']) + border(T)
        + content([b'mmmmmmmmm', b'232343899', b'346356', b'3454345']) + border(T)
-       + content([b'x', b'=232343899 =sum(above)', b'y', b'z']) + border(T) + b'After the table.\r')
+       + content([b'x', b'=232344021 =sum(above)', b'y', b'z']) + border(T) + b'After the table.\r')
 path = '/tmp/tblfont_doc.bin'
 with open(path, 'wb') as f_: f_.write(doc)
 emu.DOC0 = path

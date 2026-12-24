@@ -388,6 +388,7 @@ tb_doc:
         sta cursor
         sta cursor+1
         mvw td_dl, doclen
+        ocall OV_DOC2, td_pre           ; (fix57 : the places kept)
 @a:     ocall OV_DLG, tb_auto           ; (C = 0 : it stopped for a waiting key : on)
         bcc @a
         lda doclen
@@ -397,6 +398,8 @@ tb_doc:
         cmp td_dl+1
         beq @c1
 @c:     inc td_chg
+        mvw r0, td_dl                   ; (r0 : the old length - td_dl is in this overlay)
+        ocall OV_DOC2, td_post
 @c1:    lda suf_len                     ; the end in the window : done
         ora suf_len+1
         ora suf_len+2
@@ -1383,3 +1386,111 @@ fc_y:   .byte 0
 fc_y2:  .byte 0
 fc_c:   .byte 0
         .segment "CODE"
+        .segment "OV_DOC2"
+; fix57 : a font change : the whole document's tables rewrapped for it (sty.s font_togg) ; its first visible character
+; and the cursor (fms, fme : global) kept : in their window the pass's tb_auto keeps cursor and vp (td_pre, td_post)
+tb_font:
+        z24 a24                         ; (from the start)
+        ocall OV_DOC, relocate
+        ocall OV_MS, tb_doc             ; (fms, fme : nothing else takes them on the way)
+        rts
+; before a window's pass : the cursor at fme, the view's top at fms when they are in it
+td_pre: ldx #3
+        jsr td_in
+        bne :+
+        mvw cursor, tq
+:       ldx #0
+        jsr td_in
+        bne @x
+        mvw r0, tq
+        jsr line_of
+        txa
+        jsr mul10
+        mvw vp, v_t
+        mvw vt, v_t
+@x:     rts
+; td_s,x = 0 : fms / fme (X = 0 / 3) before the window, 1 : in it (tq : its place there ; Z = 1), 2 : after it
+td_in:  lda #0
+        sta td_s,x
+        sec
+        lda fms,x
+        sbc win_base
+        sta tq
+        lda fms+1,x
+        sbc win_base+1
+        sta tq+1
+        lda fms+2,x
+        sbc win_base+2
+        bcc @n
+        bne @a
+        lda tq
+        cmp doclen
+        lda tq+1
+        sbc doclen+1
+        bcs @a
+        lda #1
+        sta td_s,x
+        lda #0                          ; (Z = 1)
+        rts
+@a:     lda #2
+        sta td_s,x
+@n:     rts                             ; (Z = 0)
+; after it (r0 : the window's old length) : the places from cursor and vp ; after it : moved by the growth
+td_post:
+        lda doclen
+        sec
+        sbc r0
+        sta td_d
+        lda doclen+1
+        sbc r0+1
+        sta td_d+1
+        lda #0                          ; (shrunk : $FF)
+        sbc #0
+        sta td_d+2
+        lda td_s+3
+        cmp #1
+        bne :+
+        lda cursor
+        ldy cursor+1
+        ldx #3
+        jsr td_set
+:       lda td_s
+        cmp #1
+        bne :+
+        mvw r0, vp
+        jsr div10
+        tax
+        lda LSL,x
+        ldy LSH,x
+        ldx #0
+        jsr td_set
+:       ldx #0
+        jsr td_sh
+        ldx #3
+td_sh:  lda td_s,x                      ; after it : + the growth
+        cmp #2
+        bne @x
+        clc
+        lda fms,x
+        adc td_d
+        sta fms,x
+        lda fms+1,x
+        adc td_d+1
+        sta fms+1,x
+        lda fms+2,x
+        adc td_d+2
+        sta fms+2,x
+@x:     rts
+td_set: clc                             ; fms / fme (X) = win_base + YA
+        adc win_base
+        sta fms,x
+        tya
+        adc win_base+1
+        sta fms+1,x
+        lda win_base+2
+        adc #0
+        sta fms+2,x
+        rts
+tq:     .word 0
+td_s:   .res 4
+td_d:   .res 3

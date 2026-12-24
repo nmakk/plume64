@@ -64,6 +64,7 @@ def run(body, tag):
     e.press([K['o'], K['CTRL']]); f = rest()
     d1 = doc()
     run.flash = ''.join(seq).strip('0').count('0')
+    run.call = call
     return e, ram, L, d1, f, doc, rest, view_ok, w3
 e, ram, L, d1, f, doc, rest, view_ok, w3 = run(tdoc, 'tables')
 rows = [l for l in d1.split(b'\r') if l[:1] == bytes([C])]
@@ -75,6 +76,20 @@ for _ in range(500): e.press([K['DOWN']], hold=2, idle=2)
 rest()
 check('   a walk down to the end : nothing left to rewrap', doc() == d1, len(doc()) - len(d1))
 check('   the view and the picture right there', view_ok())
+for _ in range(150): e.press([K['UP'], K['LSHIFT']], hold=2, idle=2)
+w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
+rest(); g0 = w3('win_base') + w('cursor'); dz = doc()
+def callA(addr, a):
+    e.run_until('loop'); m = e.mpu; sp = m.sp; sv = m.pc; ram[0x100 + sp] = 0xFF; ram[0xFF + sp] = 0xEF; m.sp = sp - 2; m.pc = addr; m.a = a
+    while m.pc != 0xFFF0: e.step()
+    m.pc = sv; m.sp = sp
+run.call(L['cur_hide']); callA(L['ovl_use'], 4); callA(L['style_cmd'], 7); callA(L['ovl_use'], 0); rest()
+d3 = doc(); g1 = w3('win_base') + w('cursor')
+check('font change (fix57) : all the tables rewrapped, cursor on its text', len(d3) != len(dz) and d3[g1 - 6:g1 + 6].replace(b'\r', b'') != b'' and (dz[g0 - 6:g0] == d3[g1 - 6:g1] or dz[g0] in (0xBF, 0xBE)), (g0, g1, dz[g0 - 6:g0 + 6], d3[g1 - 6:g1 + 6]))
+check('   the view and the picture right', view_ok())
+for _ in range(500): e.press([K['DOWN']], hold=2, idle=2)
+rest()
+check('   a walk down to the end : nothing left to rewrap', doc() == d3, len(doc()) - len(d3))
 e, ram, L, d1, f, doc, rest, view_ok, w3 = run(pdoc, 'plain')
 check('no tables : opened in %d frames, untouched, quick save kept' % f, d1 == pdoc and ram[L['jr_ok']] != 0 or (d1 == pdoc and print('   jr_ok', ram[L['jr_ok']])))
 print('failures:', fails)
