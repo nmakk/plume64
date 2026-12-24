@@ -961,7 +961,12 @@ as_para:
         inc as_done
         clc
         rts
-@in:    lda #0
+@in:    lda as_ch                       ; (fix53 : a table line : always left, no code, as set_align_a : a big selection put
+        cmp #TB_BORD                    ; its code before $BE / $BF, the tables fell apart)
+        bcc :+
+        cmp #$C0
+        bcc @sm
+:       lda #0
         sta al_cur
         lda as_ch
         jsr is_al
@@ -971,7 +976,7 @@ as_para:
 @c:     lda al_cur
         cmp al_c
         bne @ch
-        clc                             ; the same : as it is
+@sm:    clc                             ; the same : as it is
         rts
 @ch:    lda al_c
         bne @pr

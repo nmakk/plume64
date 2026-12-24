@@ -8,7 +8,8 @@ N0 = int(sys.argv[1]) if len(sys.argv) > 1 else 30000
 e = emu.Emu(); L = emu.lbl; ram = e.mem.ram
 w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
 w3 = lambda n: ram[L[n]] | ram[L[n] + 1] << 8 | ram[L[n] + 2] << 16
-body = b''.join(b'Line %06d of the big document, with some words to fill it up.\r' % i for i in range(N0 // 64 + 1))[:N0]
+body = b''.join((b'\xbe\x22FF\r\xbfa\xbfb\r\xbe\x22FF\r' if i % 40 == 20 else b'') + b'Line %06d of the big document, with some words to fill it up.\r' % i for i in range(N0 // 64 + 1))[:N0]
+body = body[:body.rindex(b'\r') + 1]               # (fix53 : short table rows in it : no code before $BE / $BF)
 AL_J, AL_C = 0x09, 0x0B
 WIN = 2000
 def classic(e):
@@ -57,7 +58,7 @@ def with_code(text, code, lo=0, hi=None):
     hi = len(text) if hi is None else hi
     for k, s in enumerate(paras):
         last = k == len(paras) - 1
-        meets = p <= hi and p + len(s) >= lo and not (last and s == b'')
+        meets = p <= hi and p + len(s) >= lo and not (last and s == b'') and s[:1] not in (b'\xbe', b'\xbf')
         out.append((bytes([code]) if meets else b'') + s)
         p += len(s) + 1
     return b'\r'.join(out)
