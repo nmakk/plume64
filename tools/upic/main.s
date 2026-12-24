@@ -857,7 +857,9 @@ move_vertical:
         lda cur_cx+1
         sbc #>TX0
         sta pa_x+1
+        inc tb_mv                       ; (fix61 : a table line : tbl_psc does tb_post2's work in the same call)
         jsr pos_at
+        lsr tb_mv                       ; (not a table line : off again)
         mvw cursor, r0
 @x:     rts
 mv_d:   .byte 0

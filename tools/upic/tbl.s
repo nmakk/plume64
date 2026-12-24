@@ -306,6 +306,7 @@ tbh_post:
         ldy #>tbl_fix
         jmp ovl_call
 tb_fast: .byte 0
+tb_mv:  .byte 0                         ; (fix61 : move_vertical's pos_at : tbl_psc does tb_post2's work too)
 tb_dirty: .byte 0
 tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
 tc_vx:  .res 3                          ; (x, width)
@@ -377,8 +378,8 @@ tbh_pos:                                ; pos_at on content line X : r0 (pa_l is
         txa
         ldx #OV_TBL
         stx oc_n
-        ldx #<tbl_pos
-        ldy #>tbl_pos
+        ldx #<tbl_psc
+        ldy #>tbl_psc
         jmp ovl_call
 tbh_can:                                ; canonical : r0 in a table line -> C = 1 and r0 fixed by tbl_can
         jsr line_of
@@ -1740,7 +1741,7 @@ tb_post2:
         beq @in
         lda cl_on                       ; (out of the tables : only when it left a cell being watched)
         beq @x
-@in:    ocall OV_TBL, tbl_rowin
+@in:    ocall OV_TBL, tbl_rwc            ; (fix61 : and the cursor's place for tbh_cur : one overlay call a step)
 @x:     rts
         .segment "CODEG"
 ; the glyph in cell tc_i of line dl_L : C = 1 when that line is not its row's first and the cell's first line starts
@@ -2366,6 +2367,64 @@ ts_tbl: jsr tb_isc                      ; Z = 1 : line X is a table line
         jsr tb_isb
 :       rts
 ; the cursor's row : its first content line's global place ; another one than before : rewrapped (tbl_fix)
+; tbl_rowin, then the cursor's place worked out for tbh_cur's cache (cur_cx, cur_cw, cg_l as they were : the cursor
+; on the screen is the old one still) : the cursor drawn after a step needs no overlay call of its own
+; pos_at on a content line (tbl_pos) ; from move_vertical also tb_post2's work for that place (r0 : the cursor it
+; gets) : one overlay call a step up or down ; tbh_post then skips it (tb_fast)
+tbl_psc:
+        jsr tbl_pos
+        lsr tb_mv
+        bcc @x
+        lda r0
+        pha
+        lda r0+1
+        pha
+        lda cursor
+        pha
+        lda cursor+1
+        pha
+        mvw cursor, r0
+        jsr tbl_rwc
+        pla
+        sta cursor+1
+        pla
+        sta cursor
+        pla
+        sta r0+1
+        pla
+        sta r0
+        lda #1
+        sta tb_fast
+@x:     rts
+tbl_rwc:
+        jsr tbl_rowin
+        jsr tb_curt                     ; (X = the cursor's line)
+        bne @x
+        lda cg_l
+        pha
+        stx cg_l
+        ldx #2
+:       lda cur_cx,x
+        pha
+        dex
+        bpl :-
+        jsr tbl_cur
+        ldx #0
+:       lda cur_cx,x
+        sta tc_vx,x
+        pla
+        sta cur_cx,x
+        inx
+        cpx #3
+        bne :-
+        pla
+        sta cg_l
+        ldx #3
+:       lda doclen,x
+        sta tc_key,x
+        dex
+        bpl :-
+@x:     rts
 tbl_rowin:
         jsr tb_curt                     ; the cursor's cell : its row's global start, its column (none : out of the tables)
         beq :+
