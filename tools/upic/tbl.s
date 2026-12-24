@@ -279,11 +279,11 @@ tb_isc: lda #TB_CELL
 tb_isb: lda #TB_BORD
 tb_is:  sta tc_k
         cpx nlines
-        bcs @n
+        bcs :+
         jsr tb_first
         cmp tc_k
-        rts
-@n:     lda #1
+tp_x:   rts
+:       lda #1
         rts
 ; Z = 1 : the cursor on a table content line
 tb_curt:
@@ -294,11 +294,18 @@ tb_curt:
 tbh_post:
         lda tb_dirty
         bne :+
+        lsr tb_fast                     ; (fix58 : a step inside a cell by move_right / left's quick way : nothing to do)
+        bcs tp_x
+        bit gl_on                       ; (fix58 : in a glide step no overlay can come : tbl_rowin catches up at a key
+        bmi tp_x                        ;  after it, not the key held back till the glide ends)
         jmp tb_post2
-:       lda #0
-        sta tb_dirty
-        ocall OV_FIX, tbl_fix
-        rts
+:       lsr tb_dirty                    ; (1 -> 0)
+        ldx #OV_FIX
+        stx oc_n
+        ldx #<tbl_fix
+        ldy #>tbl_fix
+        jmp ovl_call
+tb_fast: .byte 0
 tb_dirty: .byte 0
 tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
 tc_vx:  .res 3                          ; (x, width)
@@ -319,7 +326,7 @@ tbh_cur:                                ; cur_geom on a content line : cur_cx, c
         sta cur_cx,x
         dex
         bpl :-
-        ldx cg_l
+@e:     ldx cg_l
         rts
 @m:     ocall OV_TBL, tbl_cur
         ldx #3
@@ -332,12 +339,21 @@ tbh_cur:                                ; cur_geom on a content line : cur_cx, c
         sta tc_vx,x
         dex
         bpl :-
-        ldx cg_l
-        rts
+        bmi @e
         .segment "OV_ED"                ; (26f-U : its only caller is there : room in CODEF)
 ; a key in a cell : a character goes straight on (the row rewrapped after it), the others to OV_TBL ; C = 1 : done
 tbh_key:
-        lda key
+        lda key                         ; (fix58 : the arrows : nothing for OV_TBL - tbl_key leaves them)
+        cmp #$1D
+        beq @a
+        cmp #$9D
+        beq @a
+        and #$7F
+        cmp #$11
+        bne @c
+@a:     clc
+        rts
+@c:     lda key
         cmp #$20
         bcc @s
         cmp #$80
@@ -359,8 +375,11 @@ tbh_key:
         .segment "CODEF"
 tbh_pos:                                ; pos_at on content line X : r0 (pa_l is the overlay's own : X goes as A)
         txa
-        ocall OV_TBL, tbl_pos
-        rts
+        ldx #OV_TBL
+        stx oc_n
+        ldx #<tbl_pos
+        ldy #>tbl_pos
+        jmp ovl_call
 tbh_can:                                ; canonical : r0 in a table line -> C = 1 and r0 fixed by tbl_can
         jsr line_of
         cpx nlines
@@ -2501,25 +2520,9 @@ tbl_rowin:
         sta tr_g,x
         dex
         bpl :-
-        lda #0
-        sta tb_ins
-        lda dirty                       ; (fix47 : a rewrap is no change : the title and the LEDs as they were)
-        pha
-        lda led_go
-        pha
-        ocall OV_FIX, tbl_fix
-        tax
-        pla
-        tay
-        pla
-        bne :+
-        sta dirty
-        sty led_go
-        uidirty UI_TITLE
-:       cpx #$FF                        ; (fix47 : not whole in the window : again at the next key)
-        bne :+
-        stx tr_g+2
-:       mvw r0, cursor                  ; (the row's text as it is now : a change from here)
+        lda #0                          ; (fix58 : no rewrap here : the opening's and a font change's pass did all
+        sta tb_ins                      ;  the rows ; an edited row : tbh_post)
+        mvw r0, cursor                  ; (the row's text as it is now : a change from here)
         jsr line_of
 @u2:    dex
         cpx #$FF

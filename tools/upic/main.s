@@ -315,6 +315,7 @@ handle_key:
         sbc #1
         and #15
         sta kq_h
+        inc tb_fast                     ; (fix58 : no key done : tbh_post's OV_TBL call not each frame it waits)
         rts
 @nw:    lda g_pkh                       ; a key hides the pointer (it comes back when the mouse moves)
         bne @hk
@@ -684,9 +685,72 @@ move_right:
         bne :+
         jsr r0p3
 :       incw r0
+        clc
+        jsr fk_try                      ; (fix58 : between two letters of a cell : done)
+        bcs :+
 @c:     jsr canonical
         mvw cursor, r0
+:       rts
+; fix58 : r0 one letter right (C = 0) / left (C = 1) of the cursor in a table cell, both plain letters (not bold) and
+; the cursor's place cached by tbh_cur : the new place from it (no OV_TBL for it, nor canonical's, nor tb_post2's) ;
+; C = 1 : the cursor moved
+fk_try: ror fk_d
+        mvw r1, r0
+        ldx #3                          ; (the cached place : this cursor's)
+:       lda doclen,x
+        cmp tc_key,x
+        bne fk_no
+        dex
+        bpl :-
+        jsr tb_curt                     ; (r0 = cursor)
+        bne fk_no
+        jsr fk_w                        ; the letter under the cursor : its width the cached one (not bold)
+        cmp tc_vx+2
+        bne fk_no
+        mvw r0, r1                    ; the other one
+        jsr fk_w
+        bit fk_d
+        bmi @l
+        tax                             ; right : x + the cursor's letter
+        lda tc_vx+2
+        stx tc_vx+2
+        bpl @a                          ; (always : widths < 128)
+@l:     sta tc_vx+2                     ; left : x - the letter before it
+        eor #$FF
+        sec
+@a:     adc tc_vx
+        sta tc_vx
+        bcs :+
+        bit fk_d
+        bpl @k
+        dec tc_vx+1
+        bmi @k                          ; (? : x < 32768 always)
+:       bit fk_d
+        bmi @k
+        inc tc_vx+1
+@k:     mvw cursor, r0
+        mvw tc_key+2, r0
+        lda #1
+        sta tb_fast
+        sec
         rts
+fk_no:  mvw r0, r1
+        clc
+        rts
+; r0's letter : plain -> its width ; else back out of fk_try's caller (the stack : fk_try's return dropped)
+fk_w:   jsr tget
+        cmp #$20
+        bcc @n
+        cmp #TB_BORD
+        bcs @n
+        tay
+        lda FONT-32,y
+        rts
+@n:     pla
+        pla
+        jmp fk_no
+fk_d:   .byte 0
+
 
 ; 26f-U : r0 inside an image code (IMG_C n k w : 1..3 bytes after IMG_C ; they are never IMG_C) -> on its IMG_C
 pair_back:
@@ -715,6 +779,9 @@ move_left:
         beq @x
         mvw r0, cursor
         decw r0
+        sec
+        jsr fk_try                      ; (fix58 : between two letters of a cell : done)
+        bcs @x
         jsr canonical
         lda r0                          ; behind an alignment code : to the end of the previous paragraph
         cmp cursor
@@ -1356,10 +1423,6 @@ kt_norm:  .byte $14,$0D,$1D,$88,$85,$86,$87,$11, $33,$57,$41,$34,$5A,$53,$45,$01
           .byte $35,$52,$44,$36,$43,$46,$54,$58, $37,$59,$47,$38,$42,$48,$55,$56
           .byte $39,$49,$4A,$30,$4D,$4B,$4F,$4E, $2B,$50,$4C,$2D,$2E,$3A,$40,$2C
           .byte $5C,$2A,$3B,$94,$01,$3D,$5E,$2F, $31,$5F,$04,$32,$20,$02,$51,$03
-kt_shift: .byte $94,$8D,$9D,$8C,$89,$8A,$8B,$91, $23,$D7,$C1,$24,$DA,$D3,$C5,$01
-          .byte $25,$D2,$C4,$26,$C3,$C6,$D4,$D8, $27,$D9,$C7,$28,$C2,$C8,$D5,$D6
-          .byte $29,$C9,$CA,$30,$CD,$CB,$CF,$CE, $DB,$D0,$CC,$DD,$3E,$5B,$BA,$3C
-          .byte $A9,$C0,$5D,$93,$01,$3D,$DE,$3F, $21,$5F,$04,$22,$A0,$02,$D1,$83
 kt_cbm:   .byte $94,$8D,$9D,$8C,$89,$8A,$8B,$91, $96,$B3,$B0,$97,$AD,$AE,$B1,$01
           .byte $98,$B2,$AC,$99,$BC,$BB,$A3,$BD, $9A,$B7,$A5,$9B,$BF,$B4,$B8,$BE
           .byte $29,$A2,$B5,$30,$A7,$A1,$B9,$AA, $A6,$AF,$B6,$DC,$3E,$5B,$A4,$3C

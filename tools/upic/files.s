@@ -244,7 +244,12 @@ file_cmd:
         cmp #7
         bcs @nd
 @kp:    jmp fc_keep
-@nd:    ocall OV_MS, tb_doc             ; (fix55 : its tables rewrapped now, all of them)
+@nd:    lda #$FF                        ; (fix58 : no place to keep : fms, fme after everything - td_pre leaves
+        ldx #5                          ;  cursor and vp alone)
+:       sta fms,x
+        dex
+        bpl :-
+        ocall OV_MS, tb_doc             ; (fix55 : its tables rewrapped now, all of them)
         lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
         pha                             ; load : 1, the file is the base ; New : 0) - quick save and .bck need it
         ocall OV_UNDO, jr_clear
