@@ -554,7 +554,7 @@ use_dfont:
 ; ---------------- software pointer (Amiga 2.0 style : red, black below, light grey above ; 26f-U : 11 x 11, 3 colours) ----------------
 PTRH    = 11
 PTRW    = 11
-PTR_LD  = 28                            ; the same with a text line drawn under it
+PTR_LD  = 32                            ; the same with a text line drawn under it (fix59 : 28 was at times short)
 PTR_LN  = 6                             ; raster lines for taking it away, the view's move and drawing it again
 ; the view moved : the ring's first row, and at once the pointer (drawn in the same rows) back to its place on the screen
 r0_ptr: jsr ptr_hide

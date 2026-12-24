@@ -405,9 +405,9 @@ dma:    and #$01
         lda #0
         sbc r1+1
         sta dm_n+1
-@nb0:   lda dm_n+1                      ; lines needed : n/256 * 2 + 3 (stash and fetch alike)
-        asl
-        clc
+@nb0:   lda dm_n+1                      ; lines needed : n/256 * 4 + 3 (stash and fetch alike : fix59 : the C64U moves
+        asl                             ;  a byte a microsecond, 63 a line, not 128 : a longer move ran into the IRQ)
+        asl                             ; (at most 8 * 4 : C = 0)
         adc #3
         sta dm_l
         lda dm_fast                     ; (a long move : no waiting for the free time)
@@ -415,9 +415,9 @@ dma:    and #$01
         jsr lines_left
         cmp dm_l
         bcs @ok
-        sec                             ; not enough : a smaller piece that fits ((lines - 3) / 2 pages), else wait
-        sbc #3
+        sbc #2                          ; not enough (C = 0 : - 3) : a smaller piece that fits ((lines - 3) / 4 pages), else wait
         bcc @wf
+        lsr
         lsr
         beq @wf
         cmp dm_n+1
