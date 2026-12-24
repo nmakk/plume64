@@ -1235,8 +1235,8 @@ relocate:
         jsr reu_move
         jsr fm_step
         jmp @bk
-@dn:    lda #0
-        sta dm_fast
+@dn:    lsr dm_fast                     ; (fix56 : 2 - files.s tb_doc's pass : the fast way goes on, no flash of the picture)
+        lda #0
         sta win_al_ok
         ld24 rel_b
         jsr style_at

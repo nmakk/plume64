@@ -2476,6 +2476,8 @@ tbl_rowin:
         sta ow_r0
         lda tr_r1
         sta ow_r1
+        jsr cl_isf                      ; a formula cell ? (fix56 : before its drawing : only such a row is drawn again)
+        sta cl_fm
         jsr cc_draw0
         ldx #2
 :       lda cr_g,x
@@ -2484,8 +2486,6 @@ tbl_rowin:
         bpl :-
         lda #1
         sta cl_on
-        jsr cl_isf                      ; a formula cell ?
-        sta cl_fm
         ldx tr_x
         jsr cl_sum
         mvw cl_dl, cs_v
@@ -2573,6 +2573,8 @@ cc_draw:
         lda #$FF
         sta ow_r0
         sta tb_cr0
+        lda cl_fm                       ; (fix56 : the old cell no formula : nothing shown differently, no drawing - it
+        beq @x                          ; made every step through a table stall)
         cpx nlines
         bcs @x
         cpy nlines
@@ -2582,9 +2584,12 @@ cc_draw:
 :       jmp draw_lines
 @x:     rts
 cc_draw0:
+        lda cl_fm
+        beq :+
         ldx tr_r0
         ldy tr_r1
         jmp draw_lines
+:       rts
 ow_r0:  .byte $FF
 ow_r1:  .byte 0
 ; A = 1 (Z = 0) : the cursor's cell is a formula cell (Return)

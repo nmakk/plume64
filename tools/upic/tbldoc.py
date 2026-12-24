@@ -46,9 +46,10 @@ def run(body, tag):
     def doc():
         wb, dl, sl, se = w3('win_base'), w('doclen'), w3('suf_len'), w3('suf_end')
         return bytes(e.reu[0x40000:0x40000 + wb]) + bytes(ram[0xD000:0xD000 + dl]) + bytes(e.reu[0x40000 + se - sl:0x40000 + se])
+    seq = []
     def rest():
         for i in range(4000):
-            e.run_frames(1)
+            e.run_frames(1); seq.append('1' if ram[L['dm_fast']] else '0')
             if ram[L['kq_h']] == ram[L['kq_t']] and ram[L['idle']] > 30 and w('vp') == w('vt'): return i
     def call(addr):
         e.run_until('loop'); sp = m.sp; sv = m.pc; ram[0x100 + sp] = 0xFF; ram[0xFF + sp] = 0xEF; m.sp = sp - 2; m.pc = addr
@@ -62,10 +63,12 @@ def run(body, tag):
     e.run_frames(60); ram[L['has_cls']] = 1
     e.press([K['o'], K['CTRL']]); f = rest()
     d1 = doc()
+    run.flash = ''.join(seq).strip('0').count('0')
     return e, ram, L, d1, f, doc, rest, view_ok, w3
 e, ram, L, d1, f, doc, rest, view_ok, w3 = run(tdoc, 'tables')
 rows = [l for l in d1.split(b'\r') if l[:1] == bytes([C])]
 check('tables : opened in %d frames, rows rewrapped (%d -> %d content lines)' % (f, tdoc.count(b'\r' + bytes([C])), len(rows)), len(d1) > len(tdoc) and len(rows) > tdoc.count(b'\r' + bytes([C])))
+check('   no flash of the picture on the way (fix56)', run.flash == 0, run.flash)
 check('   not marked changed, no quick save (jr_ok 0), at the start', ram[L['dirty']] == 0 and ram[L['jr_ok']] == 0 and w3('win_base') == 0)
 check('   the view and the picture right', view_ok())
 for _ in range(500): e.press([K['DOWN']], hold=2, idle=2)

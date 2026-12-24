@@ -382,7 +382,7 @@ tb_doc:
         sta fm_vec                      ; (a resident rts : the overlays change on the way ; relocate ends it)
         lda #>dk_x
         sta fm_vec+1
-        lda #1
+        lda #2                          ; (relocate halves it : on through it)
         sta dm_fast
         lda #0
         sta cursor
@@ -435,7 +435,8 @@ tb_doc:
         jsr add24w
 @r:     ocall OV_DOC, relocate
         jmp @w
-@end:   z24 a24
+@end:   lsr dm_fast                     ; (1 : the last relocate ends it)
+        z24 a24
         ocall OV_DOC, relocate
         lda #0
         sta cursor
