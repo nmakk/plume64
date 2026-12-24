@@ -601,6 +601,7 @@ tb_auto:
 :       jsr cur_hide
         ldx #0
         stx ta_chg
+        stx cl_hi
 @l:     cpx nlines
         bcc :+
         jsr ta_draw                     ; (fix54 : all the rows of the window in one pass, one drawing at the end)
@@ -703,6 +704,8 @@ tb_auto:
         lda doclen+1
         cmp ta_dl+1
         bne @ch
+        lda ta_r0                       ; (fix55 : the last row left : cl_hi, for files.s tb_doc's next window)
+        sta cl_hi
         jmp @nx
 @ch:    lda ta_all                      ; (all : the next row)
         beq :+

@@ -244,7 +244,8 @@ file_cmd:
         cmp #7
         bcs @nd
 @kp:    jmp fc_keep
-@nd:    lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
+@nd:    ocall OV_MS, tb_doc             ; (fix55 : its tables rewrapped now, all of them)
+        lda jr_ok                       ; a new document : an empty journal ; jr_ok as the classic set it (after a
         pha                             ; load : 1, the file is the base ; New : 0) - quick save and .bck need it
         ocall OV_UNDO, jr_clear
         pla
@@ -363,6 +364,92 @@ spl_off:
         sta sp_on
         jsr cur_hide                    ; (the waves away)
         jmp draw_view
+
+        .segment "OV_MS"                  ; (fix55 : the room is there)
+; ---------------- 26f-U fix55 : an opened document's tables, every row rewrapped at once ----------------
+; window by window from the start (tb_auto : the rows whole in it ; the next window from its last border, so a row cut
+; by the end comes in whole), no journal ; anything changed : no quick save for this document (jr_ok 0, a full save).
+; The view's scrolling has nothing left to do then.
+tb_doc:
+        ldw vp, 1100                    ; (no line visible : nothing drawn on the way ; the load sets the view after it)
+        ldw vt, 1100
+        lda #1
+        sta jr_off
+        lda #0
+        sta td_chg
+        jsr layout_all                  ; (the first window's lines : not laid out yet)
+@w:     lda #<dk_x                      ; the fast way : no picture (the band colour), the raster time to the work ;
+        sta fm_vec                      ; (a resident rts : the overlays change on the way ; relocate ends it)
+        lda #>dk_x
+        sta fm_vec+1
+        lda #1
+        sta dm_fast
+        lda #0
+        sta cursor
+        sta cursor+1
+        mvw td_dl, doclen
+@a:     ocall OV_DLG, tb_auto           ; (C = 0 : it stopped for a waiting key : on)
+        bcc @a
+        lda doclen
+        cmp td_dl
+        bne @c
+        lda doclen+1
+        cmp td_dl+1
+        beq @c1
+@c:     inc td_chg
+@c1:    lda suf_len                     ; the end in the window : done
+        ora suf_len+1
+        ora suf_len+2
+        beq @end
+        ldx cl_hi                       ; a row left (no room for it ?) : the next window from its border
+        cpx #2
+        bcc @ru
+        dex
+        bne @p
+@ru:    ldx nlines                      ; the next window : the last line's paragraph ; a table row : from the line
+        dex                             ; above it (its border), so it comes in whole ; (one row over the window : its
+        lda LSL,x                       ; last line, it stays as it is) ; (an empty last line : the one before)
+        cmp doclen
+        bne @k
+        dex
+@k:     jsr tb_isc
+        bne @p
+        dex
+        bne @k
+        ldx nlines
+        dex
+@p:     lda LSL,x                       ; (ld24 takes X)
+        sta td_dl
+        lda LSH,x
+        sta td_dl+1
+        ld24 win_base
+        lda td_dl
+        ldy td_dl+1
+        jsr add24w                      ; (a line start, not the paragraph's : only the table rows (their own paragraphs)
+        cp24 win_base                   ; must be laid out right) ; (no step : the window's end)
+        beq @f
+        bcs @r
+@f:     ld24 win_base
+        lda doclen
+        ldy doclen+1
+        jsr add24w
+@r:     ocall OV_DOC, relocate
+        jmp @w
+@end:   z24 a24
+        ocall OV_DOC, relocate
+        lda #0
+        sta cursor
+        sta cursor+1
+        sta jr_off
+        lda td_chg
+        beq :+
+        lda #0
+        sta jr_ok
+:       rts
+td_chg: .byte 0
+td_dl:  .word 0
+        .segment "OV_FILE"
+
         .segment "OV_UNDO"               ; (26f-U : the room is there)
 sp_ok:  .byte 0                         ; the list in the REU : 0 none, 1 Hungarian, 2 English ; + $80 : its own words added
 spc_dic: .byte 0                        ; 1 : the lists are in the cartridge (upic.s dic_cp writes both : 1, 1)

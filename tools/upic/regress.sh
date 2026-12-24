@@ -38,6 +38,7 @@ run tblsel  tblsel.py
 run tblload tblload.py
 run tblwin tblwin.py
 run tblring tblring.py
+run tbldoc tbldoc.py
 run tblcalc tblcalc.py
 run tblfunc tblfunc.py
 run tblfunc2 tblfunc.py 2
