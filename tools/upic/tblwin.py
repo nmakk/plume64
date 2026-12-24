@@ -47,14 +47,18 @@ def check(t):
             n = None; prev = None
     if any(x < 32 and x not in (13,) or 0x7F <= x < 0x80 for x in t): bad.append(('junk',))
     return bad
-fails = 0; rows = 0
+fails = 0; rows = 0; cells = set()
 for step in range(1, 401):
     e.press([K['DOWN']] if step <= 200 else [K['LSHIFT'], K['DOWN']], hold=2, idle=2)      # (down, then up again)
     if step % 10 == 0:
         e.run_until('loop', limit=4_000_000)
         t = full(); bad = check(t)
+        a = L['sc_old'] - 0xC000; so = bytes(ram[0xC000 + a:0xC000 + a + 20]) if ram[L['ovl_cur']] == 1 else bytes(e.reu[(ram[L['ovl_bank'] + 1] << 16 | ram[L['ovl_reu'] + 1] << 8) + a:][:20])
+        so = so[:so.index(0)] if 0 in so else so; cells.add(so)
+        if not all(chr(x) in 'ABCDEFGHIJ0123456789 in-Page/~' for x in so): bad.append(('status cell field', so))   # (fix49)
         if bad:
             print('step %d : %s' % (step, bad[:2])); fails += 1; e.snapshot('/tmp/tblwin.png'); break
+print('status cell fields seen:', len(cells))
 rows = full().count(b'\r' + bytes([C]))
 print('%-62s %s' % ('down and up through %d bytes, rows rewrapped (%d content lines)' % (len(doc), rows), 'OK' if not fails else 'FAIL'))
 print('failures:', fails)

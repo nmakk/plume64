@@ -764,19 +764,19 @@ st_cell:
         beq @u
 @u1:    inx
         stx sc_t0
-        lda LSL,x                       ; its columns : the border's n
-        sta r0
-        lda LSH,x
-        sta r0+1
-        incw r0
-        jsr tget
-        sec
-        sbc #$21
-        sta sc_n
+        jsr tbl_geom                    ; its columns (fix49 : as drawn ; the window's head inside a table : its first line is
+        ldx tc_n                        ; a content line, its byte 1 was taken as n : letter 'A'+158 = junk over the status)
+        dex
+        stx sc_n
         lda #0                          ; the cursor's row : the borders down to its line ; all the rows : to the end
         sta sc_r
         sta sc_rr
-        ldx sc_t0
+        ldx sc_t0                       ; (fix49 : no border on top : the rows counted from 1 there, not 0)
+        jsr tb_isb
+        beq :+
+        inc sc_r
+        inc sc_rr
+:
 @b:     jsr sc_tl
         bne @be
         jsr tb_isb
