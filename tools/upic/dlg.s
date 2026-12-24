@@ -600,8 +600,10 @@ tb_auto:
         rts
 :       jsr cur_hide
         ldx #0
+        stx ta_chg
 @l:     cpx nlines
         bcc :+
+        jsr ta_draw                     ; (fix54 : all the rows of the window in one pass, one drawing at the end)
         sec
         rts
 :       stx ta_l
@@ -705,7 +707,8 @@ tb_auto:
 @ch:    lda ta_all                      ; (all : the next row)
         beq :+
         jmp @nx
-:       lda ta_r0                       ; a row whose top is above the view : the view down by its new lines
+:       inc ta_chg
+        lda ta_r0                       ; a row whose top is above the view : the view down by its new lines
         jsr mul10
         lda v_t
         cmp vp
@@ -728,9 +731,14 @@ tb_auto:
         jsr @add
         ldx #vt-vp
         jsr @add
-        jsr r0_ptr                      ; (fix52 : the ring's first row from the new vp : without it the picture showed the
-@in:    jsr draw_view                   ; view shifted by the new lines, the top one never drawn)                   ; (fix51 : always the whole view from the top : a row in the view drew only its own
-        clc                             ; lines, the lines below it kept their old place on the screen)
+@in:    ldx ta_r0                       ; on after the row (it fits now) ; (fix52 : the ring's first row from the new vp
+        stx ta_l                        ; in ta_draw : the picture was shifted by the new lines, the top one never drawn)
+        lda kq_h                        ; a key waiting : the picture now, the rest at the next idle
+        cmp kq_t
+        bne :+
+        jmp @nx
+:       jsr ta_draw
+        clc
         rts
 @add:   lda vp,x
         clc
@@ -740,6 +748,13 @@ tb_auto:
         adc v_t+1
         sta vp+1,x
         rts
+; rows changed : the ring's first row from vp (fix52 : the view moved down by rows above it), the whole view drawn
+ta_draw:
+        lda ta_chg
+        beq :+
+        jsr r0_ptr
+        jmp draw_view
+:       rts
 ; line ta_l (a content line) : C = 1 : a piece wider than its cell (its first character and the spaces aside, as tbl_fix
 ; breaks)
 ta_over:
@@ -815,6 +830,7 @@ ta_over:
         rts
 ta_l:   .byte 0
 ta_all: .byte 0
+ta_chg: .byte 0
 ta_r0:  .byte 0
 ta_r1:  .byte 0
 ta_t:   .byte 0
