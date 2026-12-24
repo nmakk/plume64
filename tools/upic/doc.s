@@ -1102,7 +1102,11 @@ slide_back:
         sta vt+1
         lda bk_np
         jsr lb_sub
-        ldx bk_np                       ; (fix49 : and the table cells below the old first line, down to their border : drawn
+        lda TEXT                        ; (fix60 : the window starts inside a table row (a $BF line, its border not in) :
+        cmp #$BF                        ;  the line before it too, nothing drawn - the row comes in whole, drawn once with
+        bne :+                          ;  its own columns, not each line up again with equal ones)
+        jmp slide_back
+:       ldx bk_np                       ; (fix49 : and the table cells below the old first line, down to their border : drawn
 @d1:    inx                             ; with no border in the window they had equal columns)
         jsr tb_isc
         beq @d1
@@ -1299,8 +1303,7 @@ ms_core:
         beq @x
         jsr view_top
         cmp #3
-        bcs @x
-        jmp slide_back
+        bcc @back
 @x:     rts
 
 ; anchor (window part) from agl
