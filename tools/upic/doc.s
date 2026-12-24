@@ -1102,12 +1102,16 @@ slide_back:
         sta vt+1
         lda bk_np
         jsr lb_sub
+        ldx bk_np                       ; (fix49 : and the table cells below the old first line, down to their border : drawn
+@d1:    inx                             ; with no border in the window they had equal columns)
+        jsr tb_isc
+        beq @d1
+        txa
+        tay
         ldx bk_np
         beq @d0
         dex
-@d0:    ldy bk_np
-        iny
-        jsr draw_lines
+@d0:    jsr draw_lines
         jmp trim_lines
 @x:     rts
 bk_len: .word 0
