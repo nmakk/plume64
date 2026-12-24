@@ -252,6 +252,34 @@ dec_tr: jsr decode                      ; (the find window : a key's character)
         sta key
         jmp translate
 handle_key:
+        .ifdef SNAP
+        lda key_m                       ; (debug : modifiers $80 over the REST hook : $D000-$D9FF -> pages $18-$2B rows 24-151,
+        bpl @ns                         ; 128 bytes a page, for readmem)
+        lda #0
+        sta r0
+        lda #$D0
+        sta r0+1
+        lda #24
+        sta r1
+        lda #$18
+        sta r1+1
+@sp:    ldy #127
+@sc:    lda (r0),y
+        sta (r1),y
+        dey
+        bpl @sc
+        lda r0
+        eor #$80
+        sta r0
+        bne :+
+        inc r0+1
+:       inc r1+1
+        lda r1+1
+        cmp #$18+20
+        bne @sp
+        rts
+@ns:
+        .endif
         lda key_m                       ; CTRL + F1 F3 F5 F7 : the picture up, down, left, right
         and #4
         beq @np

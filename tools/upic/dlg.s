@@ -728,7 +728,8 @@ tb_auto:
         jsr @add
         ldx #vt-vp
         jsr @add
-@in:    jsr draw_view                   ; (fix51 : always the whole view from the top : a row in the view drew only its own
+        jsr r0_ptr                      ; (fix52 : the ring's first row from the new vp : without it the picture showed the
+@in:    jsr draw_view                   ; view shifted by the new lines, the top one never drawn)                   ; (fix51 : always the whole view from the top : a row in the view drew only its own
         clc                             ; lines, the lines below it kept their old place on the screen)
         rts
 @add:   lda vp,x

@@ -55,6 +55,8 @@ for step in range(1, 401):
         t = full(); bad = check(t)
         a = L['sc_old'] - 0xC000; so = bytes(ram[0xC000 + a:0xC000 + a + 20]) if ram[L['ovl_cur']] == 1 else bytes(e.reu[(ram[L['ovl_bank'] + 1] << 16 | ram[L['ovl_reu'] + 1] << 8) + a:][:20])
         so = so[:so.index(0)] if 0 in so else so; cells.add(so)
+        vp = ram[L['vp']] | ram[L['vp'] + 1] << 8
+        if ram[0xF3] != 24 + (vp + ram[L['lbase']] * 10) % 220: bad.append(('ring row off the view (fix52)', vp, ram[L['lbase']], ram[0xF3]))
         if not all(chr(x) in 'ABCDEFGHIJ0123456789 in-Page/~' for x in so): bad.append(('status cell field', so))   # (fix49)
         if bad:
             print('step %d : %s' % (step, bad[:2])); fails += 1; e.snapshot('/tmp/tblwin.png'); break
