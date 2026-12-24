@@ -728,8 +728,8 @@ tb_auto:
         jsr @add
         ldx #vt-vp
         jsr @add
-        jsr draw_view
-@in:    clc
+@in:    jsr draw_view                   ; (fix51 : always the whole view from the top : a row in the view drew only its own
+        clc                             ; lines, the lines below it kept their old place on the screen)
         rts
 @add:   lda vp,x
         clc

@@ -30,5 +30,12 @@ rows = [l for l in t2.split(b'\r') if l.startswith(C)]
 check('the long row rewrapped into several lines', len(rows) >= 3 and all(l.count(C) == 2 for l in rows), rows)
 check('no letter lost', b''.join(rows).replace(C, b'').replace(b' ', b'').count(b'e') == (long + 'shortokx').replace(' ', '').count('e'), b''.join(rows))
 e.snapshot('/tmp/tblload.png', 1)
+def call(addr):                                     # (fix51 : the picture after the idle rewrap = a fresh draw)
+    e.run_until('loop'); sp = m.sp; sv = m.pc; ram[0x100 + sp] = 0xFF; ram[0xFF + sp] = 0xEF; m.sp = sp - 2; m.pc = addr
+    while m.pc != 0xFFF0: e.step()
+    m.pc = sv; m.sp = sp
+call(L['ptr_hide']); call(L['cur_hide']); a = e.indices()[24:244, :340].copy()
+call(L['draw_view']); call(L['cur_hide']); b = e.indices()[24:244, :340]
+check('the picture as drawn afresh (the lines below moved)', not (a != b).any(), int((a != b).sum()))
 print('failures:', fails)
 sys.exit(fails != 0)
