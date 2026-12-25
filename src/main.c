@@ -2250,6 +2250,10 @@ static void scan_dir_(const char *find)
     bhn = bhi = 0;
     blk_free = 0xFFFF;
     blk_old = 0;
+    POKE(0x90, 0);                              /* van-e egyseg (LISTEN : ST bit 7) : nelkule a hibacsatorna olvasasa (TALK) a KERNAL-ban orokre var */
+    cbm_k_listen(dev);
+    cbm_k_unlsn();
+    if (PEEK(0x90) & 0x80) return;
     if (disk_status() == 73)                    /* "73,CBM DOS V3.x 1571" : egy most bekapcsolt 1571 egy C64-en 1541 modban van (a lemez egyik oldala) : ketoldalas mod ; csak az 1571-nek (az U0> masnak egysegszam-valtas) */
         if (!memcmp(diskmsg + 16, s1571, 4)) { cbm_open(15, dev, 15, su0m1); cbm_close(15); }
     if (cbm_opendir(1, dev)) { cbm_closedir(1); return; }      /* a sikertelen OPEN (nincs egyseg) a KERNAL tablajaban hagyja : utana az 1-es mar "FILE OPEN" */
