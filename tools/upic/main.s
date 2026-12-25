@@ -484,10 +484,15 @@ handle_pet:
 @kw3:   cmp #$85                        ; F1 : quick save
         bne @kf0
         ldx key_m
-        bne @kf0
+        beq :+
+        cpx #$40                        ; (fix71 : an autosave's F1 : zr_jb = $40, the classic reads it from the Upic's RAM image
+        bne @kf0                        ; and shows "Autosave..." on the frame's colour instead of its status picture)
+:       stx zr_jb
         ldy #4
 @fil:   lda fcode,y
         ocall OV_FILE, file_cmd
+        lda #0
+        sta zr_jb
         rts
 @kf0:   ldx #2                          ; F3 F5 F7 : bold, italic, underline ; C= + F1..F7 : alignment
 @kf1:   cmp fkeys,x

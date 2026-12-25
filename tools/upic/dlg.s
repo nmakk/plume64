@@ -905,10 +905,10 @@ au_tick:
         dex
         bpl :-
 @x:     rts
-@f1:    ldx kq_t                        ; F1 (matrix index 4), no modifier
-        lda #4
+@f1:    ldx kq_t                        ; F1 (matrix index 4), "modifier" $40 : an autosave (fix71 : the classic shows
+        lda #4                          ; "Autosave..." only)
         sta KEYQ,x
-        lda #0
+        lda #$40
         sta KEYQ+KQN,x
         inx
         txa
