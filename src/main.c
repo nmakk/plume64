@@ -2055,17 +2055,23 @@ static void reu_probe_size(void) { ovl_load(9); CMDMARK(0x44); reu_probe_size_()
 
 /* Entrees-sorties de fichier (canal 2 du disque, ou la SD) : sd_on choisit. */
 static unsigned char sdk(unsigned char e) { if (e) sd_bad = e; return e; }
+static unsigned char co2(void)                  /* a sikertelen OPEN a KERNAL tablajaban hagyja a fajlt : lezarjuk */
+{
+    unsigned char r = cbm_open(2, dev, 2, cmdname);
+    if (r) cbm_close(2);
+    return r;
+}
 static unsigned char fo_r(const char *name)     /* ouvre en lecture ; name : nom PETSCII (disque) */
 {
     if (sd_on) return sdk(sd_open(1));
     strcpy(cmdname, name);
     strcat(cmdname, ",S,R");
-    return cbm_open(2, dev, 2, cmdname);
+    return co2();
 }
 static unsigned char fo_w(void)                 /* ouvre en ecriture (cmdname prepare par fit_check) */
 {
     if (sd_on) return sdk(sd_open(0x0A));            /* FA_WRITE | FA_CREATE_ALWAYS : felulirja (0x04, FA_CREATE_NEW, letezo fajlnal hibat ad) */
-    return cbm_open(2, dev, 2, cmdname);
+    return co2();
 }
 static int fr(void *b, unsigned n)
 {
@@ -2117,7 +2123,7 @@ static unsigned char disk_status(void)
 #ifdef REU
     if (sd_on) { n = sd_bad; sd_bad = 0; utoa_simple(strcpy(diskmsg, "FILE ERROR ") + 11, n); return n; }       /* a kod az Ultimate (UCI) hibakodja */
 #endif
-    if (cbm_open(15, dev, 15, "")) return 99;
+    if (cbm_open(15, dev, 15, "")) { cbm_close(15); return 99; }
     r = cbm_read(15, diskmsg, 40);
     cbm_close(15);
     if (r <= 0) return 99;
@@ -2242,7 +2248,7 @@ static void scan_dir_(const char *find)
     bhn = bhi = 0;
     blk_free = 0xFFFF;
     blk_old = 0;
-    if (cbm_opendir(1, dev)) return;
+    if (cbm_opendir(1, dev)) { cbm_closedir(1); return; }      /* a sikertelen OPEN (nincs egyseg) a KERNAL tablajaban hagyja : utana az 1-es mar "FILE OPEN" */
     for (;;) {
         r = cbm_readdir(1, &e);
         if (r == 2) { blk_free = e.size; break; }
@@ -3619,7 +3625,7 @@ static void load_named(void)
     strcpy(cmdname, filename);
     strcat(cmdname, ",S,R");
     disk_busy(1);
-    if (cbm_open(2, dev, 2, cmdname) != 0) { disk_busy(0); disk_status(); show_disk_error(); return; }
+    if (co2() != 0) { disk_busy(0); disk_status(); show_disk_error(); return; }
 #endif
 #ifdef RTF
     doc_fmt = 0;
