@@ -14,19 +14,20 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         lda click_hold
         beq @ch
         dec click_hold
-@ch:    lda kq_h                        ; keys : the chrome waits until typing pauses
+@ch:    lda PD_LO                       ; (fix73 : lines the keys changed still to draw : OV_ED, as the free time allows ;
+        cmp #$FF                        ;  fix75 : before the next keys - a held key's repeat starved them)
+        beq @np
+        lda #OV_ED
+        jsr ovl_gl
+        jsr dr_pend
+        bcc @nk                         ; (fix75 : C = 0 : lines still to draw - the next key waits : the text moves with each)
+@np:    lda kq_h                        ; keys : the chrome waits until typing pauses
         cmp kq_t
         beq @nk
         lda #0
         sta idle
         jsr do_keys
-@nk:    lda PD_LO                       ; (fix73 : lines the keys changed still to draw : OV_ED, as the free time allows)
-        cmp #$FF
-        beq @np
-        lda #OV_ED
-        jsr ovl_gl
-        jsr dr_pend
-@np:    lda nmi_hit                     ; RESTORE : undo ; Shift + RESTORE : redo
+@nk:    lda nmi_hit                     ; RESTORE : undo ; Shift + RESTORE : redo
         beq @nr
         jsr e_restore
 @nr:    lda m_btn                       ; mouse button pressed
@@ -217,8 +218,9 @@ dr_pend:
         jsr draw_vis
         inc PD_LO
         bne @l
-@n:     lda #$FF
+@n:     lda #$FF                        ; C = 1 : all drawn ; C = 0 : lines left (main loop)
         sta PD_LO
+        sec
         rts
 @x:     lda #0                          ; (lines left : no background work yet - the spelling, the index - nor its overlay)
         sta idle

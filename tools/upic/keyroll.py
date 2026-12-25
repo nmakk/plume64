@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """keyroll.py : fast typing (fix70). The next key goes down before the last one is up : it must be entered at once
 (before : the first pressed key in the matrix's order was taken, the new one waited for the other's release). A key
-let go while an older one is still held : the older one is not entered again and does not repeat ; a held key repeats."""
+let go while an older one is still held : the older one is not entered again and does not repeat ; a held key repeats.
+(fix75 : a key waits while the last key's lines are drawn : those frames are not counted.)"""
 import sys; sys.argv = sys.argv[:1] + ['30000']
 exec(open('aligntest.py').read().split('def key(')[0])
 e.run_frames(100); idle()
@@ -11,14 +12,15 @@ def check(name, ok, info=''):
     global fails
     print('%-60s %s %s' % (name, 'OK' if ok else 'FAIL', info)); fails += not ok
 def run(seq):                                            # (key, press frame, release frame) : the frames to each letter
-    dl0 = w('doclen'); lens = []
+    dl0 = w('doclen'); lens = []; busy = []
     for f in range(max(r for _, _, r in seq) + 30):
         e.keys = set(K[k] for k, p, r in seq if p <= f < r); e.run_frames(1); lens.append(w('doclen'))
+        busy.append(e.mem.ram[0x2FE] != 0xFF)                # (fix75 : the last key's lines still drawn : the next waits)
     got = []; prev = dl0
     for f, l in enumerate(lens):
         got += [f] * (l - prev); prev = l
     idle()
-    return [g - p for (k, p, r), g in zip(seq, got)], len(got)
+    return [sum(1 for f in range(p, g) if not busy[f]) for (k, p, r), g in zip(seq, got)], len(got)
 word = 'thequickbrownfox'
 lat, n = run([(c, 6 * i, 6 * i + 3) for i, c in enumerate(word)])
 check('one key after the other : each at once', n == 16 and max(lat) <= 1, lat)

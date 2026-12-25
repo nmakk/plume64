@@ -77,6 +77,7 @@ run vmode vmodetest.py
 run switch switchtest.py
 run keyroll keyroll.py
 run curtype curtype.py
+run keyhold keyhold.py
 run page0t pagetest.py 0 1
 run page1s pagetest.py 1 0
 run page2t pagetest.py 2 1
