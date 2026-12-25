@@ -1001,8 +1001,7 @@ cur_xor:
         adc #0
         sta g_x1+1
         jsr ptr_guard
-        lda ink
-        eor paper
+        lda cur_xv                      ; (fix74 : cur_col's, as shown)
         jsr xorb
         jmp ptr_unguard
 @x:     rts

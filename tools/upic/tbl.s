@@ -264,9 +264,11 @@ tbl_hook:
 cur_show:
         lda cur_on
         bne @x
+        jsr cur_col                     ; (fix74 : C = 0 : typing - shown steady, purple)
+        bcc @s
         lda cur_vis
         beq @x
-        jsr cur_geom
+@s:     jsr cur_geom
         stx cur_cl
         jsr cur_xor
         lda #1

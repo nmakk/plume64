@@ -1206,6 +1206,20 @@ st_ink: sta v_t
         rts
 
         .segment "CODEF"
+; (fix74) the cursor's colour : a key in the last TYPF frames (cur_wake) -> C = 0, purple (steady : cur_show) ; else ink
+TYPF    = 48
+cur_col:
+        lda zr_frm
+        sec
+        sbc cur_bl
+        cmp #TYPF
+        lda ink
+        bcs :+
+        lda #C_PURP
+:       eor paper
+        sta cur_xv
+        rts
+        .segment "CODEF"
 ; the alignment of the paragraph the window starts inside (0 : none ; computed once per window start)
 wa_res: lda win_al_ok
         bne @k

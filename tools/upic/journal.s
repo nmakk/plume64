@@ -355,9 +355,10 @@ jl_ext: ld24 jr_base                    ; the typed bytes go after the record, i
         sta jr_li+1
         jmp jr_hdr
         .segment "CODEF"
-jl_a:   .word 0
 jl_d:   .word 0
 jl_n:   .word 0
+        .segment "CODED"                ; (fix74 : the room in CODEF)
+jl_a:   .word 0
 jl_s:   .word 0
 jl_f:   .byte 0
         .segment "V24"
