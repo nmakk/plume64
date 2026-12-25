@@ -5917,9 +5917,14 @@ static void bck_replay(dpos total)
         done += 7 + ins;
         if (done > total) break;
         if (gp > win_base + doclen + suf_len) break;
-        if (gp + del > win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
-        if (gp < win_base || gp + del > win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
-        if (del && !replace((unsigned)(gp - win_base), (unsigned)(gp - win_base) + del, 0, 0, 0)) break;
+        while (del) {                           /* (darabokban : egy blokk-torles (kivagas) nagyobb lehet a 2 KB-os ablaknal - "Document full" volt) */
+            k = del > 256 ? 256 : del;
+            if (gp < win_base || gp + k > win_base + doclen) relocate(para_start(gp > 400 ? gp - 400 : 0));
+            if (gp < win_base) return;
+            if (gp + k > win_base + doclen) k = (unsigned)(win_base + doclen - gp);
+            if (!k || !replace((unsigned)(gp - win_base), (unsigned)(gp - win_base) + k, 0, 0, 0)) return;
+            del -= k;
+        }
         while (ins) {
             k = ins > 400 ? 400 : ins;
             if (MAXDOC - doclen < ROOM + 400 || gp < win_base || gp > win_base + doclen)
