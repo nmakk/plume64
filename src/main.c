@@ -5966,6 +5966,9 @@ static void bck_loaded_(void)
                 jr_blk = 0;
                 quiet = 0;
                 good = 1;
+#ifdef CMDMODE
+                jr_ok = 0;                      /* (fix67) a Upic ures naplot kezd : a kovetkezo gyorsmentes a .bck valtozasait elhagyna (a regi .bck elveszne, a helyek elcsusznak) : teljes mentes lesz belole */
+#endif
             }
         }
         fc();
