@@ -148,10 +148,10 @@ gl_rs:  pla                             ; (font_load ends here too)
 gl_x:   rts
 ; call target X/Y in overlay oc_n with A passed through ; the current overlay comes back afterwards (A, X, Y, P kept)
 ovl_call:
-        bit gl_on                       ; (in a glide step : no overlay can come in now)
-        bmi gl_ab
         stx oc_a
         sty oc_a+1
+oc_go:  bit gl_on                       ; (in a glide step : no overlay can come in now)
+        bmi gl_ab
         sta oc_ra
         ldx ov_sp
         lda ovl_cur
@@ -176,12 +176,35 @@ ovl_call:
         plp
         rts
 @go:    jmp (oc_a)
-.macro ocall n, target                  ; A = the argument
-        ldx #n
-        stx oc_n
-        ldx #<(target)
-        ldy #>(target)
-        jsr ovl_call
+; (fix73) ocall's call : jsr ocx / .word target / .byte overlay ; A kept, X Y not (as before)
+ocx:    sta oc_ra
+        pla
+        sta @r+1
+        tax
+        pla
+        sta @r+2
+        tay
+        txa
+        clc
+        adc #3
+        bcc :+
+        iny
+:       tax
+        tya
+        pha
+        txa
+        pha                             ; (back after the 3 bytes)
+        ldx #3
+@r:     lda $FFFF,x                     ; (the return address - 1 : the bytes from +1)
+        sta oc_a-1,x                    ; oc_a (2), oc_n
+        dex
+        bne @r
+        lda oc_ra
+        jmp oc_go
+.macro ocall n, target                  ; A = the argument (fix73 : the target and the overlay after the jsr : 6 bytes, not 12)
+        jsr ocx
+        .word target
+        .byte n
 .endmacro
 .macro ostub name, n, target
 name:   lda #n

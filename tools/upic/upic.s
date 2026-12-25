@@ -13,6 +13,7 @@
         .include "cls.inc"
         .endif
         .include "buildid.inc"
+        .import __GO2_LOAD__, __GO2_RUN__, __GO2_SIZE__
         .import __CODEX_LOAD__, __CODEX_RUN__, __CODEX_SIZE__, __CODEG_LOAD__, __CODEG_RUN__, __CODEG_SIZE__, __CODEH_LOAD__, __CODEH_RUN__, __CODEH_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 
@@ -25,7 +26,9 @@
 start:  sei                             ; (26f-U : the rest in INIT : the room in CODE)
         jmp init0
 
-; after INIT : clear the picture buffer (INIT itself lives in it), then the main program
+; after INIT : clear the picture buffer (INIT itself lives in it), then the main program (fix73 : run in NEWBUF, $0500, copied
+; there by INIT : the room in CODE)
+        .segment "GO2"
 go2:    ldx #0
 @c:     lda COLHI,x
         sta p0+1
@@ -44,7 +47,14 @@ go2:    ldx #0
         lda #$8F
         sta $D031
         io_off
+        lda #$FF                        ; (from main : the room in CODE)
+        sta ovl_cur
+        sta anchor
+        sta anchor+1
+        sta PD_LO                       ; (fix73 : no lines to draw)
+        cli                             ; the picture runs from here (DMA waits for the free time)
         jmp main
+        .segment "CODE"
 
         .include "kernel.s"
         .include "ovl.s"
@@ -720,6 +730,11 @@ init:
         sta selc
         lda th_act,x
         sta act
+        ldx #<__GO2_SIZE__
+@g2:    lda __GO2_LOAD__-1,x
+        sta __GO2_RUN__-1,x
+        dex
+        bne @g2
         jmp go2
         .ifdef CRT
 ; the word list in the cartridge (a Megabyter CRT : DIC_BANK0.., DIC_MARK says so) -> the image store, as sp_load puts it ; sp_ok set in

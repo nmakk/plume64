@@ -3,12 +3,7 @@
 ; ======================================================================================
 
         .segment "CODE"
-main:   lda #$FF
-        sta ovl_cur
-        sta anchor
-        sta anchor+1
-        cli                             ; the picture runs from here (DMA waits for the free time)
-        ocall OV_UI, main_ov            ; (the start-up in the chrome overlay : resident room)
+main:   ocall OV_UI, main_ov            ; (the start-up in the chrome overlay : resident room)
 loop:   jsr gl_rdy                      ; the work of the last pass ran into this frame : its step still now, if there is time
         bcs @nf
         jsr wait_frame
@@ -25,7 +20,13 @@ loop:   jsr gl_rdy                      ; the work of the last pass ran into thi
         lda #0
         sta idle
         jsr do_keys
-@nk:    lda nmi_hit                     ; RESTORE : undo ; Shift + RESTORE : redo
+@nk:    lda PD_LO                       ; (fix73 : lines the keys changed still to draw : OV_ED, as the free time allows)
+        cmp #$FF
+        beq @np
+        lda #OV_ED
+        jsr ovl_gl
+        jsr dr_pend
+@np:    lda nmi_hit                     ; RESTORE : undo ; Shift + RESTORE : redo
         beq @nr
         jsr e_restore
 @nr:    lda m_btn                       ; mouse button pressed
@@ -178,6 +179,50 @@ ns_t:   .byte 0
         .segment "CODE"
 
         .segment "OV_ED"
+; (fix73) lines X..Y to draw : drawn while the frame's free time allows a whole line, the rest in the main loop's next passes
+; (typing goes on meanwhile ; a line is never seen half drawn). PD_LO..PD_HI, PD_LO = $FF : none ; PD_LB : lbase then (a
+; slide since : the line numbers moved, the whole view)
+DR_LN   = 40
+dr_add: lda PD_LO
+        cmp #$FF
+        bne @m
+        sty PD_HI
+        lda lbase
+        sta PD_LB
+@m:     cpx PD_LO
+        bcs :+
+        stx PD_LO
+:       cpy PD_HI
+        bcc dr_pend
+        sty PD_HI
+dr_pend:
+        lda PD_LO
+        cmp #$FF
+        beq @x
+        lda lbase
+        cmp PD_LB
+        beq @l
+        sta PD_LB
+        lda #0
+        sta PD_LO
+        lda nlines
+        sta PD_HI
+@l:     lda PD_HI
+        cmp PD_LO
+        bcc @n
+        jsr lines_left
+        cmp #DR_LN
+        bcc @x
+        lda PD_LO
+        jsr draw_vis
+        inc PD_LO
+        bne @l
+@n:     lda #$FF
+        sta PD_LO
+        rts
+@x:     lda #0                          ; (lines left : no background work yet - the spelling, the index - nor its overlay)
+        sta idle
+        rts
 ; ---------------- wheel : as in 26d : the cursor up / down, 1, 2, 4 or 8 lines by the time since the last step ----------
 ; (26d : less than 3, 6, 12 jiffies of 1/60 s ; here frames of 1/50 s)
 wheel_view:
@@ -994,14 +1039,21 @@ replace:
         cpy rp_nl
         bcs @ry
         ldy rp_nl
-@ry:    jsr draw_lines
+@ry:    jsr dr_addr
         jmp @fin
 @part:  ldx rl_from
         ldy rl_last
-        jsr draw_lines
+        jsr dr_addr
 @fin:   jsr set_vmax
         sec
         rts
+; (fix73) the lines an edit changed : with OV_ED in (typing) noted, drawn as the free time allows (dr_add, OV_ED) ; else now
+dr_addr:
+        lda ovl_cur
+        cmp #OV_ED
+        bne :+
+        jmp dr_add
+:       jmp draw_lines
 rp_a:   .word 0
 rp_b:   .word 0
 rp_n:   .byte 0

@@ -16,7 +16,7 @@ def w(n): return ram[L[n]] | ram[L[n] + 1] << 8
 def settle():
     for _ in range(200):
         e.run_frames(1)
-        if w('vp') == w('vt') and ram[L['kq_h']] == ram[L['kq_t']] and ram[L['ui_dirty']] == 0: break
+        if w('vp') == w('vt') and ram[L['kq_h']] == ram[L['kq_t']] and ram[L['ui_dirty']] == 0 and ram[0x2FE] == 0xFF: break
     e.run_frames(2)
 def check(name):
     settle()
