@@ -2239,6 +2239,8 @@ static unsigned fpage;                          /* a lista elejen atugrott bejeg
 
 /* Page fpage de MAXFILES noms ; fmore : il y en a d'autres apres. */
 #pragma code-name (push, "OVERLAY14")
+#pragma rodata-name (push, "OVERLAY14")
+static const char s1571[] = "1571", su0m1[] = "U0>M1";
 static void scan_dir_(const char *find)
 {
     struct cbm_dirent e;
@@ -2248,6 +2250,8 @@ static void scan_dir_(const char *find)
     bhn = bhi = 0;
     blk_free = 0xFFFF;
     blk_old = 0;
+    if (disk_status() == 73)                    /* "73,CBM DOS V3.x 1571" : egy most bekapcsolt 1571 egy C64-en 1541 modban van (a lemez egyik oldala) : ketoldalas mod ; csak az 1571-nek (az U0> masnak egysegszam-valtas) */
+        if (!memcmp(diskmsg + 16, s1571, 4)) { cbm_open(15, dev, 15, su0m1); cbm_close(15); }
     if (cbm_opendir(1, dev)) { cbm_closedir(1); return; }      /* a sikertelen OPEN (nincs egyseg) a KERNAL tablajaban hagyja : utana az 1-es mar "FILE OPEN" */
     for (;;) {
         r = cbm_readdir(1, &e);
@@ -2262,6 +2266,7 @@ static void scan_dir_(const char *find)
     cbm_closedir(1);
     fmore = tot > skip + nfiles;
 }
+#pragma rodata-name (pop)
 #pragma code-name (pop)
 #pragma code-name (push, "CODE")
 static void scan_dir(const char *find) { unsigned char o = ovl_cur; ovl_load(14); scan_dir_(find); if (o) ovl_load(o); }
