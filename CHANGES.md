@@ -50,6 +50,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Fix: a quick save (`.bck`) with a block cut bigger than 2 KB (a cut and paste of a long passage) could not be opened : the replay stopped at the cut with *Document full* and the rest of the changes were not applied. The cut is now replayed in pieces.
 - Fix (data loss): after opening a document whose `.bck` was applied, the editor started an empty journal, so the next quick save wrote a `.bck` without the earlier changes, and the new changes landed in the wrong places at the next opening. The first save after such an opening is now a full save.
 - A quick save keeps the previous `.bck` as `NAME_.bck` (hidden in the file window, as the `.bck`) : if a quick save goes wrong, the one before it is still there.
+- The About box shows the build id (`fix69 7513461`: the CRT's number and the git commit, `+` if built from uncommitted changes).
 - Fix: red spelling waves under a long one-line table row's hidden text : drawn past the cell's edge or, past the screen's width, wrapped round into the wrong column.
 - Fix: a picture whose file is too big to be written in hex into the raw area (a large photo) was left out of the RTF without a word ; it is now saved as shown (a PNG of its slot, at most 160 x 100).
 - New: **English spelling**. *Prefs > Spelling* goes off -> the keyboard layout's language -> the other one -> off ; the menu shows HU or EN, and the language is saved in the config (bit 6 of the fourth byte). The English list (about 150,000 words, American and British spelling, 448 KB) is in cartridge banks 200-255 (the `.crt` is now 1.9 MB) ; one list is in the REU at a time, copied from the cartridge in the background (1 KB pieces in the free time of the idle frames : the editor goes on, no flicker) when the language changes. English own words: `/Flash/config/plume-words-en.txt`.
@@ -309,4 +310,3 @@ Alongside the original C64 layout: positional Hungarian layout built from KERNAL
 - **A loaded file starts clean**: no asterisk, no keyboard light.
 - **Find box garbage**: the LED code used the cassette buffer as scratch space and overwrote the search text; it now lives at `$02D0`.
 - **Memory**: print buffer moved to unused screen RAM (`$0540`), stack 0x200 → 0x180 (fixed BSS overflows); the PLM1 reader was dropped from the REU builds (standard builds still read it); `ROWBASE` is a shared function and the `WORDCH` macro became functions.
-- fix69 : the About box shows the build id (fixNN, the git commit, + if built from uncommitted changes).
