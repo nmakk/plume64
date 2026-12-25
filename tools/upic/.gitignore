@@ -9,3 +9,4 @@ __pycache__/
 cls.inc
 upic.ovl
 upic-crt.cfg
+buildid.inc

@@ -510,8 +510,8 @@ st_pos:   .byte "Screen position", 0
 st_po1:   .byte "CTRL+F1/F3/F5/F7: up/down/left/right", 0
 st_po2:   .byte "If letters are broken, adjust position.", 0
 st_po3:   .byte "Saved automatically.", 0
-st_ab1:   .byte "PlumE 26f-U HU (Upic)", 0
-st_ab2:   .byte "C64 Ultimate, 64 MHz, REU", 0
+st_ab1:   .byte "PlumE 26f-U HU ", BUILD_ID, 0
+st_ab2:   .byte "C64 Ultimate + REU", 0
 st_ab3:   .byte "(c) Norbert Makk - NST Software 2026", 0
 st_edit:  .byte "Edit", 0
 st_full:  .byte "Document full.", 0
@@ -521,7 +521,7 @@ st_far:   .byte "Too far from the window.", 0
 st_find:  .byte "Find", 0
 st_file:  .byte "File", 0
 st_nocls: .byte "Files and printing need", 0
-st_nocl2: .byte "the cartridge build.", 0
+st_nocl2: .byte "the cartridge.", 0
 st_new:   .byte "New", 0
 st_nfound: .byte "Text not found.", 0
 st_repd:  .byte " replaced", 0

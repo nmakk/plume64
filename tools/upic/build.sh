@@ -5,6 +5,11 @@ cd "$(dirname "$0")"
 python3 mkfont.py ../../build/font-small.bin fsmall.bin fsmallw.bin >/dev/null
 python3 mkfont.py ../../build/font-normal.bin fnormal.bin fnormalw.bin >/dev/null
 case "$UOPT" in *CRT*) python3 mkdoc.py empty ;; *) python3 mkdoc.py ;; esac >/dev/null
+# the build id in the About box : fixno (the CRT's fixNN, bumped by hand for each delivered build), the git commit, + if
+# the tree differs from it
+ID="fix$(cat fixno) $(git rev-parse --short HEAD 2>/dev/null || echo ?)"
+git diff --quiet HEAD 2>/dev/null || ID="$ID+"
+echo ".define BUILD_ID \"$ID\"" > buildid.inc
 ca65 -g $UOPT -o upic.o upic.s
 CFG=upic-crt.cfg                        # 26f-U : the overlays into upic.ovl (4 KB each), not the STASH : the CRT copies
                                         # them from the cartridge, the emulator puts them into the REU

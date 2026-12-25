@@ -12,6 +12,7 @@
         .import __STUB_LOAD__, __INSTL_LOAD__, __INSTL_SIZE__
         .include "cls.inc"
         .endif
+        .include "buildid.inc"
         .import __CODEX_LOAD__, __CODEX_RUN__, __CODEX_SIZE__, __CODEG_LOAD__, __CODEG_RUN__, __CODEG_SIZE__, __CODEH_LOAD__, __CODEH_RUN__, __CODEH_SIZE__
         .import __FRAG1_LOAD__, __FRAG1_RUN__, __FRAG1_SIZE__, __CODEL_LOAD__, __CODEL_RUN__, __CODEL_SIZE__, __CODEV_LOAD__, __CODEV_RUN__, __CODEV_SIZE__
 

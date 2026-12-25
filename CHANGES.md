@@ -309,3 +309,4 @@ Alongside the original C64 layout: positional Hungarian layout built from KERNAL
 - **A loaded file starts clean**: no asterisk, no keyboard light.
 - **Find box garbage**: the LED code used the cassette buffer as scratch space and overwrote the search text; it now lives at `$02D0`.
 - **Memory**: print buffer moved to unused screen RAM (`$0540`), stack 0x200 → 0x180 (fixed BSS overflows); the PLM1 reader was dropped from the REU builds (standard builds still read it); `ROWBASE` is a shared function and the `WORDCH` macro became functions.
+- fix69 : the About box shows the build id (fixNN, the git commit, + if built from uncommitted changes).
