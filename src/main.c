@@ -4152,7 +4152,6 @@ static void print_body(void)                    /* 26f-U : the B&W graphics prin
 /* 26f-U : the text print (Text / Wide) in its own overlay (20) : overlay 2's room for the graphics ; the few helpers copied */
 #pragma code-name (push, "OVERLAY20")
 #pragma rodata-name (push, "OVERLAY20")
-
 unsigned char __fastcall__ pg_line20(unsigned char k);
 static void tx_send(const void *d, unsigned n)
 {
@@ -5868,9 +5867,6 @@ static void bck_saved_(void)
     if (jr_ok) bck_del();
 }
 
-static void bck_keep_(void);                    /* (fix68, OVERLAY20) */
-static void bck_keep(void) { unsigned char o = ovl_cur; ovl_load(20); bck_keep_(); ovl_load(o); }
-
 static void quick_save_(void)
 {
     unsigned char *hd = (unsigned char *)inputbuf;      /* a fejlec 13 bajtja a (most szabad) beviteli pufferben */
@@ -5878,7 +5874,6 @@ static void quick_save_(void)
     if (jr_len == jb) { bck_del(); dirty = 0; shown_dirty = 255; draw_status(); return; }
     make_bck();
     if (!fit_check(13UL + jr_len - jb, bckname)) return;
-    bck_keep();
     memcpy(hd, "PBK3", 4);
     hd[4] = (unsigned char)base_len; hd[5] = (unsigned char)(base_len >> 8);
     hd[6] = (unsigned char)(base_len >> 16); hd[7] = (unsigned char)(base_len >> 24);
@@ -5905,52 +5900,6 @@ static void quick_save_(void)
     shown_dirty = 255;
     draw_status();
 }
-
-#pragma code-name (push, "OVERLAY20")
-#pragma rodata-name (push, "OVERLAY20")
-/* (fix68) A regi .bck megorzese a gyorsmentes elott : NEV_.bck (a valasztoban rejtett, mint a .bck) : egy hibas gyorsmentes
-   (vagy egy elcsuszott .bck) utan az elozo valtozat megmarad. SD / USB : a REU-n at masolva (a dokumentum ket resze kozti
-   szabad helyen ; ha nem fer : nincs masolat) ; lemez : atnevezes. */
-static const char bk_sd[] = "_.bck", bk_d[] = "\x5F.\x42\x43\x4B", bk_s0[] = "S0:";
-static void bck_keep_(void)
-{
-    dpos n = 0, a = win_base + 0x1000UL;
-    if (sd_on) {
-        char *e;
-        strcpy((char *)outbuf, SD_NAME);        /* (sd_bck az OVERLAY3-ban) */
-        e = strrchr(SD_NAME, '.');
-        if (!e) e = SD_NAME + strlen(SD_NAME);
-        strcpy(e, bk_sd + 1);
-        if (sd_open(1) == 0) {
-            sd_size();
-            n = SD_SIZE;
-            if (n && a + n + 0x1000UL <= suf_end - suf_len) { SD_REU = a + REU_RB; SD_RLEN = n; sd_loadreu(); }
-            else n = 0;
-            sd_close();
-        }
-        if (n) {
-            strcpy(e, bk_sd);
-            if (sd_open(0x0A) == 0) { SD_REU = a + REU_RB; SD_RLEN = n; sd_savereu(); sd_close(); }
-        }
-        strcpy(SD_NAME, (char *)outbuf);
-        sd_bad = 0;
-        return;
-    }
-    strcpy(cmdname, bk_s0);                     /* lemez : S0:nev_.bck, R0:nev_.bck=nev.bck */
-    strcat(cmdname, bckname);
-    strcpy(cmdname + strlen(cmdname) - 4, bk_d);
-    if (strlen(cmdname) > 19) strcpy(cmdname + 14, bk_d);        /* (16 karakter) */
-    cbm_open(15, dev, 15, cmdname);
-    cbm_close(15);
-    cmdname[0] = 'R';
-    cmdname[strlen(cmdname) + 1] = 0; cmdname[strlen(cmdname)] = '=';
-    strcat(cmdname, bckname);
-    cbm_open(15, dev, 15, cmdname);
-    cbm_close(15);
-    disk_status();
-}
-#pragma rodata-name (pop)
-#pragma code-name (pop)
 
 /* Rejoue les enregistrements du .bck (canal 2 ouvert, apres l'en-tete). */
 static void bck_replay(dpos total)
