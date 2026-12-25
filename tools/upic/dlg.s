@@ -109,13 +109,13 @@ dlg_msg:
         ldx kq_h
         cpx kq_t
         beq @ms
-        lda KEYQ+16,x                   ; (the modifiers : the table dialog's Shift)
+        lda KEYQ+KQN,x                   ; (the modifiers : the table dialog's Shift)
         sta dg_km
         lda KEYQ,x
         inx
         pha
         txa
-        and #15
+        and #KQN-1
         sta kq_h
         pla
         cmp #1                          ; RETURN : OK / Yes
@@ -909,10 +909,10 @@ au_tick:
         lda #4
         sta KEYQ,x
         lda #0
-        sta KEYQ+16,x
+        sta KEYQ+KQN,x
         inx
         txa
-        and #15
+        and #KQN-1
         cmp kq_h
         beq @x
         sta kq_t

@@ -260,11 +260,11 @@ fr_loop:
         jmp @ms
 @key:   lda KEYQ,x
         sta key_i
-        lda KEYQ+16,x
+        lda KEYQ+KQN,x
         sta key_m
         inx
         txa
-        and #15
+        and #KQN-1
         sta kq_h
         lda key_i
         cmp #63                         ; RUN/STOP : cancel

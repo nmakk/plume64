@@ -118,11 +118,11 @@ do_keys:
         rts
 @k:     lda KEYQ,x
         sta key_i
-        lda KEYQ+16,x
+        lda KEYQ+KQN,x
         sta key_m
         inx
         txa
-        and #15
+        and #KQN-1
         sta kq_h
         jsr e_handle_key
         jsr tbh_post                    ; (26f-U : a table row edited : its cells rewrapped)
@@ -313,7 +313,7 @@ handle_key:
 @wt:    lda kq_h
         sec
         sbc #1
-        and #15
+        and #KQN-1
         sta kq_h
         inc tb_fast                     ; (fix58 : no key done : tbh_post's OV_TBL call not each frame it waits)
         rts

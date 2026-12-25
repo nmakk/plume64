@@ -50,6 +50,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Fix: a quick save (`.bck`) with a block cut bigger than 2 KB (a cut and paste of a long passage) could not be opened : the replay stopped at the cut with *Document full* and the rest of the changes were not applied. The cut is now replayed in pieces.
 - Fix (data loss): after opening a document whose `.bck` was applied, the editor started an empty journal, so the next quick save wrote a `.bck` without the earlier changes, and the new changes landed in the wrong places at the next opening. The first save after such an opening is now a full save.
 - A quick save keeps the previous `.bck` as `NAME_.bck` (hidden in the file window, as the `.bck`) : if a quick save goes wrong, the one before it is still there.
+- Fast typing: a key pressed before the last one is released is entered at once (before, depending on the keys' places in the matrix, it waited for the other key's release, and a still-held older key could be entered again and repeat).
 - The About box shows the build id (`fix69 7513461`: the CRT's number and the git commit, `+` if built from uncommitted changes).
 - Fix: red spelling waves under a long one-line table row's hidden text : drawn past the cell's edge or, past the screen's width, wrapped round into the wrong column.
 - Fix: a picture whose file is too big to be written in hex into the raw area (a large photo) was left out of the RTF without a word ; it is now saved as shown (a PNG of its slot, at most 160 x 100).

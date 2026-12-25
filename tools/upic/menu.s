@@ -889,11 +889,11 @@ mn_loop:
         jmp @mouse
         lda KEYQ,x
         sta mn_k
-        lda KEYQ+16,x
+        lda KEYQ+KQN,x
         sta mn_km
         inx
         txa
-        and #15
+        and #KQN-1
         sta kq_h
         lda mn_k
         cmp #63                         ; RUN/STOP : closed

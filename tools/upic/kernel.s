@@ -159,16 +159,10 @@ input:  jsr mouse_read
         inc m_whl                       ; wheel down
 @kb:    lda $02E0                       ; test hook : a key written over the REST API (index + 1, modifiers at $02E1)
         beq @kn
+        ldy $02E1
         sec
         sbc #1
-        ldx kq_t
-        sta KEYQ,x
-        lda $02E1
-        sta KEYQ+16,x
-        inx
-        txa
-        and #15
-        sta kq_t
+        jsr @kq
         lda #0
         sta $02E0
 @kn:    ldx #7                          ; the matrix : kmat[column] = pressed rows
@@ -215,11 +209,20 @@ input:  jsr mouse_read
         lda kmat+7
         and #$DB
         sta kmat+7
-        ldx #0                          ; the first pressed key
-@fk:    lda kmat,x
+        ldx #7                          ; (fix70 : KMNEW = the keys pressed since the last frame, before kmat in the
+@nf:    lda kprev,x                     ; scan : typing fast, the next key goes down before the last one is up ; the
+        eor #$FF                        ; first pressed key in the matrix's order waited for the other's release)
+        and kmat,x
+        sta KMNEW,x
+        lda kmat,x
+        sta kprev,x
+        dex
+        bpl @nf
+        inx                             ; the first new key, else the first pressed key
+@fk:    lda KMNEW,x
         bne @got
         inx
-        cpx #8
+        cpx #16
         bne @fk
         lda #$FF
         sta k_held                      ; (26f-U : CTRL alone, released : Tab as CTRL+I)
@@ -257,9 +260,15 @@ input:  jsr mouse_read
         asl
         asl
         ora zr_t
+        and #$3F
         cmp k_held
         beq @rep
+        cpx #8                          ; (fix70 : not a new key : an older one still held, no repeat, not entered again)
+        bcc @nw
+        lda #$FD
         sta k_held
+        rts
+@nw:    sta k_held
         lda #12                         ; first repeat after 12 frames
         sta k_rpt
         bne @enq
@@ -271,13 +280,14 @@ input:  jsr mouse_read
         cmp kq_h
         bne @x
 @enq:   lda k_held
-@eq2:   ldx kq_t
+@eq2:   ldy k_mods
+@kq:    ldx kq_t                        ; the key A, modifiers Y into the queue
         sta KEYQ,x
-        lda k_mods
-        sta KEYQ+16,x
+        tya
+        sta KEYQ+KQN,x
         inx
         txa
-        and #15
+        and #KQN-1
         cmp kq_h
         beq @x                          ; queue full : the key is dropped
         sta kq_t
@@ -324,44 +334,30 @@ mouse_read:
         sbc zr_py
         stx zr_py
         jsr potd
-        eor #$FF                        ; y grows downwards
-        clc
-        adc #1
-        sta zr_t
-        lda zr_u
-        eor #$FF
-        adc #0
-        sta zr_u
+        sta zr_t                        ; y grows downwards : m_y - delta, kept in 0..255
         lda m_y
-        clc
-        adc zr_t
+        sec
+        sbc zr_t
         sta zr_t
-        lda zr_u
-        adc #0
+        lda #0
+        sbc zr_u
         bmi @yz
         bne @ym
         lda zr_t
-        sta m_y
-        rts
+        .byte $2C                       ; (bit abs : skips the next lda)
 @ym:    lda #255
-        sta m_y
-        rts
+        .byte $2C
 @yz:    lda #0
         sta m_y
         rts
 ; POT delta (A = new - old) -> A = signed delta, zr_u = sign extension
 potd:   and #$7F
-        cmp #$40
-        bcs @n
-        lsr
+        cmp #$40                        ; (C = 1 : negative, rotated into bit 7)
         ldx #0
-        stx zr_u
-        rts
-@n:     ora #$80
-        sec
-        ror
+        bcc @p
         ora #$80
-        ldx #$FF
+        dex
+@p:     ror
         stx zr_u
         rts
 
