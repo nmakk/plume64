@@ -8433,61 +8433,27 @@ static void mb_raw(unsigned char fetch, void *mem, dpos ra, unsigned n)
     reu_move(fetch, mem, ra, n);
     reu_base = 4;
 }
-/* the status picture : the theme's colours, the header, a panel ; the dialogs come over it (fix71 : OVERLAY20 ; an autosave : a
-   blue picture with "Autosave..." in the C64's own letters, as the Upic's 50 Hz message, instead of the status picture) */
-#pragma code-name (push, "OVERLAY20")
-#pragma rodata-name (push, "OVERLAY20")
-static const char st_file[] = "File", st_print[] = "Print", st_work[] = "Working", st_plum[] = "Plum", st_e[] = "E",
-    st_ver[] = "PlumE 26f-U", st_svc[] = "file and printer services";
-static const unsigned char au_t[] = { 65, 21, 20, 15, 19, 1, 22, 5, 46, 46, 46 };    /* "Autosave..." : screen codes, lower case set */
-static void cmd_open_(void)
+static void st_line(unsigned char row, const char *s, unsigned char st)
 {
-    unsigned char r, k, o;
-    mb_raw(1, &o, 0x0100F6UL, 1);              /* the Upic's zr_jb (its RAM in REU bank 1) : $40 an autosave */
-    if (o & 0x40) {
-        unsigned char *b = (unsigned char *)(0xE000 + 12 * 320 + 14 * 8);
-        const unsigned char *g;
-        sprites_init();
-        mouse_hide();
-        POKE(0xD011, 0x2B);                     /* (display off while it is made : no old picture) */
-        POKE(0xD020, 11);                       /* the Upic's frame colour all over */
-        memset((void *)0xE000, 0, 8000);
-        memset((void *)0xCC00, 0xFB, 1000);     /* light grey on dark grey */
-        o = PEEK(1);
-        __asm__("php");
-        __asm__("sei");
-        POKE(1, o & 0xFB);                      /* the character ROM at $D800 (lower case set) */
-        for (r = 0; r < sizeof au_t; ++r) {
-            g = (const unsigned char *)0xD800 + au_t[r] * 8;
-            for (k = 0; k < 8; ++k) b[k] = g[k];
-            b += 8;
-        }
-        POKE(1, o);
-        __asm__("plp");
-        POKE(0xDD02, PEEK(0xDD02) | 3);         /* VIC bank 3, screen $CC00, bitmap $E000 (as gfx_init) */
-        POKE(0xDD00, PEEK(0xDD00) & 0xFC);
-        POKE(0xD018, 0x38);
-        POKE(0xD016, 0xC8);
-        POKE(0xD011, 0x3B);
-        return;
-    }
+    clear_cells(row, 24, 272);
+    put_text(32, row, s, st);
+}
+/* az allapotkep : a tema szinei, fejlec, panel ; a parbeszedablakok erre kerulnek */
+static void st_open(const char *what)
+{
+    unsigned char r;
     gfx_init();
     set_theme();
     clear_cells(0, 0, 320);
     page_colors(1);
     for (r = 2; r < FOOT_ROW; ++r) color_cells(r, 0, 40, COL_PAGE);
-    put_text(8, 0, cr.m == 0 ? st_file : cr.m == 5 ? st_print : st_work, BOLD);
-    put_text(304 - text_width(st_plum, BOLD), 0, st_plum, BOLD);
-    put_text(304, 0, st_e, BOLD);
+    put_text(8, 0, what, BOLD);
+    put_text(304 - text_width("Plum", BOLD), 0, "Plum", BOLD);
+    put_text(304, 0, "E", BOLD);
     panel(18, 4, 40, 240);
-    put_text(56, 19, st_ver, BOLD);
-    put_text(56, 20, st_svc, 0);
-    sprites_init();                             /* a KERNAL-inditas a sprite-okat is torolte */
-    mouse_hide();
-    mouse_show();
+    put_text(56, 19, "PlumE 26f-U", BOLD);
+    put_text(56, 20, "file and printer services", 0);
 }
-#pragma rodata-name (pop)
-#pragma code-name (pop)
 #pragma code-name (push, "OVERLAY19")
 #pragma rodata-name (push, "OVERLAY19")
 static void cmd_export_(void)
@@ -8522,6 +8488,7 @@ static void cmd_export_(void)
 static void cmd_export(void) { ovl_load(19); cmd_export_(); }
 static void ii_(unsigned char op);
 static void img_ins(void) { unsigned char r; ovl_load(19); ii_(9); r = choose(cr.title, 0); ovl_load(19); ii_(r); lp(2); }
+static const char * const cmd_what[] = { "File", 0, 0, 0, 0, "Print" };
 #pragma code-name (push, "OVERLAY9")
 #pragma rodata-name (push, "OVERLAY9")
 static unsigned char codes_room(void)           /* 26f-U, the codes view : room under the end part for the written size ; rl_mem, rtf_ra there */
@@ -8569,8 +8536,11 @@ void cmd_run(void)
     cmd_new = 0;
     cmd_on = 1;
    
-    ovl_load(20);
-    cmd_open_();
+    st_open(cr.m < 6 && cmd_what[cr.m] ? cmd_what[cr.m] : (const char *)"Working");
+   
+    sprites_init();                             /* a KERNAL-inditas a sprite-okat is torolte */
+    mouse_hide();
+    mouse_show();
    
     wb0 = win_base; sl0 = suf_len; dl0 = doclen;
     op_ok = 0;
