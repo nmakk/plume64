@@ -184,20 +184,38 @@ ns_t:   .byte 0
 ; (typing goes on meanwhile ; a line is never seen half drawn). PD_LO..PD_HI, PD_LO = $FF : none ; PD_LB : lbase then (a
 ; slide since : the line numbers moved, the whole view)
 DR_LN   = 40
-dr_add: lda PD_LO
-        cmp #$FF
-        bne @m
-        sty PD_HI
-        lda lbase
-        sta PD_LB
-@m:     cpx PD_LO
-        bcs :+
-        stx PD_LO
-:       cpy PD_HI
-        bcc dr_pend
-        sty PD_HI
+; (fix76) an edit while typing : the cursor drawn by its line from now (sel_rtm, a purple selection of its letter ; not in a
+; table : its cells draw their own selection) ; until another key, a click, the wheel, Restore or 40 frames idle : tm_end
+dr_edit:
+        txa
+        pha
+        tya
+        pha
+        jsr tb_curt                     ; (Z = 1 : the cursor in a table)
+        beq @t
+        lda TM_ON
+        bne @t
+        lda #C_PURP
+        sta selc
+        inc TM_ON
+@t:     pla
+        tay
+        pla
+        tax
+        jmp dr_mrg                      ; (drawn in the next pass : the cursor moves after replace)
+dr_add: jsr dr_mrg
 dr_pend:
-        lda PD_LO
+        lda TM_ON                       ; (fix76 : typing : the cursor's letter, the markers before it skipped : sel_rtm)
+        beq :+
+        jsr cur_geom
+        lda r0
+        sec
+        adc #0
+        sta tm_hv
+        lda r0+1
+        adc #0
+        sta tm_hv+1
+:       lda PD_LO
         cmp #$FF
         beq @x
         lda lbase
@@ -225,9 +243,40 @@ dr_pend:
 @x:     lda #0                          ; (lines left : no background work yet - the spelling, the index - nor its overlay)
         sta idle
         rts
+dr_mrg: lda PD_LO                       ; lines X..Y into the ones to draw
+        cmp #$FF
+        bne @m
+        sty PD_HI
+        lda lbase
+        sta PD_LB
+@m:     cpx PD_LO
+        bcs :+
+        stx PD_LO
+:       cpy PD_HI
+        bcc :+
+        sty PD_HI
+:       rts
+; (fix76) typing ends : the selection colour back, the cursor's line drawn without it (then the plain cursor)
+tm_end: lda TM_ON
+        beq @x
+        ldx theme
+        lda th_sel,x
+        sta selc
+        lsr TM_ON
+        mvw r0, cursor
+        jsr line_of
+        txa
+        tay
+        jmp dr_mrg
+@x:     rts
+; (fix76) a key, then its lines as the time allows (the cursor moved now : typing's cursor at its place)
+hk_wrap:
+        jsr handle_key
+        jmp dr_pend
 ; ---------------- wheel : as in 26d : the cursor up / down, 1, 2, 4 or 8 lines by the time since the last step ----------
 ; (26d : less than 3, 6, 12 jiffies of 1/60 s ; here frames of 1/50 s)
 wheel_view:
+        jsr tm_end                      ; (fix76)
         ldy m_whl                       ; (its sign ; more than one step in one pass : fast)
         ldx #0
         stx m_whl
@@ -327,6 +376,7 @@ handle_key:
         rts
 @ns:
         .endif
+        jsr tm_end                      ; (fix76 : typing's cursor : the next key decides again)
         lda key_m                       ; CTRL + F1 F3 F5 F7 : the picture up, down, left, right
         and #4
         beq @np
@@ -594,7 +644,8 @@ handle_pet:
         and #4
         beq @k9
 @ed1:   lda ed_cmd,x
-        jmp edit_cmd
+        ocall OV_DOC2, edit_cmd         ; (fix76 : in OV_DOC2, the room in OV_ED)
+        rts
 @k9:    jsr translate
         beq @x
         jmp insert_char
@@ -679,32 +730,6 @@ ed_keys: .byte $1A, $19, $8B, $18, $89, $03, $8A, $16, $01   ; CTRL+Z Y, F6 CTRL
 ed_n = * - ed_keys
 ed_c = 5
 ed_cmd: .byte 0, 1, 2, 2, 3, 3, 4, 4, 5
-restore_key:
-        lda #0
-        sta nmi_hit
-        sta idle
-        lda k_mods
-        and #1
-; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
-edit_cmd:
-        ocall OV_TBL, tbl_ecmd           ; (26f-U : in a table : paste, copy, cut of a cell ; C = 1 : done)
-        bcc @np
-        rts
-@np:    asl
-        tax
-        lda #OV_DOC2
-        cpx #4
-        bcs @d
-        lda #OV_UNDO                    ; (undo, redo : their own overlay)
-@d:     sta oc_n
-        lda ed_tab,x
-        pha
-        lda ed_tab+1,x
-        tay
-        pla
-        tax
-        jmp ovl_call
-ed_tab: .word undo_e, redo_e, cut_, copy_, paste_, select_all_
 fbits:  .byte 1, 2, 4
 fmat:   .byte 4, 5, 6, 3
 col_keys: .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
@@ -1054,7 +1079,7 @@ dr_addr:
         lda ovl_cur
         cmp #OV_ED
         bne :+
-        jmp dr_add
+        jmp dr_edit
 :       jmp draw_lines
 rp_a:   .word 0
 rp_b:   .word 0

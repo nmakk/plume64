@@ -25,7 +25,13 @@ XG      = ug                            ; a place inside the piece
 pf_tmp: .byte 0
 ta_sig: .byte $FF
 ix_tick:
-        jsr pg_upd                      ; (26f-U : the page in the status bar)
+        lda TM_ON                       ; (fix76 : idle 40 frames : typing's cursor ends)
+        beq :+
+        lda idle
+        cmp #40
+        bcc :+
+        ocall OV_ED, tm_end
+:       jsr pg_upd                      ; (26f-U : the page in the status bar)
         lda doclen                      ; (fix47) the tables' rows rewrapped where wider than their cells (an RTF's rows :
         eor doclen+1                    ; one line each) : when the window changed (its text, its place, the font) since
         eor win_base                    ; the last time all was done

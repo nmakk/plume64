@@ -47,6 +47,7 @@ for i in range(N):
     k = t0.rfind(b'\n', max(0, p - 3), p)           # (never inside an image code : the editor does not go there)
     if k >= 0: p = k + 4
     call(L['cur_hide']); call(L['ovl_use'])
+    if ram[0xF6]: e.run_frames(45)                  # (fix76 : typing's cursor ends first : 40 frames idle)
     setw('cursor', 0); setw('r0', p); call(L['canonical']); p = w('r0')
     setw('cursor', p); call(L['cursor_moved']); e.run_frames(8)
     op = rnd.choice(['type', 'type', 'type', 'words', 'ret', 'del', 'del', 'sel'])

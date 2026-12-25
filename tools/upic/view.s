@@ -1206,19 +1206,28 @@ st_ink: sta v_t
         rts
 
         .segment "CODEF"
-; (fix74) the cursor's colour : a key in the last TYPF frames (cur_wake) -> C = 0, purple (steady : cur_show) ; else ink
-TYPF    = 48
-cur_col:
-        lda zr_frm
-        sec
-        sbc cur_bl
-        cmp #TYPF
-        lda ink
-        bcs :+
-        lda #C_PURP
-:       eor paper
-        sta cur_xv
+; (fix76) draw_line0's selection : typing (TM_ON) -> the cursor's letter (selc purple meanwhile : main.s dr_edit, tm_end)
+sel_rtm:
+        lda TM_ON
+        bne :+
+        jmp sel_range
+:       lda cursor
+        sta dl_lo
+        lda cursor+1
+        sta dl_lo+1
+        lda tm_hv                       ; (to its letter, the markers before it skipped : main.s dr_pend)
+        sta dl_hi
+        lda tm_hv+1
+        sta dl_hi+1
         rts
+; draw_line0's CR (fix76 : and the last line's end) : selected -> 4 pixels
+dl_cr:  jsr in_sel
+        bcc :+
+        lda #4
+        sta dl_w
+        lda selc
+        jsr dl_bgfill
+:       jmp dl_fillend
         .segment "CODEF"
 ; the alignment of the paragraph the window starts inside (0 : none ; computed once per window start)
 wa_res: lda win_al_ok

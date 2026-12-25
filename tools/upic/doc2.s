@@ -779,3 +779,33 @@ pa_left: .res 3
 pa_pre: .byte 0
 pa_t:   .byte 0
         .segment "CODE"
+
+        .segment "OV_DOC2"
+; (fix76 : from main.s OV_ED, the room there) RESTORE : undo ; Shift + RESTORE : redo
+restore_key:
+        ocall OV_ED, tm_end             ; (fix76)
+        lda #0
+        sta nmi_hit
+        sta idle
+        lda k_mods
+        and #1
+; Edit menu items 0..5 : undo, redo, cut, copy, paste, select all
+edit_cmd:
+        ocall OV_TBL, tbl_ecmd           ; (26f-U : in a table : paste, copy, cut of a cell ; C = 1 : done)
+        bcc @np
+        rts
+@np:    asl
+        tax
+        lda #OV_DOC2
+        cpx #4
+        bcs @d
+        lda #OV_UNDO                    ; (undo, redo : their own overlay)
+@d:     sta oc_n
+        lda ed_tab,x
+        pha
+        lda ed_tab+1,x
+        tay
+        pla
+        tax
+        jmp ovl_call
+ed_tab: .word undo_e, redo_e, cut_, copy_, paste_, select_all_

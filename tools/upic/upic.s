@@ -693,6 +693,14 @@ init:
         sta p_i56
         lda #0
         sta p_dirty
+        sta TM_ON                       ; (fix76 : not typing ; the page-2 variables from CODEF zeroed)
+        ldx #15
+:       sta $02D0,x
+        cpx #8
+        bcs :+
+        sta $02A8,x
+:       dex
+        bpl :--
         lda p_irq                       ; raster IRQ
         sta $D012
         lda $D011

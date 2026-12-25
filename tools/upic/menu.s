@@ -1146,7 +1146,7 @@ cm_tab:
         cmrow CM_ALI, OV_STY, set_align_a
         cmrow CM_STY, OV_STY, style_cmd
         cmrow CM_HLP, OV_UI, help_cmd
-        cmrow CM_ED, OV_ED, edit_cmd
+        cmrow CM_ED, OV_DOC2, edit_cmd
         cmrow CM_FD, OV_FIND, find_dialog
         cmrow CM_FN, OV_FIND, find_next
         cmrow CM_SPL, OV_FILE, spl_cmd

@@ -265,7 +265,7 @@ draw_line0:
         lda #$FF
         sta dl_rx+1
         sta dl_cst                      ; colour state not set yet
-        jsr sel_range                   ; dl_lo .. dl_hi (empty : lo = hi)
+        jsr sel_rtm                     ; (fix76 : typing : the cursor)                   ; dl_lo .. dl_hi (empty : lo = hi)
         lda #0
         sta dl_hsel
         lda dl_lo
@@ -281,7 +281,12 @@ draw_line0:
         lda dl_p+1
         sbc dl_e+1
         bcc @more
-        jmp dl_fillend
+        ldx dl_L                        ; (fix76 : the last line : its end as a selected CR - typing : the cursor at the end)
+        inx
+        cpx nlines
+        bne @fe
+        jmp dl_cr
+@fe:    jmp dl_fillend
 @more:  ldy #0
         lda (dl_tp),y
         sta g_ch
@@ -302,13 +307,7 @@ draw_line0:
         cmp #13
         beq *+5                       ; alignment code : nothing
         jmp @next
-        jsr in_sel                      ; selected CR : 4 pixels
-        bcc @cr
-        lda #4
-        sta dl_w
-        lda selc
-        jsr dl_bgfill
-@cr:    jmp dl_fillend
+        jmp dl_cr                       ; (fix76 : in CODEF, the room here)
 @mk2:   sta dl_st
         jmp @next
 @ch:    sec                             ; width (+1 bold)
@@ -578,6 +577,7 @@ in_sel: lda dl_p
         jmp tb_insel                    ; (26f-U : a selection in a table cell : only that column)
 @n:     clc
         rts
+tm_hv:  .word 0                         ; (fix76) typing's cursor : after its letter (sel_rtm)
 dl_y0:  .byte 0
 dl_y1:  .byte 0
 dl_pb:  .byte 0
@@ -1001,7 +1001,8 @@ cur_xor:
         adc #0
         sta g_x1+1
         jsr ptr_guard
-        lda cur_xv                      ; (fix74 : cur_col's, as shown)
+        lda ink
+        eor paper
         jsr xorb
         jmp ptr_unguard
 @x:     rts

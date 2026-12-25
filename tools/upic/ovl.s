@@ -215,7 +215,7 @@ name:   lda #n
 lp_vp:  .byte 0
 e_handle_key:
         jsr gl_ed
-        jmp handle_key
+        jmp hk_wrap
         .segment "CODE"
 ; C = 1 : no step in this frame yet, and time for it
 gl_rdy: lda zr_frm
@@ -243,7 +243,7 @@ m_click:
         jsr ovl_gl
         jmp ms_click
         ostub e_wheel, OV_ED, wheel_view
-        ostub e_restore, OV_ED, restore_key
+        ostub e_restore, OV_DOC2, restore_key
 
 ; UI refresh requests (bits) : the chrome overlay draws them when the keys are done
 UI_STAT = 1

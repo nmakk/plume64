@@ -263,12 +263,11 @@ tbl_hook:
 
 cur_show:
         lda cur_on
+        ora TM_ON                       ; (fix76 : typing : the line draws it)
         bne @x
-        jsr cur_col                     ; (fix74 : C = 0 : typing - shown steady, purple)
-        bcc @s
         lda cur_vis
         beq @x
-@s:     jsr cur_geom
+        jsr cur_geom
         stx cur_cl
         jsr cur_xor
         lda #1
@@ -307,13 +306,13 @@ tbh_post:
         ldx #<tbl_fix
         ldy #>tbl_fix
         jmp ovl_call
-tb_fast: .byte 0
-tb_mv:  .byte 0                         ; (fix61 : move_vertical's pos_at : tbl_psc does tb_post2's work too)
-tb_dirty: .byte 0
+tb_fast = $02DF                         ; (fix76 : page 2, zeroed at the start : the room in CODEF)
+tb_mv   = $02DD                         ; (fix61 : move_vertical's pos_at : tbl_psc does tb_post2's work too)
+tb_dirty = $02DE
 tc_key: .res 4                          ; the cursor x kept : (cursor, doclen) -> x, width
 tc_vx:  .res 3                          ; (x, width)
 tb_ins: .byte 0                         ; the bytes just put into a cell (typed : 1, pasted : n) : a full cell takes them back
-pa_x:   .word 0                         ; (pos_at's x : from vars.inc, the room there for the 8th menu)
+pa_x    = $02DB                         ; (pos_at's x : from vars.inc, the room there for the 8th menu ; fix76 : page 2)
 tb_nc:  .byte 3                         ; the Insert table dialog : columns, rows
 tb_nr:  .byte 2
 ; the hooks : the table code in OV_TBL
@@ -399,16 +398,16 @@ tbh_can:                                ; canonical : r0 in a table line -> C = 
         rts
 
 
-tc_n:   .byte 0                         ; columns
-tc_l:   .byte 0
-tc_i:   .byte 0                         ; the cell being drawn
-tc_k:   .byte 0
-tc_r:   .byte 0
-tc_v:   .byte 0
-tc_w:   .byte 0
-tc_y0:  .byte 0
-tc_y1:  .byte 0
-tc_wd:  .res 10                         ; widths (units)
+tc_n    = $02A8                         ; columns (fix76 : these in page 2 : $02A8-$02AF after COLHI, $02D0-$02DA)
+tc_l    = $02A9
+tc_i    = $02AA                         ; the cell being drawn
+tc_k    = $02AB
+tc_r    = $02AC
+tc_v    = $02AD
+tc_w    = $02AE
+tc_y0   = $02AF
+tc_y1   = $02DA
+tc_wd   = $02D0                         ; widths (units) : 10
 tc_el:  .res 11                         ; edges (x)
 tc_eh:  .res 11
 

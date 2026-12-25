@@ -18,6 +18,7 @@ L = emu.lbl; ram = e.mem.ram; m = e.mpu
 L['r0'] = emu.const('r0')
 e.run_frames(100)
 w = lambda n: ram[L[n]] | ram[L[n] + 1] << 8
+L.setdefault('pa_x', 0x02DB); L.setdefault('tc_n', 0x02A8)    # (fix76 : in page 2, not labels)
 def setw(n, v): ram[L[n]] = v & 255; ram[L[n] + 1] = v >> 8
 def call(addr, a=None):
     e.run_until('loop')

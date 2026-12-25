@@ -18,7 +18,10 @@ tick:   jsr cur_show                    ; (the thumb marked first : then the gli
         .include "curview.inc"
 .endscope
 ms_click:
-        lda m_y
+        lda TM_ON                       ; (fix76 : typing's cursor ends)
+        beq :+
+        ocall OV_ED, tm_end
+:       lda m_y
         cmp #11
         bcs @nm
         ldx #0                          ; menu bar : which title
