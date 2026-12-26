@@ -371,6 +371,11 @@ as_go:
 @dr:    jsr draw_lines
         jsr set_vmax
         mvw r0, cursor                  ; the B I U buttons : the style under the cursor
+        lda r0                          ; (fix81 : not past the end : at the document's end the byte there is not
+        cmp doclen                      ; the document's - a junk marker made the typing style junk after CTRL+3)
+        lda r0+1
+        sbc doclen+1
+        bcs @sb
         jsr tget
         jsr mk_dec
         bcc @sb
