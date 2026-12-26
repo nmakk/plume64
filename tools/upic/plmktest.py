@@ -54,4 +54,32 @@ for n in range(int(sys.argv[2]) if len(sys.argv) > 2 else 60):
             i = next((i for i in range(min(len(d), len(t))) if d[i] != t[i]), min(len(d), len(t)))
             print('  doc %d : at %d %s | %s' % (n, i, d[max(0, i - 8):i + 8].hex(' '), t[max(0, i - 8):i + 8].hex(' ')))
 check('random documents : read back byte for byte', bad == 0, '%d differ' % bad)
+# the .bck's signature (doc_sig, OVERLAY3) : PBK4 leaves an image's n k w out (a save reads back another slot number and $21 $21)
+def ovl_n(n):
+    with open(B + '.prg.%d' % n, 'rb') as f: o = f.read()
+    mem[OV:OV + len(o)] = o; mem[lbl['_ovl_cur']] = n
+def sig(d, v4):
+    setdoc(d, 1); ovl_n(3); m.a = v4; m.x = 0; call(lbl['_doc_sig']); return m.a | m.x << 8
+def old_sig(d):
+    t = len(d); s_ = t & 0xFFFF
+    for j in range(3):
+        g = 0 if j == 0 else t // 2 if j == 1 else (t - 128 if t > 128 else 0)
+        for b in d[g:g + min(128, t - g)]: s_ = ((s_ << 1) | (s_ >> 15)) & 0xFFFF ^ b
+    return s_
+for name, d in [('an image at the start', b'\x0a\x25\x30\x40' + b'x' * 300 + b'\r'),
+                ('an image just before the middle sample', b'y' * 147 + b'\x0a\x25\x30\x40' + b'x' * 150 + b'\r'),
+                ('an image at the end', b'x' * 300 + b'\r\x0a\x25\x30\x40')]:
+    i = d.index(b'\x0a'); e = d[:i + 1] + b'\x20\x21\x21' + d[i + 4:]; c = d[:2] + b'Q' + d[3:]
+    if i < 2: c = d[:10] + b'Q' + d[11:]
+    check('sig PBK4 : ' + name + ' : n k w do not count', sig(d, 1) == sig(e, 1) and sig(d, 1) != sig(c, 1), (sig(d, 1), sig(e, 1), sig(c, 1)))
+    check('sig PBK3 : as before', sig(d, 0) == old_sig(d), (sig(d, 0), old_sig(d)))
+# after a save : a file that does not read back byte for byte -> no quick save (F1 saves whole)
+stubs[lbl['_bck_del']] = ret0
+mem[0x038D] = ord('a'); mem[0x038E] = 0                 # (filename : $038D)
+for name, fmt, txt, tb, want in [('RTF : quick save stays', 1, 0, 0, 1), ('RTF with a table : F1 saves whole', 1, 0, 1, 0),
+                                 ('Markdown : F1 saves whole', 3, 0, 0, 0), ('TXT : F1 saves whole', 2, 1, 0, 0), ('PLM : quick save stays', 0, 0, 0, 1)]:
+    setdoc(b'some text\r', fmt); mem[lbl['_rtf_txt']] = txt; mem[lbl['_rfull']] = tb
+    ovl_n(3); call(lbl['_bck_saved_'])
+    check('after a save, ' + name, mem[lbl['_jr_ok']] == want, mem[lbl['_jr_ok']])
+mem[lbl['_rtf_txt']] = 0
 print('failures:', fails); sys.exit(fails > 0)

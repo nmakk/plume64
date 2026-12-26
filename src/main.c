@@ -5414,7 +5414,12 @@ static const char tr1[] = S_TRUNC, tr2[] = S_TRUNC2;      /* az overlay rodata-j
 static void ftp_uncache_(void)
 {
     char *k = (char *)outbuf, *p = SD_PATH, *o = k, *nm;
+#define e rneg                                  /* (fix77 : the RTF reader's, free before an opening : no room in BSS) */
+#define n rhas
+    n = 20;
     if (strncmp(p, "/ftp/", 5)) return;
+    e = (unsigned char)strlen(SD_NAME);         /* (fix77) the .bck too (bck_loaded_) : its old copy was read after a quick save had written a new one */
+    if (e > 4 && !strcmp(SD_NAME + e - 4, ".bck")) n = 5;     /* (it may not be there : 5 s at most) */
     p = strchr(p + 5, '/');                     /* a szerver neve utan : a mappa */
     if (p) for (; *p; ++p) *o++ = *p == '/' ? '_' : *p;
     *o++ = '_';
@@ -5430,12 +5435,15 @@ static void ftp_uncache_(void)
     strcpy(SD_NAME, nm);                        /* az eredeti nev a kulcs vege */
     sd_bad = 0;
     disk_busy(1);
-    for (o = (char *)0; (unsigned)o < 20; o = (char *)((unsigned)o + 1)) {      /* az elso megnyitas tolti le a fajlt az FTP-rol : amig az tart, hibat ad ; legfeljebb kb. 20 s-ig varunk (masodpercenkent probalunk) */
-        if (!sd_open(1)) { sd_close(); break; }
+    for (; n; --n) {                            /* az elso megnyitas tolti le a fajlt az FTP-rol : amig az tart, hibat ad ; legfeljebb kb. 20 s-ig varunk (masodpercenkent probalunk) */
+        if (!(e = sd_open(1))) { sd_close(); break; }
+        if (e == 62 && n < 5) break;            /* (file not found, twice : no .bck) */
         for (k = (char *)(unsigned)PEEK(0xA2); (unsigned char)((unsigned char)PEEK(0xA2) - (unsigned char)(unsigned)k) < 60; ) ;
     }
     disk_busy(0);
     sd_bad = 0;
+#undef e
+#undef n
 }
 #pragma code-name (pop)
 #pragma code-name (push, "CODE")                  /* a stub rezidens (nem az OVL8-ban : az ovl_load(14) felulirna) */
@@ -5613,6 +5621,9 @@ static void rtf_body(void)
         o = w_str(o, "}\\f0\\fs24 ");
     }
     tot = doc_total();
+#ifdef CMDMODE
+    rfull = 0;                                  /* (fix77 : the reader's, free here) a table written : bck_saved_ */
+#endif
     for (g = 0; g < tot; g += k) {
         k = tot - g > 64 ? 64 : (unsigned)(tot - g);
         doc_read(wbuf, g, k);
@@ -5627,6 +5638,7 @@ static void rtf_body(void)
             if (c == 0xBE && pcr && !rtf_txt) {         /* 26f-U : a table (its border line at a paragraph start) */
                 rtf_put((unsigned)(o - outbuf));
                 o = outbuf;
+                rfull = 1;
                 g = rtf_tbl(g + i);
                 k = 0;
                 break;
@@ -5844,28 +5856,42 @@ static void make_bck(void)
 /* Signature : trois echantillons de 128 octets (debut, milieu, fin) et la longueur.
    Attention : pas de ?: imbriques sur des dpos (cc65 tronque a 16 bits avec extension de signe :
    l'echantillon de fin lisait une adresse REU hors du document, donc differente a chaque session). */
-static unsigned doc_sig(void)
+/* (fix77) v4 : PBK4, an image's n k w left out (a save reads back its slot number and $21 $21 : the image tool writes them
+   again ; the length stays) - the 3 bytes before a sample read too, for an image code just before it. v4 = 0 : PBK3's. */
+static unsigned doc_sig(unsigned char v4)
 {
     dpos t = doc_total(), g;
     unsigned sig = (unsigned)t;
     unsigned char i, k, j;
+#define o  rneg                               /* (fix77 : the RTF reader's, free here : no room in BSS) */
+#define sk rhas
     for (j = 0; j < 3; ++j) {
         g = 0;
         if (j == 1) g = t / 2;
         else if (j == 2 && t > 128) g = t - 128;
         k = 128;
         if (t - g < 128) k = (unsigned char)(t - g);
+        o = 0;
+        if (v4 && g >= 3) { g -= 3; o = 3; }
+        k += o;
         doc_read(outbuf, g, k);
-        for (i = 0; i < k; ++i) sig = ((sig << 1) | (sig >> 15)) ^ outbuf[i];
+        sk = 0;
+        for (i = 0; i < k; ++i) {
+            if (sk) { --sk; continue; }
+            if (v4 && outbuf[i] == IMG_C) sk = 3;
+            if (i >= o) sig = ((sig << 1) | (sig >> 15)) ^ outbuf[i];
+        }
     }
     return sig;
+#undef o
+#undef sk
 }
 
 /* Le document est identique a son fichier : le journal repart de zero. */
 static void base_set(unsigned char keep)
 {
     base_len = doc_total();
-    base_sig = doc_sig();
+    base_sig = doc_sig(1);
     if (!keep) jr_clear();                      /* enregistrement : le journal reste (annuler), seul son debut avance */
     jb = jr_len;
     jr_ld = 0xFFFF;                             /* pas de prolongation d'un enregistrement d'avant la base */
@@ -5888,6 +5914,10 @@ static void bck_saved_(void)
 {
     base_set(1);
     if (jr_ok) bck_del();
+#ifdef CMDMODE
+    if (rtf_txt || doc_fmt >= 2 || rfull) jr_ok = 0;   /* (fix77) TXT, Markdown, an RTF with a table (rfull : rtf_body) : the file does not read back
+                                                          byte for byte (styles, widths) - a quick save's places would not match it : F1 saves whole */
+#endif
 }
 
 static void quick_save_(void)
@@ -5897,7 +5927,7 @@ static void quick_save_(void)
     if (jr_len == jb) { bck_del(); dirty = 0; shown_dirty = 255; draw_status(); return; }
     make_bck();
     if (!fit_check(13UL + jr_len - jb, bckname)) return;
-    memcpy(hd, "PBK3", 4);
+    memcpy(hd, "PBK4", 4);
     hd[4] = (unsigned char)base_len; hd[5] = (unsigned char)(base_len >> 8);
     hd[6] = (unsigned char)(base_len >> 16); hd[7] = (unsigned char)(base_len >> 24);
     hd[8] = (unsigned char)base_sig; hd[9] = (unsigned char)(base_sig >> 8);
@@ -5970,14 +6000,14 @@ static void bck_loaded_(void)
     if (!jr_ok) return;
     if (bck_skip) return;                       /* RESTORE+RUN/STOP : le fichier seul */
     make_bck();
-    if (sd_on) sd_bck(1);
+    if (sd_on) { sd_bck(1); ftp_uncache(); }  /* (fix77 : FTP - the Ultimate's cache kept the .bck read at the last opening) */
     disk_busy(1);
     if (fo_r(bckname) == 0) {
-        if (fr(hd, 13) == 13 && !memcmp(hd, "PBK", 3) && (hd[3] == '2' || hd[3] == '3')) {
+        if (fr(hd, 13) == 13 && !memcmp(hd, "PBK", 3) && hd[3] >= '2' && hd[3] <= '4') {
             total = hd[10] | ((dpos)hd[11] << 8) | ((dpos)hd[12] << 16);
             /* PBK2 : sa signature etait faussee (voir doc_sig), seule la longueur compte */
             ok = base_len == (hd[4] | ((dpos)hd[5] << 8) | ((dpos)hd[6] << 16) | ((dpos)hd[7] << 24))
-                 && (hd[3] == '2' || base_sig == (hd[8] | (hd[9] << 8)));
+                 && (hd[3] == '2' || (hd[3] == '3' ? doc_sig(0) : base_sig) == (hd[8] | (hd[9] << 8)));
             if (!ok) {                          /* jamais de perte silencieuse : on propose de l'appliquer */
                 disk_busy(0);
                 ok = message(S_OPEN, S_BCKBAD, S_BCKASK, 1);
