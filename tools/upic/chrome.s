@@ -730,10 +730,22 @@ numbuf: .res 9
 ; when it changed
 st_cell:
         jsr tb_curt
-        beq :+
+        beq @tb
         ldy #11                         ; 26f-U : out of the tables : the page, written into sc_new by ix.s pg_upd
+        lda sc_cel                      ; (fix80) a cell's text in it : "Page ~" (pg_upd writes "Page ~" once only : the cell's
+        bne :+                          ; text stayed while the pages were being counted) ; the page itself at its next tick
         jmp @put
-:       mvw r0, cursor
+:       ldy #0
+        sty sc_cel
+@pc:    lda s_pgt,y
+        sta sc_new,y
+        beq @pz
+        iny
+        bne @pc
+@pz:    jmp @put
+@tb:    lda #1
+        sta sc_cel
+        mvw r0, cursor
         jsr line_of
         stx sc_x
         lda LSL,x                       ; the column : the $BF before the cursor
@@ -891,6 +903,8 @@ sc_r:   .byte 0
 sc_rr:  .byte 0
 sc_v:   .byte 0
 sc_new: .res 20
+sc_cel: .byte 0                         ; (fix80) 1 : sc_new holds a cell's text
+s_pgt:  .byte "Page ~", 0
 sc_old: .res 20
 numstr: .res 10
 
