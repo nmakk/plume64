@@ -1202,7 +1202,14 @@ insert_char:
 @c:     lda ic_c
         sta ic_seq,x
         inx
-        lda style
+        stx ic_n                        ; (fix82) a CR : the paragraph's alignment after it (the new one keeps it)
+        ocall OV_DOC2, para_al
+        ldx ic_n
+        sta ic_seq,x
+        tay
+        beq :+
+        inx
+:       lda style
         cmp ic_here
         beq @n
         lda rp_b                        ; b < doclen && !mark(text[b]) : back to the old style after
@@ -1238,12 +1245,8 @@ insert_char:
         bcc @x
         mvw cursor, ic_cur
         lda ic_c
-        cmp #13
-        bne @f
-        mvw r0, cursor
-        jsr canonical
-        mvw cursor, r0
-@f:     jmp cursor_moved
+        ocall OV_DOC2, cr_can
+        jmp cursor_typed                ; (fix82 : 26d insert_char : the style before the cursor, not the one after it)
 @x:     rts
 ic_c:   .byte 0
 ic_here: .byte 0
@@ -1408,22 +1411,30 @@ dr_mark: .byte 0
         .segment "CODED"
 ; ---------------- cursor movement (26d) ----------------
 cursor_moved:
-        mvw r0, cursor                  ; the typing style follows the text under the cursor
+        clc                             ; the typing style follows the text under the cursor
+cm_sel: mvw r0, cursor                  ; (C = 1 : cursor_typed)
+        bcs cm_st
 @s:     lda r0
         cmp doclen
         lda r0+1
         sbc doclen+1
-        bcs @st
+        bcs cm_st
         jsr tget
         jsr mk_dec
-        bcc @st
+        bcc cm_st
         incw r0
         jmp @s
-@st:    jsr style_before
+cm_st:  jsr style_before
         sta style
-        jsr follow
         uidirty UI_STAT|UI_TOOLS
-        rts
+        jmp follow
+        .segment "CODEB"                ; (no room in CODED)
+; after typing (fix82, 26d insert_char) : the typing style is the one before the cursor - a style's end marker after
+; it is not crossed (CTRL+3 at a line's end gave one red letter, the next one black again)
+cursor_typed:
+        sec
+        jmp cm_sel
+        .segment "CODED"
 
 ; ---------------- selection ----------------
 clear_selection:

@@ -809,3 +809,41 @@ edit_cmd:
         tax
         jmp ovl_call
 ed_tab: .word undo_e, redo_e, cut_, copy_, paste_, select_all_
+; ---------------- (fix82) a new paragraph keeps the alignment : called from OV_ED's insert_char ----------------
+; A = the typed character : a CR in an aligned paragraph -> A = its alignment code (put after the CR), else 0 (Z = 1)
+para_al:
+        cmp #13
+        bne @z
+        mvw r0, cursor
+@b:     lda r0
+        ora r0+1
+        beq @s
+        decw r0
+        jsr tget
+        cmp #13
+        bne @b
+        incw r0
+        jmp @c
+@s:     lda win_base                    ; (the window's start is a paragraph's start only at the document's)
+        ora win_base+1
+        ora win_base+2
+        bne @z
+@c:     lda r0                          ; (an empty last paragraph : nothing there)
+        cmp doclen
+        lda r0+1
+        sbc doclen+1
+        bcs @z
+        jsr tget
+        pha
+        jsr is_al
+        pla
+        bcs @x
+@z:     lda #0
+@x:     rts
+; A = the typed character : after a CR the cursor goes to the canonical place (after the new paragraph's alignment code)
+cr_can: cmp #13
+        bne @x
+        mvw r0, cursor
+        jsr canonical
+        mvw cursor, r0
+@x:     rts

@@ -28,6 +28,7 @@ run imgrel4 imgrelfuzz.py 4 60
 run tblview tblview.py /tmp/tblview.png
 run tblstat tblstat.py
 run coltype coltype.py
+run altype altype.py
 run tbledit tbledit.py
 run tbltwo tbltwo.py
 run ctrltab ctrltab.py

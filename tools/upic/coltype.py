@@ -32,4 +32,28 @@ for junk in (0xF6, 0xD8, 0x11):
             elif b in b'abcd': got.append((chr(b), st))
         ok = got == [('a', 0), ('b', want), ('c', want), ('d', want)]
         check('%s, junk %02X after the end' % (name, junk), ok, '' if ok else d.hex(' '))
+# (fix82) at a line's end with text after it (the letter before the cursor restyled, its old style back after it) and
+# in the middle of a line (the letter under the cursor) : the next letters typed get the new style
+def styled():
+    d = bytes(ram[0xD000:0xD000 + dl()]); st = 0; got = []
+    for b in d:
+        s = mk_state(b)
+        if s is not None: st = s
+        elif 0x10 <= b <= 0x17: st = b & 7
+        elif 0x20 <= b < 0x80: got.append((chr(b), st))
+    return got, d
+for name, keys, want in cases[2:3] + [('F3 (bold)', ('F3',), 0x01)]:
+    key('CTRL', 'a', n=30); key('DEL', n=60)
+    key('a'); key('b'); key('RET'); key('x'); key('y')
+    for i in range(3): key('LSHIFT', 'RIGHT')
+    key(*keys, n=20); key('c'); key('d')
+    got, d = styled()
+    ok = got == [('a', 0), ('b', want), ('c', want), ('d', want), ('x', 0), ('y', 0)]
+    check('%s at a line end' % name, ok, '' if ok else d.hex(' '))
+    key('CTRL', 'a', n=30); key('DEL', n=60)
+    key('a'); key('b'); key('e'); key('LSHIFT', 'RIGHT')
+    key(*keys, n=20); key('c'); key('d')
+    got, d = styled()
+    ok = got == [('a', 0), ('b', 0), ('c', want), ('d', want), ('e', want)]
+    check('%s in the middle of a line' % name, ok, '' if ok else d.hex(' '))
 print('failures:', fails); sys.exit(fails > 0)

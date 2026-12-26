@@ -371,6 +371,9 @@ as_go:
 @dr:    jsr draw_lines
         jsr set_vmax
         mvw r0, cursor                  ; the B I U buttons : the style under the cursor
+        lda as_one                      ; (fix82 : the letter before the cursor restyled (at a line's end) : its new
+        cmp #2                          ; style is typed on - not the old one that comes back after it (26d skipped
+        beq @sb                         ; that marker : one red letter, then black)
         lda r0                          ; (fix81 : not past the end : at the document's end the byte there is not
         cmp doclen                      ; the document's - a junk marker made the typing style junk after CTRL+3)
         lda r0+1

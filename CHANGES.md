@@ -57,6 +57,8 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Opening from the FTP mount: no 5-second wait when the document has no .bck (the Ultimate answers 69, "not there").
 - Status bar: leaving a table while the pages were still being counted left the cell ("A2 in A1-B2") in the page field; it shows "Page ~" again.
 - CTRL+1..8 (and B / I / U) at the end of the text: the next letters kept the colour only for one letter; the typing style was read from the byte past the end of the document.
+- CTRL+1..8 (and B / I / U) at the end of a line with text after it: typing went on in the new style for one letter only; after typing, the style is now the one before the cursor (as in 26d).
+- RETURN in a justified, centred or right-aligned paragraph: the new paragraph keeps the alignment.
 - Held key / fast typing: the text after the cursor moves with each key again (a key waits until the lines the last one changed are drawn; before, while a key repeated they were drawn only when it was released).
 - The About box shows the build id (`fix69 7513461`: the CRT's number and the git commit, `+` if built from uncommitted changes).
 - Fix: red spelling waves under a long one-line table row's hidden text : drawn past the cell's edge or, past the screen's width, wrapped round into the wrong column.
