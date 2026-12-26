@@ -5419,7 +5419,7 @@ static void ftp_uncache_(void)
     n = 20;
     if (strncmp(p, "/ftp/", 5)) return;
     e = (unsigned char)strlen(SD_NAME);         /* (fix77) the .bck too (bck_loaded_) : its old copy was read after a quick save had written a new one */
-    if (e > 4 && !strcmp(SD_NAME + e - 4, ".bck")) n = 5;     /* (it may not be there : 5 s at most) */
+    if (e > 4 && !strcmp(SD_NAME + e - 4, ".bck")) n = 5;     /* (it may not be there : 5 s at most - 69 ends it at once) */
     p = strchr(p + 5, '/');                     /* a szerver neve utan : a mappa */
     if (p) for (; *p; ++p) *o++ = *p == '/' ? '_' : *p;
     *o++ = '_';
@@ -5437,7 +5437,7 @@ static void ftp_uncache_(void)
     disk_busy(1);
     for (; n; --n) {                            /* az elso megnyitas tolti le a fajlt az FTP-rol : amig az tart, hibat ad ; legfeljebb kb. 20 s-ig varunk (masodpercenkent probalunk) */
         if (!(e = sd_open(1))) { sd_close(); break; }
-        if (e == 62 && n < 5) break;            /* (file not found, twice : no .bck) */
+        if (e == 69) break;                     /* (69 : not there ; 65 : the first try - it is being fetched : measured 2026-12-26) */
         for (k = (char *)(unsigned)PEEK(0xA2); (unsigned char)((unsigned char)PEEK(0xA2) - (unsigned char)(unsigned)k) < 60; ) ;
     }
     disk_busy(0);
