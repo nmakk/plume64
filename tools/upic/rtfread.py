@@ -26,6 +26,9 @@ def read(rtf):
         while m.pc != 0xFFF0:
             if m.pc == lbl['_r_emit']:          # (the text : collected here)
                 out.append(m.a); m.pc = (mem[0x101 + m.sp] | mem[0x102 + m.sp] << 8) + 1; m.sp += 2
+            elif m.pc == lbl['_ovl_load']:      # (fix77 : r_ctab runs in overlay 20, then 1 again)
+                with open(B + '.prg.%d' % m.a, 'rb') as f: o = f.read()
+                mem[seg('OVERLAY1'):seg('OVERLAY1') + len(o)] = o; m.pc = (mem[0x101 + m.sp] | mem[0x102 + m.sp] << 8) + 1; m.sp += 2
             elif m.pc in stub:                  # (reu.s : the picture's data)
                 pics.append(stub[m.pc] or chr(m.a)); m.pc = (mem[0x101 + m.sp] | mem[0x102 + m.sp] << 8) + 1; m.sp += 2
             else: m.step()

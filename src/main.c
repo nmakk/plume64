@@ -5044,9 +5044,10 @@ static const unsigned ucode[62] = {
 };
 #pragma rodata-name (pop)
 /* Windows-1252, octets 0x80 a 0x9F. */
-static const unsigned cp1252_hi[32] = {
-    0x20AC, '?', ',', 'f', 0x201E, 0x2026, '+', '+', '^', '%', 'S', '<', 0x152, '?', 'Z', '?',
-    '?', 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, '~', 'T', 's', '>', 0x153, '?', 'z', 'Y'
+/* (fix77 : the internal codes - 128 + the place in ucode - not the Unicode : half the room ; 0 : the ellipsis, three dots) */
+static const unsigned char cp1252_hi[32] = {
+    128 + 33, '?', ',', 'f', 128 + 54, 0, '+', '+', '^', '%', 'S', '<', 128 + 29, '?', 'Z', '?',
+    '?', 128 + 57, 128 + 58, 128 + 56, 128 + 55, 128 + 61, 128 + 59, 128 + 60, '~', 'T', 's', '>', 128 + 28, '?', 'z', 'Y'
 };
 
 static unsigned char rtf_code(unsigned u)
@@ -5137,13 +5138,14 @@ static void r_put(unsigned char c)
     if (rto && c == CR) c = ' ';                /* (a paragraph in a cell : a space) */
     if (rtb == 2 && !rtin) rtb = 0;
 #endif
-    if (rnewp) { rnewp = 0; if (ral) r_emit(ral == 1 ? AL_C : ral == 2 ? AL_R : AL_J); }
+    if (rnewp && (c || ral)) { rnewp = 0; if (ral) r_emit(ral == 3 ? AL_J : ral + (AL_C - 1)); }   /* (1 AL_C, 2 AL_R) */     /* (c = 0 : \plmk, the marker alone) */
     w = rhl ? (unsigned char)(0xC0 | (rcur & 1) | ((rhl - 1) << 3)) : (unsigned char)((rcur & 7) | (rcol ? 0x40 | ((rcol - 1) << 3) : 0));     /* kiemeles = RVS a kiemeles szinevel */
-    if (w != remit) {
+    if (w != remit || !c) {
         remit = w;
         if (win_base + doclen < first_mark) first_mark = win_base + doclen;
         r_emit(MARK(remit));
     }
+    if (!c) return;
     r_emit(c);
     if (c == CR) rnewp = 1;
 }
@@ -5152,6 +5154,12 @@ static void r_uni(unsigned u)
 {
     if (u == 0x2026) { r_put('.'); r_put('.'); u = '.'; }
     r_put(rtf_code(u));
+}
+
+static void r_cp(unsigned char c)              /* a Windows-1252 byte $80-$9F */
+{
+    c = cp1252_hi[c & 31];
+    if (c) r_put(c); else r_uni(0x2026);
 }
 
 static void r_style(unsigned char bit)
@@ -5185,9 +5193,9 @@ static const char r_kw[] = "b\0i\0ul\0ulnone\0plain\0ql\0pard\0qc\0qr\0qj\0cf\0c
     "rdblquo\0ldblquo\0lquote\0rquote\0endash\0emdash\0bullet\0trowd\0cellx\0cell\0row\0intbl\0fldinst\0fldrslt\0f\0fcharse\0"
     /* the destinations left out (7 letters at most) */
 #ifdef CMDMODE
-    "pict\0nonshpp\0shprslt\0colortb\0"
-#define RKD 38
-#define RKC 41
+    "plmk\0pict\0nonshpp\0shprslt\0colortb\0"   /* (\plmk : a style marker kept as it is, see rtf_body) */
+#define RKD 39
+#define RKC 42
 #else
     "colortb\0pict\0"
 #define RKD 38
@@ -5252,12 +5260,15 @@ static void r_word(void)
         for (i = 0; i < rce; ++i) if (RCE[i] == rnum) rcur |= 0x10;
         break;
     case 37: if (rnum == 238 && rce < 48) RCE[rce++] = rfn; break;      /* \fcharset238 in the font table */
+    case 38: r_put(0); break;                                  /* \plmk : the marker here, even if it changes nothing (a save reads back byte for byte) */
 #endif
     }
 }
 
 /* A szintabla egy bejegyzese (egy ';'-ig) : a legkozelebbi CTRL+1..8 szin (0 : automatikus) */
-static void r_ctab(void)
+#pragma code-name (push, "OVERLAY20")          /* (fix77 : the room of OVERLAY1 - \plmk ; once per colour of the table) */
+#pragma rodata-name (push, "OVERLAY20")
+static void r_ctab_(void)
 {
     unsigned char k, j, best = 0;
     unsigned d, bd = 0xFFFF;
@@ -5272,6 +5283,11 @@ static void r_ctab(void)
     if (rcn < sizeof rctab) rctab[rcn++] = best;
     r_cnew();
 }
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#pragma code-name (push, "CODE")
+static void r_ctab(void) { ovl_load(20); r_ctab_(); ovl_load(1); }
+#pragma code-name (pop)
 
 static unsigned char r_hex(unsigned char c)
 {
@@ -5321,7 +5337,7 @@ static void r_byte(unsigned char c)
 #ifdef CMDMODE
         else if (rpic && rdepth == rpic) r_pich(c);
 #endif
-        else if (c >= 32) { rfirst = 0; if (c < 128) r_put(c); else r_uni(cp1252_hi[c & 31]); }
+        else if (c >= 32) { rfirst = 0; if (c < 128) r_put(c); else r_cp(c); }
         break;
     case 1:
         rst = 0;
@@ -5351,7 +5367,7 @@ static void r_byte(unsigned char c)
         rst = 0;
         rhex |= r_hex(c);
         rnum = rhex;                              /* pas de ?: (cc65 tronque a 8 bits) */
-        if (rhex >= 0x80 && rhex < 0xA0) rnum = cp1252_hi[rhex & 31];
+        if (rhex >= 0x80 && rhex < 0xA0) { r_cp(rhex); return; }
         if (rcp == 1250 || (rcur & 0x10)) {                        /* Windows-1250 : csak a magyar ő Ő ű Ű kulonbozik a 1252-tol */
             c = rhex & 0xDF;
             if (c == 0xD5) rnum = 0x150 | ((rhex >> 5) & 1);
@@ -5578,7 +5594,7 @@ static unsigned char *md_sw(unsigned char *o, unsigned char d)     /* Markdown :
 static void rtf_body(void)
 {
     unsigned char *wbuf = outbuf + 400;          /* entree : 64 octets en fin de outbuf, sortie en debut */
-    unsigned char *o, c, i, ws = 0, ns = 0, cf, hl, wcf = 0, whl = 0, pcr = 1;
+    unsigned char *o, c, i, ws = 0, ns = 0, cf, hl, wcf = 0, whl = 0, pcr = 1, pm = 0;
     unsigned u;
     dpos g, tot;
     unsigned k;
@@ -5603,6 +5619,10 @@ static void rtf_body(void)
         for (i = 0; i < k; ++i) {
             c = wbuf[i];
             if (o > outbuf + 300) { rtf_put((unsigned)(o - outbuf)); o = outbuf; }
+            if (pm && !IS_MARK(c)) {                    /* the marker before : the reader puts it at the next character, not at a code */
+                if ((c < 32 && c != CR) || c == 0xBE) o = w_str(o, "\\plmk ");
+                pm = 0;
+            }
 #ifdef CMDMODE
             if (c == 0xBE && pcr && !rtf_txt) {         /* 26f-U : a table (its border line at a paragraph start) */
                 rtf_put((unsigned)(o - outbuf));
@@ -5629,8 +5649,10 @@ static void rtf_body(void)
                 if (rtf_txt == 2) { ns = STATE(c) & (BOLD | ITALIC); continue; }     /* Markdown : written at the next character */
 #endif
                 if (rtf_txt) continue;
+                if (pm) o = w_str(o, "\\plmk ");             /* (the one before : a marker right after it - the reader would keep the last only) */
                 ns = STATE(c);
-                if (ns == ws) continue;
+                pm = 1;
+                if (ns == ws) { o = w_str(o, "\\plmk "); pm = 0; continue; }     /* (a marker that changes nothing : kept too, the .bck's places) */
                 if ((ns ^ ws) & BOLD) o = w_str(o, ns & BOLD ? "\\b" : "\\b0");
                 if ((ns ^ ws) & ITALIC) o = w_str(o, ns & ITALIC ? "\\i" : "\\i0");
                 if ((ns ^ ws) & UNDERLINE) o = w_str(o, ns & UNDERLINE ? "\\ul" : "\\ulnone");
@@ -5677,6 +5699,7 @@ static void rtf_body(void)
             }
         }
     }
+    if (pm) o = w_str(o, "\\plmk ");                   /* (a marker at the end) */
     if (!rtf_txt) *o++ = '}';
     rtf_put((unsigned)(o - outbuf));
 }
