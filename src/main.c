@@ -3673,7 +3673,7 @@ static void load_named(void)
     }
 #ifdef CMDMODE
     img_clear();                                /* (the pictures after the text : into the store) */
-    if (ok) img_plm(0);
+    if (ok) { unsigned char b = sd_bad; img_plm(0); sd_bad = b; }   /* (the pictures end at the file's end : the Ultimate answers the read past it 85, no data - not an error) */
 #endif
     fc();
     disk_busy(0);
