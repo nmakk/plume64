@@ -18,6 +18,11 @@ Talk to the user in Hungarian; commits and docs in English.
 3. **Fix**, then `./build.sh` (prints the segment map; check that nothing overflows).
 4. **Regression**: `tools/upic/regress.sh` (all tests in parallel, about 1 min with PyPy; `quick` skips the long REU ones).
    Every line must say `ok`. A new feature gets a test script in the repo and a line in `regress.sh`.
+   **Files end to end** (after `mkcart.sh`, which must come after `regress.sh` : it rebuilds the Upic for the cart, and an
+   uncommitted build's id has a `+` that overflows the classic's BSS - commit first): in `../plume-ios`,
+   `tools/filetest/run.sh ../plume64` - the real classic on the iOS C core, whose UCI answers as the C64 Ultimate does
+   (PLM RTF TXT MD, accents, empty, styles, overwrite, F1 + .bck, tables, pictures, a 150 KB text ; "/" and an /ftp
+   mount ; about 1 min). It must end `failures: 0`.
 5. **Hardware**: `tools/upic/hwload.sh` builds the CRT, runs `filetest.py`, resets the machine and starts it.
    Screenshots: `grab.py` (VIC stream) ; keys: write `$02E0 = matrix index + 1, $02E1 = modifiers` over REST
    (see `hwkeys.py`). Look at the pictures before saying it works.
