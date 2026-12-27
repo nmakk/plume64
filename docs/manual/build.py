@@ -51,7 +51,7 @@ def assemble(pages):
         app = name.startswith('a')                 # (appendices : a-*.md, lettered)
         label = ('Appendix ' + 'ABCDEFGH'[sum(1 for c in META['chapters'][:n] if c.startswith('a')) - 1]) if app else \
                 'Chapter ' + ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
-                              'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen'][n - 1 - sum(1 for c in META['chapters'][:n] if c.startswith('a'))]
+                              'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen'][n - 1 - sum(1 for c in META['chapters'][:n] if c.startswith('a'))]
         key = 'c%d' % n
         opener = ('<div class="opener"><div class="num">%s</div><h1>%s</h1><div class="band">%s</div></div>'
                   '<span class="marker">@@%s@@</span>' % (label, title, STRIPES, key))

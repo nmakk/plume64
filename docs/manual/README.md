@@ -18,6 +18,7 @@
 14. [Preferences](chapters/14-preferences.md)
 15. [The Keyboard](chapters/15-keyboard.md)
 16. [When Something Goes Wrong](chapters/16-trouble.md)
+17. [PlumE on iPhone and iPad](chapters/17-ios.md)
 
 Appendix A: [Key Reference](chapters/a1-keys.md) · Appendix B: [Limits and Facts](chapters/a2-limits.md)
 
