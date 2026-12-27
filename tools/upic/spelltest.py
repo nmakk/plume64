@@ -10,11 +10,17 @@ ws = [rw(2, 12) for _ in range(3000)]
 if len(sys.argv) > 1:
     D = splib.Dic(open(sys.argv[1], 'rb').read())
     txt = '''alma almát szabadság szabadsak kutyaház kutyahás hűtőszekrényajtó Budapest budapest Budapesten Kecskeméten Egerben Sami NATO NATO-ban
-    Magyarország magyarország e-mail ABC-s Petőfi tükörfúrógép árvíztűrő arvízturő egyenlőre egyenlöre helyesírás helyesirás hejesírás asztalon asztalonn kérdőív'''.split()
+    Magyarország magyarország e-mail ABC-s Petőfi tükörfúrógép árvíztűrő arvízturő egyenlőre egyenlöre helyesírás helyesirás hejesírás asztalon asztalonn kérdőív automatikát centiről ordítoztak ordíttoztak kiegyenlítette elfelejtetted fagyit bejaratnál'''.split()
     ws = txt + ['legeslegmegszentségteleníthetetlenebbjeitekként']
 else:                                                   # banks sparse enough for real misses : every key kind
     D = splib.Dic()
+    st = {rw(2, 8): rnd.randrange(1000) for _ in range(6000)}; en = [(c, rw(1, 5)) for c in range(1000) for _ in range(4)]; D.table(st)
     for i, w in enumerate(ws): D.add(w, splib.WORD + i % 4)
+    for c, x in en:
+        for a, b in splib.bits(splib.ending_of(c, x), D.nb): D.b[a] |= b
+    E = {}
+    for c, x in en: E.setdefault(c, []).append(x)
+    ws += [s + rnd.choice(E[c]) for s, c in st.items()]             # (a stem + an ending of its class)
 L = emu.lbl; e = emu.Emu(); e.run_frames(60); e.run_until('loop'); m = e.mpu; ram = e.mem.ram; sp = m.sp
 base = (ram[L['img_bank']] + 4 + 0x0E) << 16
 e.reu[base:base + len(D.b)] = D.b

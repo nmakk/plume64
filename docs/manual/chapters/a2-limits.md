@@ -41,8 +41,8 @@ A document of 5.5 MB is well over a thousand printed pages: more than most peopl
 - **PlumE and its Ultimate edition**: Norbert Makk, NST Software.
 - **The Hungarian edition and keyboard**: mkckOner.
 - **The unscii font**: viznut.
-- **The Hungarian word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), checked against the Hunspell dictionary of Magyar Ispell by László Németh and Ferenc Godó.
-- **The English word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), checked against the Hunspell dictionaries en_US (SCOWL, Kevin Atkinson) and en_GB (Marco A. G. Pinto, LGPL).
+- **The Hungarian word list**: made from the Hunspell dictionary hu_HU (Magyar Ispell) by László Németh and Ferenc Godó (MPL 2.0); the common word forms were counted on Mozilla Common Voice (CC0) and Europarl.
+- **The English word list**: made from SCOWL, Copyright 2000-2018 Kevin Atkinson and others.
 
 PlumE is free software under the MIT licence.
 

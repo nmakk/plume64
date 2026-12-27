@@ -18,7 +18,7 @@ def tokens(lines):
             first = False
 if __name__ == '__main__':
     with open(S + '/text/tatoeba.tsv', encoding='utf8') as f: tat = [l.split('\t')[2].strip() for l in f]
-    random.seed(1); tat = random.sample(tat, 60000)
+    random.seed(int(os.environ.get('SEED', 1))); tat = random.sample(tat, 60000)
     with open(S + '/text/wiki.txt', encoding='utf8') as f: T = {'everyday': list(tokens(tat)), 'encyclopedia': list(tokens(f))}
     with mp.Pool(10, init) as pool:
         def hs(ws):

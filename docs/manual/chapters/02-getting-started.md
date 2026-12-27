@@ -16,7 +16,7 @@ PlumE comes as two files. You will find both on the project's GitHub page, under
 
 | File | What it is |
 |---|---|
-| `plume-26fU.crt` | The program itself, packed as a cartridge file (about 1.5 MB). The Hungarian word list is inside it. |
+| `plume-26fU.crt` | The program itself, packed as a cartridge file (about 2 MB). The Hungarian and English word lists are inside it. |
 | `plume-26fU.cfg` | A small settings file for the Ultimate: it switches on the turbo and the timing PlumE needs. |
 
 ## Installing

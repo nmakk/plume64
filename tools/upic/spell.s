@@ -1,15 +1,19 @@
 ; ======================================================================================
 ; Spelling (docs : tools/spell/splib.py is the reference) : is a token (letters and hyphens) in the word list ?
-; The list : 17 x 64 KB in the unused part of the image store (its banks + $0E..$1E), a Bloom filter ; the 6 bits of a word
-; are in one 256-byte page. A probe is a DMA of one byte (done at once : too short to disturb the picture).
+; The list (Hungarian) : 17 x 64 KB in the unused part of the image store (its banks + $0E..$1E), a Bloom filter ; the 6 bits of a word
+; are in one 256-byte page. A probe is a DMA of two bytes (done at once : too short to disturb the picture).
+; Hungarian : the filter is the first 14 banks, the last 3 are the stems' table : a stem -> its class, the filter has the class's endings.
 ; ======================================================================================
         .segment "OV_SPL"
 SP_BANK0 = $0E
 SP_HYP  = $24
-K_WORD  = 0                     ; sp_seed offsets
-K_NAME  = 5
-K_STEM  = 10
-K_SUFF  = 15
+K_WORD  = $40                   ; the keys (splib.py)
+K_NAME  = $41
+K_STEM  = $42
+K_SUFF  = $43
+K_INFL  = $44                   ; + the class's high byte (0..3)
+K_TAB   = $48
+SP_FILT = 14                    ; the Hungarian filter's banks
 SP_MAX  = 64
 SP_BANKS_EN = 7                 ; (the English list : tools/spell/mkdic_en.py)                    ; (a longer token is taken as right)
 
@@ -45,7 +49,7 @@ sp_tok: lda #0
         beq @nf
         inc ow_set                      ; (2 : sp_hit sets the bits)
         inc ow_new
-        ldy #K_WORD
+        lda #K_WORD
         jsr sp_look
         dec ow_set
         bne @ok
@@ -70,10 +74,10 @@ sp_tok: lda #0
 
 ; the part sp_p0 .. sp_p1 (2 letters or more) -> C = 0 : found
 sp_word:
-        ldy #K_WORD
-        jsr sp_look
+        ldx sp_p0
+        jsr sp_wi
         bcc @x
-        ldy #K_NAME
+        lda #K_NAME
         jsr sp_look
         bcs @nc
         ldx sp_p0                       ; a name : right with a capital, wrong without (not taken as a compound)
@@ -83,10 +87,10 @@ sp_word:
         rts
 @nc:    lda sp_aft
         beq @cmp
-        ldy #K_SUFF
+        lda #K_SUFF
         jsr sp_look
         bcc @x
-@cmp:   ldy #K_STEM                     ; a compound : a stem of 3 letters or more + a word of 4 or more
+@cmp:   lda #K_STEM                     ; a compound : a stem of 2 letters (el, ki ..) or more + a word of 4 or more
         jsr sp_start
         ldx sp_p0
 @c:     stx sp_i
@@ -98,25 +102,23 @@ sp_word:
         txa
         sec
         sbc sp_p0
-        cmp #3
+        cmp #2
         bcc @st
         jsr sp_hit
         bcs @st
         ldx #4                          ; the stem is there : the rest as a word, the stem's state kept
 @sv:    lda sp_h,x
-        sta sp_s,x
+        pha
         dex
         bpl @sv
-        ldy #K_WORD
-        jsr sp_start
         ldx sp_i
-        jsr sp_rest
+        jsr sp_wi
+        ldx #$FB
+@rs:    pla                             ; (C kept)
+        sta sp_h-$FB,x
+        inx
+        bne @rs
         bcc @x
-        ldx #4
-@rs:    lda sp_s,x
-        sta sp_h,x
-        dex
-        bpl @rs
 @st:    ldx sp_i
         jsr sp_step
         inx
@@ -124,7 +126,46 @@ sp_word:
 @no:    sec
 @x:     rts
 
-; the part with the key Y -> C = 0 : found
+; the letters X .. sp_p1 : a word, or a stem and an ending of its class (a letter or more) -> C = 0 : found
+sp_wi:  stx sp_j
+        lda #K_WORD
+        jsr sp_start
+        ldx sp_j
+        jsr sp_rest
+        bcc @x
+        lda sp_en                       ; (the English list : words only)
+        bne @x
+        lda #K_TAB
+        jsr sp_start
+@l:     ldx sp_j
+        jsr sp_step
+        inx
+        stx sp_j
+        cpx sp_p1
+        bcs @x
+        jsr sp_cell
+        bcs @l
+        ldx #4                          ; a stem (or looks like one) : the rest as an ending, the state kept
+@sv:    lda sp_h,x
+        pha
+        dex
+        bpl @sv
+        lda sp_v+1
+        ora #K_INFL
+        jsr sp_start
+        lda sp_v
+        jsr sp_stp
+        ldx sp_j
+        jsr sp_rest
+        ldx #$FB
+@rs:    pla                             ; (C kept)
+        sta sp_h-$FB,x
+        inx
+        bne @rs
+        bcs @l
+@x:     rts
+
+; the part with the key A -> C = 0 : found
 sp_look:
         jsr sp_start
         ldx sp_p0
@@ -134,31 +175,93 @@ sp_rest:                                ; (from the letter X on)
         cpx sp_p1
         bcc sp_rest
         jmp sp_hit
+; the state at the key A : the seed, a step with the key
 sp_start:
-        ldx #0
-@l:     lda sp_seed,y
+        ldx #4
+        pha
+@l:     lda sp_seed,x
         sta sp_h,x
-        iny
-        inx
-        cpx #5
-        bcc @l
-        rts
-; the letter X into the state (X kept)
+        dex
+        bpl @l
+        pla
+        bne sp_stp                      ; (always)
+; the letter X into the state (X kept) ; sp_stp : the code A
 sp_step:
         lda sp_w,x
         and #$3F
-        sta sp_c
-        .repeat 5, I
-        lda sp_h+I
+sp_stp: sta sp_c
+        stx sp_x
+        ldx #4
+@l:     lda sp_h,x
         eor sp_c
         tay
         lda sp_t,y
-        sta sp_h+I
-        .endrepeat
+        sta sp_h,x
+        dex
+        bpl @l
+        ldx sp_x
+        rts
+
+; the state's three cells of the table (one a bank), together : sp_v ; C = 0 : a class (below 1024)
+sp_cell:
+        jsr sp_dmi
+        sta sp_v                        ; (A = 0)
+        sta sp_v+1
+        lda sp_h
+        eor sp_h+2
+        sta sp_h+5
+        lda img_bank
+        clc
+        adc #SP_BANK0+4+SP_FILT+2
+        sta sp_bk
+        ldx #4
+@t:     stx sp_k
+        lda sp_h+1,x
+        sta sp_pg
+        lda sp_h,x
+        and #$FE
+        tay
+        jsr sp_dma
+        dec sp_bk
+        ldx #1
+@e:     lda sp_b,x
+        eor sp_v,x
+        sta sp_v,x
+        dex
+        bpl @e
+        ldx sp_k
+        dex
+        dex
+        bpl @t
+        io_off
+        lda sp_v+1
+        cmp #4
+        rts
+
+; the DMA registers that stay ; I/O on ; A = 0
+sp_dmi: io_on
+        lda #>sp_b
+        sta $DF03
+        lda #0
+        sta $DF08
+        sta $DF0A
+        rts
+; two bytes from the byte Y of the page sp_pg, bank sp_bk -> sp_b ; sp_dmx : X = the command
+sp_dma: ldx #$91
+sp_dmx: lda #<sp_b                      ; (all again each time : a transfer moves them on)
+        sta $DF02
+        sty $DF04
+        lda sp_pg
+        sta $DF05
+        lda sp_bk
+        sta $DF06
+        lda #2
+        sta $DF07
+        stx $DF01
         rts
 
 ; the state's 6 bits -> C = 0 : all set
-sp_hit: lda sp_h+1                      ; the bank : h1 * sp_nb / 256 (17 Hungarian, 7 English)
+sp_hit: lda sp_h+1                      ; the bank : h1 * sp_nb / 256 (14 Hungarian, 7 English)
         sta sp_by
         lda #0
         ldx #8
@@ -181,24 +284,11 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * sp_nb / 256 (17 Hungar
         sta sp_m
         lda #6
         sta sp_k
-        ldy sp_h+2
-        io_on
-        lda #>sp_b
-        sta $DF03
-        lda #0
-        sta $DF08
-        sta $DF0A
-@p:     lda #<sp_b
-        sta $DF02
-        sty $DF04
         lda sp_h
-        sta $DF05
-        lda sp_bk                       ; (again each time : a byte at a bank's end moved it on)
-        sta $DF06
-        lda #1
-        sta $DF07
-        lda #$91
-        sta $DF01
+        sta sp_pg
+        jsr sp_dmi
+        ldy sp_h+2
+@p:     jsr sp_dma
         lda sp_m
         and #7
         tax
@@ -216,35 +306,26 @@ sp_hit: lda sp_h+1                      ; the bank : h1 * sp_nb / 256 (17 Hungar
 :       sta sp_m
         dec sp_k
         bne @p
-        io_off
         clc
-        rts
+        bcc @of
 @no:    lda ow_set                      ; Add word : the bit is set
         cmp #2
         bne @nf
         lda sp_b
         ora sp_bit,x
         sta sp_b
-        lda #<sp_b
-        sta $DF02
-        sty $DF04
-        lda sp_h
-        sta $DF05
-        lda sp_bk
-        sta $DF06
-        lda #1
-        sta $DF07
-        lda #$90
-        sta $DF01
+        ldx #$90
+        jsr sp_dmx
         bne @nb
-@nf:    io_off
-        sec
+@nf:    sec
+@of:    io_off
         rts
 ; ---------------- the language sp_en (0 Hungarian, 1 English) : the list's size, its file, the own words' file (files.s : spl_on) ----------------
 sp_lng: ldx sp_en
-        lda sp_nbt,x
-        sta sp_nb
+        lda sp_nbt,x                    ; (the file's banks, the filter's)
         sta sp_lrow+8
+        lda sp_nbf,x
+        sta sp_nb
         lda sp_c1,x
         sta sp_name+6
         lda sp_c2,x
@@ -263,6 +344,7 @@ sp_lng: ldx sp_en
         bne @c
         rts
 sp_nbt: .byte SP_BANKS, SP_BANKS_EN
+sp_nbf: .byte SP_FILT, SP_BANKS_EN
 sp_c1:  .byte "he"
 sp_c2:  .byte "un"
 ow_sx:  .byte ".txt", 0, 0, 0, 0, "-en.txt", 0
@@ -293,7 +375,7 @@ sp_load:
         jsr sp_reu
         bcs @nx
         lda ow_len+2                    ; all of it came ?
-        cmp sp_nb
+        cmp sp_lrow+8
         bne @nx
         lda ow_len
         ora ow_len+1
@@ -386,7 +468,7 @@ OW_SFX  = 25
 sp_dirs: .byte 0, "/Usb0/", 0, "/Usb1/", 0, "/Usb2/", 0, "/SD/", 0, "/Flash/", 0, $FF      ; (first : the Ultimate's working folder)
 
         .include "uci.inc"
-sp_nb:  .byte SP_BANKS                  ; the list's 64 KB banks (sp_lng)
+sp_nb:  .byte SP_FILT                   ; the filter's 64 KB banks (sp_lng)
 sp_cb   = NEWBUF                        ; (136 bytes : a word's letters may be 2 bytes each) 26f-U : the relayout's buffer,
         .assert 136 <= 192, error, "sp_cb in NEWBUF"   ; free while a command goes to the Ultimate (not part of the overlay)
 sp_bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
@@ -402,10 +484,13 @@ sp_bk:  .byte 0
 sp_by:  .byte 0
 sp_m:   .byte 0
 sp_k:   .byte 0
-sp_b:   .byte 0
-        .assert <sp_b <> $FF, error, "sp_hit : $DF03 is set once"
-sp_h:   .res 5
-sp_s:   .res 5
+sp_b:   .byte 0, 0
+        .assert <sp_b <> $FF, error, "sp_dma : sp_b in one page"
+sp_v:   .res 2
+sp_pg:  .byte 0
+sp_x:   .byte 0
+sp_j:   .byte 0
+sp_h:   .res 6                          ; (5, and sp_cell's)
 sp_w:   .res SP_MAX
         .include "spell.inc"
         .segment "CODE"

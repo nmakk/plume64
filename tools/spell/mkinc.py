@@ -1,4 +1,4 @@
-"""mkinc.py : tools/upic/spell.inc (the hash table, the keys' first states, document code -> letter) from splib.py and mkdoc.py's codes."""
+"""mkinc.py : tools/upic/spell.inc (the hash table, the seed, document code -> letter) from splib.py and mkdoc.py's codes."""
 import os, sys, re
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import splib
@@ -15,5 +15,5 @@ for o in range(0xC0, 0x100):
 with open(os.path.join(HERE, '../upic/spell.inc'), 'w') as f:
     f.write('; made by tools/spell/mkinc.py\nSP_BANKS = %d\n' % splib.BANKS)
     f.write('sp_t:\n' + rows(splib.T))
-    f.write('sp_seed:                                ; a word, a name, a stem, a suffix (5 each)\n' + rows([x for k in (splib.WORD, splib.NAME, splib.STEM, splib.SUFF) for x in splib.start(k)], 5))
+    f.write('sp_seed: .byte ' + ', '.join('$%02X' % x for x in splib.SEED) + '\n')
     f.write('sp_let:\n' + rows(let))

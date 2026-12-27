@@ -26,7 +26,7 @@ The history of the changes is in [CHANGES.md](CHANGES.md).
 
 ## Quick start
 
-You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU enabled**. Set the REU to **16 MB**: pictures and the spell checker need it. The cartridge file is a large one (1.5 MB, type Megabyter) and needs a firmware that supports it; it was tried with firmware 1.2.1.
+You need a **C64 Ultimate (U64 / C64U)** with **64 MHz turbo** and the **REU enabled**. Set the REU to **16 MB**: pictures and the spell checker need it. The cartridge file is a large one (2 MB, type Megabyter) and needs a firmware that supports it; it was tried with firmware 1.2.1.
 
 1. Copy [`plume-26fU.crt`](dist/plume-26fU.crt) and [`plume-26fU.cfg`](dist/plume-26fU.cfg) to the same folder on the SD card or USB drive. Both are also attached to the [release](https://github.com/nmakk/plume64/releases/tag/v26fU).
 2. Run the `.crt` from the Ultimate's file browser. Newer firmware loads the `.cfg` with it; with older firmware load the `.cfg` first.
@@ -280,7 +280,7 @@ You need `cc65`, `python3` and Pillow. `cd tools/upic && ./mkcart.sh` builds `bu
 - **PlumE REU and the Upic edition**: Norbert Makk.
 - **Hungarian edition and keyboard**: mkckOner.
 - **unscii font**: viznut (public domain).
-- **Hungarian word list**: made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (OpenSubtitles data, CC BY-SA 4.0), filtered with the Hunspell dictionary hu_HU (Magyar Ispell) by László Németh and Ferenc Godó (MPL 2.0).
-- **English word list**: made from FrequencyWords by Hermit Dave (CC BY-SA 4.0), filtered with the Hunspell dictionaries en_US (SCOWL, Kevin Atkinson, BSD-style) and en_GB (Marco A. G. Pinto, LGPL).
+- **Hungarian word list**: made from the Hunspell dictionary hu_HU (Magyar Ispell) by László Németh and Ferenc Godó (MPL 2.0); the common word forms were counted on Mozilla Common Voice (CC0) and Europarl.
+- **English word list**: made from SCOWL, Copyright 2000-2018 Kevin Atkinson and others ([notice](tools/spell/SCOWL-Copyright.txt)).
 
-[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. The word lists inside the cartridge file are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.
+[MIT](LICENSE); the copyright of Plume (LABBEJ27) and of the PlumE additions (Norbert Makk) is kept. The Hungarian word list inside the cartridge file is under the [MPL 2.0](https://mozilla.org/MPL/2.0/), the English one under SCOWL's own permissive notice. Third-party components: [NOTICE](NOTICE). The cc65 runtime library linked into the program is under the zlib licence.
