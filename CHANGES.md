@@ -56,6 +56,7 @@ The original Plume has since taken over two of the shared fixes (lost keystrokes
 - Quick save safety: after saving as Markdown or TXT, or an RTF with a table (these do not read back byte for byte: Markdown styles, table widths), F1 does a full save instead of a quick save; the quick save check ignores the bytes of an image that a reload renumbers; on the C64 Ultimate FTP mount the cached copy of the .bck is dropped before it is read (an older .bck was read after a newer one had been written).
 - Opening from the FTP mount: no 5-second wait when the document has no .bck (the Ultimate answers 69, "not there").
 - Opening a PLM: "File error 85" after the text was read: the look for pictures after the text read past the file's end, and the Ultimate's answer to that (85, no data) counted as an error.
+- Opening an empty PLM: "File error 85" (the text's read asked for 0 bytes, which the Ultimate takes as 65536, past the file's end).
 - Status bar: leaving a table while the pages were still being counted left the cell ("A2 in A1-B2") in the page field; it shows "Page ~" again.
 - CTRL+1..8 (and B / I / U) at the end of the text: the next letters kept the colour only for one letter; the typing style was read from the byte past the end of the document.
 - CTRL+1..8 (and B / I / U) at the end of a line with text after it: typing went on in the new style for one letter only; after typing, the style is now the one before the cursor (as in 26d).

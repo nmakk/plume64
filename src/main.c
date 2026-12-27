@@ -3662,7 +3662,7 @@ static void load_named(void)
     } else
 #endif
     if (!memcmp(head, "PLM2", 4) && n <= MAXDOC) {
-        fr(text, (unsigned)n);
+        if ((unsigned)n) fr(text, (unsigned)n);     /* (fix84 : an empty document - no read : 0 is 65536 to the Ultimate, past the end : 85) */
         doclen = (unsigned)n;
 #ifndef REU
     } else if (!memcmp(head, "PLM1", 4) && n <= MAXDOC) {
